@@ -11,11 +11,4 @@ function runNpmScript(script: string) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-const isVercelPreview = process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'production';
-if (isVercelPreview) {
-  console.log('Skipping database migrations for this non-production Vercel build.');
-} else {
-  runNpmScript('db:migrate');
-}
-
 runNpmScript('build:app');

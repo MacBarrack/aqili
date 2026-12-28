@@ -1,9 +1,9 @@
 # AQILI Database & Supabase Deployment Guide
 
-The tracked SQL migrations are applied by `npm run db:migrate`. Local builds
-and production builds run this command automatically; non-production Vercel
-builds skip it to avoid changing the production database from a preview deploy.
-Schema updates do not need to be pasted into the Supabase SQL Editor.
+The tracked SQL migrations are applied by `npm run db:migrate`. Run this
+command explicitly before deploying schema changes; application builds do not
+connect to or modify the database. Schema updates do not need to be pasted
+into the Supabase SQL Editor.
 
 ## Existing Supabase database
 
@@ -28,8 +28,8 @@ npm run db:migrate
 The runner applies pending migrations in order, records checksums in the
 private `aqili_internal.schema_migrations` schema, and fails if an already
 applied migration was edited. Add future schema changes as the next numbered
-SQL file; `npm run build` runs the same migration command automatically before
-local and production builds.
+SQL file. Run `npm run db:migrate` as a separate deployment step when a release
+includes schema changes, with `DATABASE_URL` configured in that environment.
 
 ## Configure environment
 
@@ -61,6 +61,7 @@ dashboard.
 ## Build & Deploy
 
 ```bash
+npm run db:migrate
 npm run build
 npm start
 ```
