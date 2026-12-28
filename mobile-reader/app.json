@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "AQILI Reader",
+    "slug": "aqili-reader",
+    "scheme": "aqili-reader",
+    "userInterfaceStyle": "automatic",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "press.aqili.reader",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "android": {
+      "package": "press.aqili.reader",
+      "adaptiveIcon": {
+        "backgroundColor": "#111113"
+      }
+    },
+    "plugins": ["expo-router", "expo-secure-store", "expo-av"]
+  }
+}

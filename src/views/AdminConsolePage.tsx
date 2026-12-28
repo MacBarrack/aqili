@@ -1,0 +1,2787 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  AlertCircle,
+  BadgeCheck,
+  Ban,
+  Building2,
+  Check,
+  CheckCircle2,
+  CreditCard,
+  Crown,
+  Database,
+  Download,
+  ExternalLink,
+  FileText,
+  Flag,
+  LayoutDashboard,
+  Lock,
+  Megaphone,
+  Moon,
+  Package,
+  Plus,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  Trophy,
+  UserPlus,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
+  AWARD_CATEGORIES,
+  formatMoney,
+  type AdCampaign,
+  type AdPricingPlan,
+  type AuditLog,
+  type AuthorProfile,
+  type AwardWithResults,
+  type ModerationReport,
+  type MonetizationApplication,
+  type PackagePlan,
+  type PayoutRequest,
+  type PlatformSettings,
+  type Publication,
+  type PublicUser,
+  type PurchaseRecord,
+  type Review,
+  type SubscriptionRecord,
+  type SupportTicket,
+  type UserRole,
+} from '../../shared/types.ts';
+import { AdminAdsPanel, AdminMonetizationPanel } from '../components/AdminTrustPanels.tsx';
+import { useAqili } from '../context/AqiliContext.tsx';
+import { apiFetch } from '../lib/api.ts';
+import { AqiliLogo } from '../components/AqiliLogo.tsx';
+import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '../components/ui/chart.tsx';
+import {
+  ConsoleShell,
+  FolderCard,
+  LayeredShowcaseCard,
+  type ConsoleFavourite,
+  type ConsoleNavItem,
+} from '../components/ConsoleShell.tsx';
+import {
+  AqiliDatePicker,
+  AqiliNumberStepper,
+  AqiliRolePicker,
+  AqiliSelect,
+  ROLE_META,
+} from '../components/StyledPickers.tsx';
+
+const SALES_CHART_CONFIG: ChartConfig = {
+  writerNet: { label: 'Writer Net', color: '#F4B49C' },
+  commission: { label: 'Commission', color: '#CF432E' },
+};
+
+const CATALOG_CHART_CONFIG: ChartConfig = {
+  count: { label: 'Titles', color: '#6F63D9' },
+};
+
+const PAYOUT_CHART_CONFIG: ChartConfig = {
+  amountUsd: { label: 'Amount (USD)', color: '#2C6E6A' },
+};
+
+const AWARD_CHART_CONFIG: ChartConfig = {
+  votes: { label: 'Votes', color: '#CF432E' },
+};
+
+const AWARD_BAR_COLORS = ['#CF432E', '#F4B49C', '#6F63D9', '#2C6E6A', '#C88D2E', '#475234'];
+
+interface AdminOverviewData {
+  metrics: {
+    totalUsers: number;
+    readers: number;
+    writers: number;
+    totalPublications: number;
+    publishedBooks: number;
+    publishedAudiobooks: number;
+    pendingSubmissions: number;
+    totalPurchases: number;
+    grossSalesUsdCents: number;
+    platformRevenueUsdCents: number;
+    writerEarningsUsdCents: number;
+    activeSubscriptions: number;
+    activeTrials: number;
+    pendingPayouts: number;
+    openReports: number;
+    totalAwardVotes?: number;
+    totalAwardRaisedKesCents?: number;
+    openAwards?: number;
+    pendingMonetization?: number;
+    activeAdCampaigns?: number;
+    pendingAdCampaigns?: number;
+    flaggedAiCount?: number;
+    copyrightStruckCount?: number;
+  };
+  users: PublicUser[];
+  authors: AuthorProfile[];
+  publications: Publication[];
+  payouts: PayoutRequest[];
+  purchases: PurchaseRecord[];
+  subscriptions: SubscriptionRecord[];
+  packages: PackagePlan[];
+  reviews: Review[];
+  reports: ModerationReport[];
+  tickets: SupportTicket[];
+  awards: AwardWithResults[];
+  adPlans: AdPricingPlan[];
+  adCampaigns: AdCampaign[];
+  monetizationApplications: MonetizationApplication[];
+  newsletterSubscribers: { email: string; subscribedAt: string }[];
+  auditLogs: AuditLog[];
+  settings: PlatformSettings;
+}
+
+interface SystemStatusData {
+  integrations: {
+    postgresConfigured: boolean;
+    databaseConfigured: boolean;
+    redisConfigured: boolean;
+    paystackConfigured: boolean;
+    paystackWebhookSignatureConfigured: boolean;
+    smtpConfigured: boolean;
+    sessionSecretCustom: boolean;
+  };
+  counts: {
+    users: number;
+    admins: number;
+    authors: number;
+    publications: number;
+    purchases: number;
+    subscriptions: number;
+    newsletterSubscribers: number;
+    auditLogs: number;
+  };
+  migrations: { file: string; description: string }[];
+  migrationCommand: string;
+  bootstrapAdminCommand: string;
+}
+
+const BANNER_GRADIENTS = [
+  'linear-gradient(135deg, #273c75 0%, #576574 52%, #e8b59f 100%)',
+  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #f4b49c 100%)',
+  'linear-gradient(135deg, #1d5b5e 0%, #4b8e8d 55%, #b8e0d2 100%)',
+  'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
+];
+
+const inputCls =
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+
+const ADMIN_ROLE_LIST: UserRole[] = ['super_admin', 'admin', 'finance_admin', 'content_moderator'];
+
+function PackagePricingEditor({
+  pkg,
+  tintClass,
+  onSave,
+}: {
+  pkg: PackagePlan;
+  tintClass: string;
+  onSave: (id: string, payload: Record<string, unknown>) => Promise<void>;
+}) {
+  const [name, setName] = useState(pkg.name);
+  const [audience, setAudience] = useState(pkg.audience);
+  const [priceUsd, setPriceUsd] = useState(pkg.priceUsdCents / 100);
+  const [priceKes, setPriceKes] = useState(Math.round(pkg.priceKesCents / 100));
+  const [interval, setInterval] = useState<'month' | 'year'>(pkg.billingInterval);
+  const [trialDays, setTrialDays] = useState(pkg.trialDays);
+  const [maxPubs, setMaxPubs] = useState(pkg.maxPublications);
+  const [maxAudio, setMaxAudio] = useState(pkg.maxAudiobooks);
+  const [storageGb, setStorageGb] = useState(pkg.storageGb);
+  const [canRunOffers, setCanRunOffers] = useState(pkg.canRunOffers);
+  const [advancedAnalytics, setAdvancedAnalytics] = useState(pkg.advancedAnalytics);
+  const [featuredEligible, setFeaturedEligible] = useState(pkg.featuredEligible);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(pkg.id, {
+        name,
+        audience,
+        billingInterval: interval,
+        priceUsd,
+        priceKes,
+        trialDays,
+        maxPublications: maxPubs,
+        maxAudiobooks: maxAudio,
+        storageGb,
+        canRunOffers,
+        advancedAnalytics,
+        featuredEligible,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className={`rounded-2xl p-6 space-y-5 ${tintClass}`}>
+      <div className="flex items-center justify-between border-b border-black/8 dark:border-white/10 pb-3.5">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+            {pkg.code} Tier
+          </span>
+          <h2 className="text-[20px] font-bold">{pkg.name}</h2>
+        </div>
+        <div className="text-right font-mono-num">
+          <div className="text-[22px] font-extrabold">{formatMoney(Math.round(priceUsd * 100), 'USD')}</div>
+          <div className="text-[11px] text-[#6E6E74] dark:text-[#A19D97]">
+            KES {Math.round(priceKes).toLocaleString()} / {interval}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Package Name</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Billing Cycle</label>
+          <AqiliSelect
+            value={interval}
+            onChange={(v) => setInterval(v)}
+            options={[
+              { value: 'month', label: 'Monthly' },
+              { value: 'year', label: 'Yearly' },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold mb-1.5">Audience Subtitle</label>
+        <input type="text" value={audience} onChange={(e) => setAudience(e.target.value)} className={inputCls} />
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Price (USD)</label>
+          <AqiliNumberStepper value={priceUsd} onChange={setPriceUsd} min={0} max={999} step={1} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Price (KES)</label>
+          <AqiliNumberStepper value={priceKes} onChange={setPriceKes} min={0} max={200000} step={100} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Trial Days</label>
+          <AqiliNumberStepper value={trialDays} onChange={setTrialDays} min={0} max={90} step={1} suffix="d" />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Max Ebooks</label>
+          <AqiliNumberStepper value={maxPubs} onChange={setMaxPubs} min={1} max={1000} step={1} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Max Audio</label>
+          <AqiliNumberStepper value={maxAudio} onChange={setMaxAudio} min={0} max={500} step={1} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold mb-1.5">Storage</label>
+          <AqiliNumberStepper value={storageGb} onChange={setStorageGb} min={1} max={1000} step={5} suffix="GB" />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-5 pt-1 text-[12px]">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={canRunOffers} onChange={(e) => setCanRunOffers(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <span>Promotions & Offers</span>
+        </label>
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={advancedAnalytics} onChange={(e) => setAdvancedAnalytics(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <span>Advanced Analytics</span>
+        </label>
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={featuredEligible} onChange={(e) => setFeaturedEligible(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <span>Featured Showcase Eligible</span>
+        </label>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving}
+        className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[12.5px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+      >
+        {saving ? 'Saving...' : `Save ${pkg.name} Pricing`}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Private isolated sign-in screen rendered exclusively on /admin or /admin/login.
+ * Isolated from public navigation and footer chrome.
+ */
+function PrivateAdminSignIn() {
+  const { user, isAdmin, login, logout, navigate, theme, toggleTheme, toast } = useAqili();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      const signedIn = await login(email.trim(), password);
+      const hasAdmin = signedIn.roles.some((r) => ADMIN_ROLE_LIST.includes(r));
+      if (!hasAdmin) {
+        logout();
+        setErrorMsg('This account does not have administrator privileges.');
+        return;
+      }
+      toast('Signed in to Administration Console', 'success');
+      navigate('/admin');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Invalid administrator credentials.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#F4F5F8] dark:bg-[#0C0C10] text-[#18191D] dark:text-[#F4F3F0] p-5">
+      <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
+        <div
+          className="h-24 p-6 flex items-start justify-between"
+          style={{ background: 'linear-gradient(135deg, #1b1d28 0%, #3b3556 58%, #d79580 100%)' }}
+        >
+          <AqiliLogo variant="full" size="sm" />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="h-8 w-8 rounded-xl bg-white/15 text-white hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-6">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+              <Lock className="h-3.5 w-3.5" />
+              <span>Restricted Console</span>
+            </div>
+            <h1 className="text-[24px] font-extrabold tracking-tight">Administrator Sign In</h1>
+            <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+              Enter your provisioned administrator credentials to access platform operations.
+            </p>
+          </div>
+
+          {user && !isAdmin && (
+            <div className="rounded-xl p-3.5 card-tint-amber text-[12.5px] space-y-2">
+              <p>You are currently signed in as a non-admin account ({user.email}).</p>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="font-semibold underline cursor-pointer"
+              >
+                Sign out and switch account
+              </button>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="rounded-xl p-3.5 card-tint-rose text-[12.5px] font-medium text-[#8D3D4A] dark:text-[#F4B2BF]">
+              {errorMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Administrator Email</label>
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@company.com"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className={inputCls}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {busy ? 'Verifying...' : 'Sign In to Console'}
+            </button>
+          </form>
+
+          <div className="pt-4 border-t border-[#ECEEF3] dark:border-[#23232A] flex items-center justify-between text-[12px]">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white font-medium cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Go to Public Site</span>
+            </button>
+            <span className="text-[#9296A1] font-mono-num">RBAC Protected</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminConsolePage({ subPath }: { subPath: string }) {
+  const { user, isAdmin, navigate, refreshBootstrap, toast } = useAqili();
+  const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [sysData, setSysData] = useState<SystemStatusData | null>(null);
+
+  // Filters & drafts
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [pubStatusFilter, setPubStatusFilter] = useState('all');
+  const [salesDate, setSalesDate] = useState('');
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [payRefDrafts, setPayRefDrafts] = useState<Record<string, string>>({});
+  const [modNoteDrafts, setModNoteDrafts] = useState<Record<string, string>>({});
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [payoutFilter, setPayoutFilter] = useState<'all' | 'pending' | 'approved' | 'paid' | 'rejected'>('all');
+
+  // Paystack payout settlement modal
+  const [settlingPayout, setSettlingPayout] = useState<PayoutRequest | null>(null);
+  const [settleChannel, setSettleChannel] = useState<'mpesa' | 'bank' | 'mobile_money'>('mpesa');
+  const [settleRef, setSettleRef] = useState('');
+  const [settleRecipient, setSettleRecipient] = useState('');
+  const [settleNote, setSettleNote] = useState('');
+  const [settlingBusy, setSettlingBusy] = useState(false);
+
+  // Awards creation form
+  const [awardTitle, setAwardTitle] = useState('');
+  const [awardCategory, setAwardCategory] = useState<string>('Overall Excellence');
+  const [awardSeason, setAwardSeason] = useState('2026 Season');
+  const [awardVotePriceKes, setAwardVotePriceKes] = useState('20');
+  const [awardVotePriceUsd, setAwardVotePriceUsd] = useState('2');
+  const [awardPrizeGift, setAwardPrizeGift] = useState('Cash award, gifts & global editorial support for rising writers.');
+  const [awardDesc, setAwardDesc] = useState('');
+  const [awardClosesAt, setAwardClosesAt] = useState('');
+  const [awardNominees, setAwardNominees] = useState<string[]>([]);
+  const [creatingAward, setCreatingAward] = useState(false);
+
+  // Create Admin form
+  const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminRoles, setNewAdminRoles] = useState<UserRole[]>(['admin']);
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
+
+  // Role edit modal
+  const [editingUser, setEditingUser] = useState<PublicUser | null>(null);
+  const [editingRoles, setEditingRoles] = useState<UserRole[]>([]);
+  const [savingRoles, setSavingRoles] = useState(false);
+
+  // Account revocation modal
+  const [revokingUser, setRevokingUser] = useState<PublicUser | null>(null);
+  const [revokeReason, setRevokeReason] = useState('Repeated copyright violation or AI-generated content');
+  const [revokeUnpublishAll, setRevokeUnpublishAll] = useState(true);
+  const [revokingBusy, setRevokingBusy] = useState(false);
+
+  // Global settings
+  const [platformName, setPlatformName] = useState('AQILI');
+  const [commissionPct, setCommissionPct] = useState(15);
+  const [kesPerUsd, setKesPerUsd] = useState(129);
+  const [defaultTrialDays, setDefaultTrialDays] = useState(14);
+  const [offersEnabled, setOffersEnabled] = useState(true);
+  const [allowPublicUploads, setAllowPublicUploads] = useState(true);
+  const [heroTitle, setHeroTitle] = useState('');
+  const [heroSubtitle, setHeroSubtitle] = useState('');
+
+  const section = subPath.split('/')[0] || 'overview';
+  const isSuperAdmin = Boolean(user?.roles.includes('super_admin'));
+
+  const load = async () => {
+    if (!user || !isAdmin) return;
+    try {
+      const [res, sys] = await Promise.all([
+        apiFetch<AdminOverviewData>('/admin/overview'),
+        apiFetch<SystemStatusData>('/admin/system'),
+      ]);
+      setData(res);
+      setSysData(sys);
+      setPlatformName(res.settings.platformName);
+      setCommissionPct(res.settings.commissionRatePct);
+      setKesPerUsd(res.settings.kesPerUsd);
+      setDefaultTrialDays(res.settings.defaultTrialDays);
+      setOffersEnabled(res.settings.offersEnabled);
+      setAllowPublicUploads(res.settings.allowPublicUploads);
+      setHeroTitle(res.settings.homepageHeroTitle);
+      setHeroSubtitle(res.settings.homepageHeroSubtitle);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to load Admin Console', 'error');
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [user?.id, isAdmin]);
+
+  const filteredUsers = useMemo(() => {
+    if (!data) return [];
+    const q = globalSearch.trim().toLowerCase();
+    return data.users.filter((u) => {
+      const matchQ = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+      const matchR = roleFilter === 'all' || u.roles.includes(roleFilter as UserRole);
+      return matchQ && matchR;
+    });
+  }, [data, globalSearch, roleFilter]);
+
+  const adminUsers = useMemo(
+    () => (data?.users || []).filter((u) => u.roles.some((r) => ADMIN_ROLE_LIST.includes(r))),
+    [data]
+  );
+
+  const filteredPubs = useMemo(() => {
+    if (!data) return [];
+    const q = globalSearch.trim().toLowerCase();
+    return data.publications.filter((p) => {
+      const matchQ = !q || p.title.toLowerCase().includes(q) || p.authorName.toLowerCase().includes(q);
+      const matchS = pubStatusFilter === 'all' || p.status === pubStatusFilter;
+      return matchQ && matchS;
+    });
+  }, [data, globalSearch, pubStatusFilter]);
+
+  const filteredPurchases = useMemo(() => {
+    if (!data) return [];
+    if (!salesDate) return data.purchases;
+    return data.purchases.filter((tx) => tx.createdAt.slice(0, 10) >= salesDate);
+  }, [data, salesDate]);
+
+  const filteredAudits = useMemo(() => {
+    if (!data) return [];
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return data.auditLogs;
+    return data.auditLogs.filter(
+      (l) =>
+        l.action.toLowerCase().includes(q) ||
+        l.detail.toLowerCase().includes(q) ||
+        l.actorName.toLowerCase().includes(q)
+    );
+  }, [data, globalSearch]);
+
+  if (!user || !isAdmin || section === 'login') {
+    return <PrivateAdminSignIn />;
+  }
+
+  const updatePub = async (id: string, body: Record<string, unknown>, message: string) => {
+    try {
+      await apiFetch(`/admin/publications/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast(message, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Update failed', 'error');
+    }
+  };
+
+  const updatePayoutStatus = async (
+    id: string,
+    status: string,
+    extra?: Record<string, unknown>
+  ) => {
+    try {
+      const resp = await apiFetch<{ payout: PayoutRequest; paystackMode?: string }>(
+        `/admin/payouts/${id}`,
+        { method: 'PATCH', body: JSON.stringify({ status, ...extra }) }
+      );
+      await load();
+      toast(
+        status === 'paid'
+          ? `Payout marked paid (${resp.paystackMode === 'live' ? 'live Paystack transfer' : 'recorded in ledger'})`
+          : `Payout marked ${status}`,
+        'success'
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update payout', 'error');
+    }
+  };
+
+  const openSettleModal = (py: PayoutRequest) => {
+    setSettlingPayout(py);
+    setSettleChannel(py.paystackChannel || (py.destination.toLowerCase().includes('m-pesa') ? 'mpesa' : 'bank'));
+    setSettleRef(py.paystackReference || '');
+    setSettleRecipient(py.paystackRecipientCode || '');
+    setSettleNote(py.note || '');
+  };
+
+  const handleConfirmSettlePayout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settlingPayout) return;
+    setSettlingBusy(true);
+    try {
+      await updatePayoutStatus(settlingPayout.id, 'paid', {
+        paystackChannel: settleChannel,
+        paystackReference: settleRef.trim() || undefined,
+        paystackRecipientCode: settleRecipient.trim() || undefined,
+        note: settleNote.trim() || undefined,
+      });
+      setSettlingPayout(null);
+    } finally {
+      setSettlingBusy(false);
+    }
+  };
+
+  const handleCreateAward = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (awardNominees.length < 2) {
+      toast('Select at least 2 nominated writers.', 'error');
+      return;
+    }
+    setCreatingAward(true);
+    try {
+      const resp = await apiFetch<{ awards: AwardWithResults[] }>('/admin/awards', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: awardTitle.trim(),
+          category: awardCategory.trim(),
+          season: awardSeason.trim(),
+          votePriceKes: Number(awardVotePriceKes) || 20,
+          votePriceUsd: Number(awardVotePriceUsd) || 2,
+          prizeGiftNote: awardPrizeGift.trim(),
+          description: awardDesc.trim(),
+          closesAt: awardClosesAt || undefined,
+          nomineeAuthorIds: awardNominees,
+        }),
+      });
+      setData((prev) => (prev ? { ...prev, awards: resp.awards } : prev));
+      setAwardTitle('');
+      setAwardDesc('');
+      setAwardClosesAt('');
+      setAwardVotePriceKes('20');
+      setAwardVotePriceUsd('2');
+      setAwardNominees([]);
+      toast('Award created & voting opened', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to create award', 'error');
+    } finally {
+      setCreatingAward(false);
+    }
+  };
+
+  const handlePatchAward = async (id: string, body: Record<string, unknown>, message: string) => {
+    try {
+      const resp = await apiFetch<{ awards: AwardWithResults[] }>(`/admin/awards/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      setData((prev) => (prev ? { ...prev, awards: resp.awards } : prev));
+      toast(message, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to update award', 'error');
+    }
+  };
+
+  const handleDeleteAward = async (id: string) => {
+    try {
+      const resp = await apiFetch<{ awards: AwardWithResults[] }>(`/admin/awards/${id}`, {
+        method: 'DELETE',
+      });
+      setData((prev) => (prev ? { ...prev, awards: resp.awards } : prev));
+      toast('Award removed', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to delete award', 'error');
+    }
+  };
+
+  const toggleUserStatus = async (target: PublicUser) => {
+    try {
+      const next = target.status === 'active' ? 'suspended' : 'active';
+      await apiFetch(`/admin/users/${target.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+      await load();
+      toast(`${target.name} ${next}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Status update failed', 'error');
+    }
+  };
+
+  const openRevokeModal = (target: PublicUser) => {
+    setRevokingUser(target);
+    setRevokeReason(target.revokedReason || 'Copyright infringement or unverified AI-generated submission');
+    setRevokeUnpublishAll(true);
+  };
+
+  const handleConfirmRevokeUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revokingUser) return;
+    setRevokingBusy(true);
+    try {
+      await apiFetch(`/admin/users/${revokingUser.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'revoked',
+          revokedReason: revokeReason.trim() || 'Account revoked by administrator',
+          unpublishAllWorks: revokeUnpublishAll,
+        }),
+      });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast(`${revokingUser.name} account revoked${revokeUnpublishAll ? ' and works unpublished' : ''}`, 'success');
+      setRevokingUser(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not revoke account', 'error');
+    } finally {
+      setRevokingBusy(false);
+    }
+  };
+
+  const handleCreateAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingAdmin(true);
+    try {
+      const resp = await apiFetch<{ user: PublicUser; provisionedVia: string }>('/admin/admins', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newAdminName.trim(),
+          email: newAdminEmail.trim(),
+          password: newAdminPassword,
+          roles: newAdminRoles,
+        }),
+      });
+      setNewAdminName('');
+      setNewAdminEmail('');
+      setNewAdminPassword('');
+      setNewAdminRoles(['admin']);
+      await load();
+      toast(
+        `Admin created (${resp.provisionedVia === 'supabase' ? 'synced with Supabase Auth' : 'stored locally until Supabase keys are configured'})`,
+        'success'
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not create admin', 'error');
+    } finally {
+      setCreatingAdmin(false);
+    }
+  };
+
+  const saveEditedRoles = async () => {
+    if (!editingUser) return;
+    setSavingRoles(true);
+    try {
+      await apiFetch(`/admin/users/${editingUser.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ roles: editingRoles }),
+      });
+      setEditingUser(null);
+      await load();
+      toast(`Updated roles for ${editingUser.name}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Role update failed', 'error');
+    } finally {
+      setSavingRoles(false);
+    }
+  };
+
+  const toggleAuthorVerified = async (author: AuthorProfile) => {
+    try {
+      await apiFetch(`/admin/authors/${author.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ verified: !author.verified }),
+      });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast(`${author.name} ${!author.verified ? 'verified' : 'unverified'}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update author', 'error');
+    }
+  };
+
+  const updateSubscription = async (id: string, body: Record<string, unknown>, msg: string) => {
+    try {
+      await apiFetch(`/admin/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      await load();
+      toast(msg, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update subscription', 'error');
+    }
+  };
+
+  const removeReview = async (id: string) => {
+    try {
+      await apiFetch(`/admin/reviews/${id}`, { method: 'DELETE' });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast('Review removed', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not remove review', 'error');
+    }
+  };
+
+  const resolveReport = async (id: string, status: 'resolved' | 'dismissed') => {
+    await apiFetch(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    await load();
+    toast(`Report ${status}`, 'success');
+  };
+
+  const replyTicket = async (id: string) => {
+    const text = (replyDrafts[id] || '').trim();
+    if (!text) return;
+    await apiFetch(`/admin/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ reply: text }) });
+    setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
+    await load();
+    toast('Support ticket answered', 'success');
+  };
+
+  const saveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          platformName,
+          commissionRatePct: commissionPct,
+          kesPerUsd,
+          defaultTrialDays,
+          offersEnabled,
+          allowPublicUploads,
+          homepageHeroTitle: heroTitle,
+          homepageHeroSubtitle: heroSubtitle,
+        }),
+      });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast('Global pricing & platform settings saved', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not save settings', 'error');
+    }
+  };
+
+  const savePackage = async (id: string, payload: Record<string, unknown>) => {
+    await apiFetch(`/admin/packages/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    await Promise.all([load(), refreshBootstrap()]);
+    toast('Package pricing & limits saved', 'success');
+  };
+
+  const exportSubscribersCsv = () => {
+    if (!data) return;
+    const rows = ['email,subscribed_at', ...data.newsletterSubscribers.map((s) => `${s.email},${s.subscribedAt}`)];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'aqili-newsletter-subscribers.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Subscribers CSV downloaded', 'success');
+  };
+
+  const openAttention = (data?.metrics.pendingSubmissions || 0) + (data?.metrics.openReports || 0);
+
+  const navItems: ConsoleNavItem[] = [
+    { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/admin' },
+    { key: 'admins', label: 'Admins & Roles', icon: ShieldCheck, to: '/admin/admins' },
+    { key: 'users', label: 'Clients & Users', icon: Users, to: '/admin/users' },
+    { key: 'authors', label: 'Authors', icon: BadgeCheck, to: '/admin/authors' },
+    { key: 'moderation', label: 'Catalog & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
+    { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
+    { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
+    { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
+    { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
+    { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
+    { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
+    { key: 'reports', label: 'Reports & Support', icon: Flag, to: '/admin/reports' },
+    { key: 'company', label: 'Company & Growth', icon: Building2, to: '/admin/company' },
+    { key: 'system', label: 'System & Database', icon: Database, to: '/admin/system' },
+    { key: 'settings', label: 'Global Settings', icon: Settings, to: '/admin/settings' },
+    { key: 'audit-logs', label: 'Audit Logs', icon: FileText, to: '/admin/audit-logs' },
+  ];
+
+  const favourites: ConsoleFavourite[] = [
+    { label: 'Catalog Moderation', color: '#4B5E99', to: '/admin/moderation' },
+    { label: 'Awards & Voting', color: '#C88D2E', to: '/admin/awards' },
+    { label: 'Paystack Payouts', color: '#2F7D63', to: '/admin/payouts' },
+    { label: 'Admins & RBAC', color: '#B8543A', to: '/admin/admins' },
+  ];
+
+  const revTotal = Math.max(1, data?.metrics.grossSalesUsdCents || 1);
+  const writerSharePct = Math.round(((data?.metrics.writerEarningsUsdCents || 0) / revTotal) * 100);
+  const platformSharePct = Math.max(0, 100 - writerSharePct);
+
+  const salesSeriesData = (data?.purchases || [])
+    .slice()
+    .reverse()
+    .map((tx) => {
+      const rate = tx.currency === 'USD' ? 1 : (data?.settings.kesPerUsd || 129);
+      return {
+        label: new Date(tx.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        writerNet: Number(((tx.writerEarningsCents / rate) / 100).toFixed(2)),
+        commission: Number(((tx.commissionAmountCents / rate) / 100).toFixed(2)),
+      };
+    });
+
+  const catalogBreakdownData = [
+    {
+      name: 'Ebooks',
+      count: (data?.publications || []).filter((p) => p.format === 'ebook').length,
+      fill: '#6F63D9',
+    },
+    {
+      name: 'Audiobooks',
+      count: (data?.publications || []).filter((p) => p.format === 'audiobook').length,
+      fill: '#2C6E6A',
+    },
+    {
+      name: 'Bundles',
+      count: (data?.publications || []).filter((p) => p.format === 'bundle').length,
+      fill: '#CF432E',
+    },
+    {
+      name: 'Pending',
+      count: (data?.publications || []).filter((p) => p.status === 'pending_review').length,
+      fill: '#C88D2E',
+    },
+  ];
+
+  const payoutStatusChartData = (['paid', 'pending', 'approved', 'rejected'] as const).map((status) => ({
+    status: status.charAt(0).toUpperCase() + status.slice(1),
+    amountUsd: Number(
+      (
+        (data?.payouts || [])
+          .filter((p) => p.status === status)
+          .reduce((s, p) => s + p.amountUsdCents, 0) / 100
+      ).toFixed(2)
+    ),
+    fill:
+      status === 'paid'
+        ? '#2C6E6A'
+        : status === 'pending'
+          ? '#C88D2E'
+          : status === 'approved'
+            ? '#6F63D9'
+            : '#B84A58',
+  }));
+
+  const filteredPayouts = (data?.payouts || []).filter((py) =>
+    payoutFilter === 'all' ? true : py.status === payoutFilter
+  );
+
+  return (
+    <ConsoleShell
+      portalLabel={isSuperAdmin ? 'Super Admin' : 'Operations Admin'}
+      activeSection={section}
+      navItems={navItems}
+      notificationCount={openAttention}
+      notificationTo="/admin/reports"
+      favourites={favourites}
+      searchValue={globalSearch}
+      onSearchChange={setGlobalSearch}
+      searchPlaceholder="Search users, catalog, or logs..."
+      topRightMeta={
+        data
+          ? `Commission: ${data.settings.commissionRatePct}% · FX: ${data.settings.kesPerUsd} KES/$`
+          : 'Loading...'
+      }
+    >
+      {!data ? (
+        <div className="py-16 text-center text-[14px] text-[#6C707A]">Loading administration console...</div>
+      ) : (
+        <>
+          {section === 'overview' && (
+            <div className="space-y-8">
+              {/* Heading + Rounded Pill Filter Bar matching Floe reference */}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[28px] font-bold tracking-tight">Operations Console</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/admins')}
+                    className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" /> Add Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/packages')}
+                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#23232C]"
+                  >
+                    Pricing: <strong className="font-semibold ml-1">{data.packages.length} tiers</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/moderation')}
+                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#23232C]"
+                  >
+                    Queue: <strong className="font-semibold font-mono-num ml-1">{data.metrics.pendingSubmissions} pending</strong>
+                  </button>
+                </div>
+              </div>
+
+              {/* Signature Floe Pastel Folders Row */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[15px] font-bold">Folders</h2>
+                  <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
+                    4
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <FolderCard
+                    tint="lavender"
+                    title="Total Clients"
+                    value={data.metrics.totalUsers}
+                    meta={`${data.metrics.readers}R · ${data.metrics.writers}W`}
+                    initials={data.users.slice(0, 3).map((u) => u.initials)}
+                    extraCount={Math.max(0, data.users.length - 3)}
+                    onClick={() => navigate('/admin/users')}
+                  />
+                  <FolderCard
+                    tint="sky"
+                    title="Gross Sales"
+                    value={formatMoney(data.metrics.grossSalesUsdCents, 'USD')}
+                    meta={`${data.metrics.totalPurchases} orders`}
+                    initials={['PS', 'MP']}
+                    onClick={() => navigate('/admin/payouts')}
+                  />
+                  <FolderCard
+                    tint="peach"
+                    title="Platform Revenue"
+                    value={formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
+                    meta={`${data.settings.commissionRatePct}% fee`}
+                    initials={adminUsers.slice(0, 2).map((u) => u.initials)}
+                    onClick={() => navigate('/admin/settings')}
+                  />
+                  <FolderCard
+                    tint="mint"
+                    title="Writer Earnings"
+                    value={formatMoney(data.metrics.writerEarningsUsdCents, 'USD')}
+                    meta={`${data.metrics.pendingPayouts} pending`}
+                    initials={data.authors.slice(0, 3).map((a) => a.initials)}
+                    extraCount={Math.max(0, data.authors.length - 3)}
+                    onClick={() => navigate('/admin/payouts')}
+                  />
+                </div>
+              </div>
+
+              {/* Layered Showcase Cards Row — Catalog Highlights */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[15px] font-bold">Catalog Showcase</h2>
+                    <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
+                      {data.publications.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/admin/moderation')}
+                    className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer"
+                  >
+                    Manage all
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {data.publications.slice(0, 6).map((pub, idx) => (
+                    <LayeredShowcaseCard
+                      key={pub.id}
+                      bannerImage={pub.coverUrl}
+                      bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
+                      eyebrow={`${pub.format.toUpperCase()} · ${pub.status.replace('_', ' ')}`}
+                      title={pub.title}
+                      onClick={() => navigate('/admin/moderation')}
+                      footerLeft={
+                        <span className="text-[#626670] dark:text-[#A4A1AA]">
+                          {pub.authorName}
+                        </span>
+                      }
+                      footerRight={
+                        <span className="font-mono-num font-semibold text-[#18191D] dark:text-[#F4B49C]">
+                          {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
+                        </span>
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Modern shadcn Recharts Analytics Row */}
+              <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35 }}
+                  className="xl:col-span-3 rounded-2xl card-tint-neutral p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-[15px] font-bold">Revenue & Commission Flow</h2>
+                      <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">
+                        Writer Net ({writerSharePct}%) vs Platform Fee ({platformSharePct}%) across orders
+                      </p>
+                    </div>
+                  </div>
+                  <ChartContainer config={SALES_CHART_CONFIG} className="h-[240px] w-full">
+                    <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="admNetGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#F4B49C" stopOpacity={0.5} />
+                          <stop offset="95%" stopColor="#F4B49C" stopOpacity={0.04} />
+                        </linearGradient>
+                        <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#CF432E" stopOpacity={0.4} />
+                          <stop offset="95%" stopColor="#CF432E" stopOpacity={0.03} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                      <YAxis tickLine={false} axisLine={false} />
+                      <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Area type="monotone" dataKey="writerNet" stackId="1" stroke="#F4B49C" strokeWidth={2} fill="url(#admNetGrad)" />
+                      <Area type="monotone" dataKey="commission" stackId="1" stroke="#CF432E" strokeWidth={2} fill="url(#admCommGrad)" />
+                    </AreaChart>
+                  </ChartContainer>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.06 }}
+                  className="xl:col-span-2 rounded-2xl card-tint-neutral p-6"
+                >
+                  <div className="mb-4">
+                    <h2 className="text-[15px] font-bold">Catalog Format Mix</h2>
+                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">
+                      {data.metrics.publishedBooks} books · {data.metrics.publishedAudiobooks} audio · {data.metrics.pendingSubmissions} pending
+                    </p>
+                  </div>
+                  <ChartContainer config={CATALOG_CHART_CONFIG} className="h-[240px] w-full">
+                    <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                      <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `${v} titles`} />} />
+                      <Bar dataKey="count" radius={[10, 10, 0, 0]} maxBarSize={38}>
+                        {catalogBreakdownData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.fill} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ChartContainer>
+                </motion.div>
+              </div>
+
+              {/* Revenue Split & Recent Activity */}
+              <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+                <div className="xl:col-span-2 rounded-2xl card-tint-neutral p-6 space-y-4">
+                  <div className="flex items-center justify-between text-[13px] font-bold">
+                    <span>Platform Snapshot</span>
+                    <span className="font-mono-num text-[#CF432E] dark:text-[#F4B49C]">
+                      {data.metrics.totalAwardVotes || 0} votes
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-[12px]">
+                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
+                      <div className="text-[#848894]">Published Books</div>
+                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.publishedBooks}</div>
+                    </div>
+                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
+                      <div className="text-[#848894]">Audiobooks</div>
+                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.publishedAudiobooks}</div>
+                    </div>
+                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
+                      <div className="text-[#848894]">Active Plans</div>
+                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.activeSubscriptions}</div>
+                    </div>
+                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
+                      <div className="text-[#848894]">Open Awards</div>
+                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.openAwards || 0}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="xl:col-span-3 rounded-2xl card-tint-neutral overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] flex items-center justify-between">
+                    <h2 className="text-[14px] font-bold">Recent Audit Activity</h2>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/audit-logs')}
+                      className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer"
+                    >
+                      View full log
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    {data.auditLogs.slice(0, 6).map((l) => (
+                      <div key={l.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                        <span>
+                          <strong className="font-mono-num text-[#CF432E] dark:text-[#F4B49C]">{l.action}</strong>
+                          <span className="mx-1.5 text-[#A0A4B0]">·</span>
+                          {l.detail}
+                        </span>
+                        <span className="text-[#848894] font-mono-num text-[11.5px]">
+                          {l.actorName} · {new Date(l.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'admins' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-[26px] font-bold tracking-tight">Admins & RBAC Role Control</h1>
+                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4] mt-1">
+                  First Super Admin is promoted via Supabase SQL. From here, Super Admins can provision new admins and assign granular permissions.
+                </p>
+              </div>
+
+              {isSuperAdmin ? (
+                <form onSubmit={handleCreateAdmin} className="rounded-2xl card-tint-lavender p-6 space-y-5">
+                  <div>
+                    <h2 className="text-[17px] font-bold">Provision New Administrator</h2>
+                    <p className="text-[12px] text-[#626268] dark:text-[#A19D97] mt-0.5">
+                      {sysData?.integrations.databaseConfigured
+                        ? 'Database connected — the administrator is stored in AQILI profiles.'
+                        : 'Database not configured — local development account is active.'}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[11.5px] font-semibold mb-1.5">Full Name</label>
+                      <input type="text" required minLength={2} value={newAdminName} onChange={(e) => setNewAdminName(e.target.value)} placeholder="e.g. Nadia Wanjiru" className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="block text-[11.5px] font-semibold mb-1.5">Work Email</label>
+                      <input type="email" required value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} placeholder="nadia@company.com" className={inputCls} />
+                    </div>
+                    <div>
+                      <label className="block text-[11.5px] font-semibold mb-1.5">Temporary Password</label>
+                      <input type="password" required minLength={8} value={newAdminPassword} onChange={(e) => setNewAdminPassword(e.target.value)} placeholder="Min 8 characters" className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-2">Assign Admin Role(s)</label>
+                    <AqiliRolePicker selected={newAdminRoles} onChange={setNewAdminRoles} allowedRoles={ADMIN_ROLE_LIST} />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={creatingAdmin}
+                    className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    {creatingAdmin ? 'Creating Admin...' : 'Create Administrator'}
+                  </button>
+                </form>
+              ) : (
+                <div className="rounded-2xl card-tint-amber p-5 text-[13px]">
+                  You are signed in as an Operations Admin. Only a <strong>Super Admin</strong> can create new administrators or change role assignments.
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h2 className="text-[16px] font-bold">Active Administrators ({adminUsers.length})</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {adminUsers.map((adm, idx) => (
+                    <LayeredShowcaseCard
+                      key={adm.id}
+                      bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
+                      eyebrow={`${adm.status.toUpperCase()} · ${adm.email}`}
+                      title={adm.name}
+                      footerLeft={
+                        <span className="text-[11px] font-semibold text-[#5A5E68] dark:text-[#C5C3CE]">
+                          {adm.roles.map((r) => ROLE_META[r]?.label || r).join(' · ')}
+                        </span>
+                      }
+                      footerRight={
+                        isSuperAdmin ? (
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUser(adm);
+                                setEditingRoles([...adm.roles]);
+                              }}
+                              className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer"
+                            >
+                              Roles
+                            </button>
+                            {adm.id !== user.id && (
+                              <button
+                                type="button"
+                                onClick={() => void toggleUserStatus(adm)}
+                                className="h-7 px-2.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer"
+                              >
+                                {adm.status === 'active' ? 'Suspend' : 'Restore'}
+                              </button>
+                            )}
+                          </div>
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Create Admins & Roles</th>
+                      <th className="py-3 px-4">Global Settings</th>
+                      <th className="py-3 px-4">Payouts & Pricing</th>
+                      <th className="py-3 px-4">Catalog & Reports</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    <tr><td className="py-3 px-4 font-bold">Super Admin</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
+                    <tr><td className="py-3 px-4 font-bold">Operations Admin</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">Limited</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
+                    <tr><td className="py-3 px-4 font-bold">Finance Admin</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#848894]">Read</td></tr>
+                    <tr><td className="py-3 px-4 font-bold">Content Moderator</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'users' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[26px] font-bold tracking-tight">Clients & Users ({filteredUsers.length})</h1>
+                <AqiliSelect
+                  value={roleFilter}
+                  onChange={setRoleFilter}
+                  className="w-48"
+                  options={[
+                    { value: 'all', label: 'Role: All' },
+                    { value: 'reader', label: 'Readers' },
+                    { value: 'writer', label: 'Writers' },
+                    { value: 'super_admin', label: 'Super Admins' },
+                    { value: 'admin', label: 'Admins' },
+                    { value: 'finance_admin', label: 'Finance Admins' },
+                    { value: 'content_moderator', label: 'Moderators' },
+                  ]}
+                />
+              </div>
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Client</th>
+                      <th className="py-3 px-4">Email</th>
+                      <th className="py-3 px-4">Roles</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    {filteredUsers.map((u) => (
+                      <tr key={u.id}>
+                        <td className="py-3.5 px-4 font-semibold">{u.name}</td>
+                        <td className="py-3.5 px-4 text-[#6C707A] dark:text-[#9E9AA4]">{u.email}</td>
+                        <td className="py-3.5 px-4 text-[12px] capitalize">{u.roles.map((r) => r.replace('_', ' ')).join(' · ')}</td>
+                        <td className="py-3.5 px-4 text-[12px]">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                              u.status === 'active'
+                                ? 'bg-[#E6F4EC] text-[#1D5E45] dark:bg-[#0D2119] dark:text-[#7CE0B5]'
+                                : u.status === 'revoked'
+                                  ? 'bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A]'
+                                  : 'bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A]'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
+                          {u.status === 'revoked' && u.revokedReason && (
+                            <div className="text-[10.5px] text-[#9B2226] dark:text-[#FF8A8A] mt-1 max-w-[200px] truncate" title={u.revokedReason}>
+                              {u.revokedReason}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUser(u);
+                                setEditingRoles([...u.roles]);
+                              }}
+                              className="px-3 py-1.5 rounded-lg card-tint-lavender text-[11px] font-semibold cursor-pointer"
+                            >
+                              Roles
+                            </button>
+                          )}
+                          {u.id !== user.id && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void toggleUserStatus(u)}
+                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#262626] text-[11px] font-semibold cursor-pointer"
+                              >
+                                {u.status === 'active' ? 'Suspend' : 'Reactivate'}
+                              </button>
+                              {u.status !== 'revoked' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openRevokeModal(u)}
+                                  className="px-3 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Ban className="h-3 w-3" /> Revoke
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'authors' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-[26px] font-bold tracking-tight">Authors & Publishers ({data.authors.length})</h1>
+                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">Manage verification badges, catalog footprint, and reader reach.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {data.authors.map((a, idx) => (
+                  <LayeredShowcaseCard
+                    key={a.id}
+                    bannerStyle={`linear-gradient(135deg, ${a.avatarBg} 0%, ${idx % 2 === 0 ? '#6e7aa8' : '#b87664'} 100%)`}
+                    eyebrow={`${a.location} · ${a.verified ? 'VERIFIED' : 'UNVERIFIED'}`}
+                    title={a.name}
+                    footerLeft={
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AuthorAvatar author={a} size="xs" ring />
+                        <span className="font-mono-num text-[11.5px] text-[#626670] dark:text-[#A4A1AA] truncate">
+                          {a.publicationsCount} titles · {a.followersCount.toLocaleString()} fol.
+                        </span>
+                      </div>
+                    }
+                    footerRight={
+                      <button
+                        type="button"
+                        onClick={() => void toggleAuthorVerified(a)}
+                        className="h-7 px-3 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer"
+                      >
+                        {a.verified ? 'Unverify' : 'Verify'}
+                      </button>
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {section === 'moderation' && (
+            <div className="space-y-6">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-[26px] font-bold tracking-tight">Catalog Review, Payment Gate & Pricing</h1>
+                    <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                      Paid ebooks and audiobooks must have confirmed payment before they can be published live.
+                    </p>
+                  </div>
+                  <AqiliSelect
+                    value={pubStatusFilter}
+                    onChange={setPubStatusFilter}
+                    className="w-48"
+                    options={[
+                      { value: 'all', label: 'Status: All' },
+                      { value: 'published', label: 'Published' },
+                      { value: 'pending_review', label: 'Pending Review' },
+                      { value: 'draft', label: 'Draft' },
+                      { value: 'rejected', label: 'Rejected' },
+                      { value: 'suspended', label: 'Suspended' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Title & Review Note</th>
+                      <th className="py-3 px-4">Author</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Payment Verification</th>
+                      <th className="py-3 px-4">USD Price</th>
+                      <th className="py-3 px-4">Hero Slot</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    {filteredPubs.map((pub) => {
+                      const draft = priceDrafts[pub.id] ?? (pub.priceUsdCents / 100).toFixed(2);
+                      const payRef = payRefDrafts[pub.id] ?? (pub.paymentReference || '');
+                      const noteDraft = modNoteDrafts[pub.id] ?? (pub.moderationNote || '');
+                      const requiresPaymentGate = !pub.isFree && pub.priceUsdCents > 0;
+                      const blockedFromPublish = requiresPaymentGate && !pub.paymentConfirmed;
+                      return (
+                        <tr key={pub.id}>
+                          <td className="py-3 px-4 min-w-[210px]">
+                            <div className="font-semibold">{pub.title}</div>
+                            <input
+                              type="text"
+                              value={noteDraft}
+                              onChange={(e) => setModNoteDrafts((m) => ({ ...m, [pub.id]: e.target.value }))}
+                              placeholder="Optional editorial note..."
+                              className="mt-1.5 w-full h-7 px-2 rounded-lg bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[11px]"
+                            />
+                          </td>
+                          <td className="py-3 px-4 text-[#6C707A] dark:text-[#9E9AA4] whitespace-nowrap">{pub.authorName}</td>
+                          <td className="py-3 px-4 capitalize text-[12px] whitespace-nowrap">
+                            <div>{pub.status.replace('_', ' ')}</div>
+                            {pub.reviewedBy && (
+                              <div className="text-[10.5px] text-[#848894]">by {pub.reviewedBy}</div>
+                            )}
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {pub.humanAuthenticityStatus === 'verified_human' && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#E6F4EC] text-[#1D5E45] dark:bg-[#0D2119] dark:text-[#7CE0B5] text-[9.5px] font-bold normal-case">
+                                  Human-Verified
+                                </span>
+                              )}
+                              {pub.humanAuthenticityStatus === 'flagged_ai' && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A] text-[9.5px] font-bold normal-case">
+                                  Flagged AI
+                                </span>
+                              )}
+                              {pub.humanAuthenticityStatus === 'rejected_ai' && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A] text-[9.5px] font-bold normal-case">
+                                  Rejected AI
+                                </span>
+                              )}
+                              {pub.copyrightStatus === 'struck' && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A] text-[9.5px] font-bold normal-case">
+                                  Copyright Struck
+                                </span>
+                              )}
+                              {pub.copyrightStatus === 'under_review' && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A] text-[9.5px] font-bold normal-case">
+                                  Copyright Review
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 min-w-[220px]">
+                            {pub.isFree ? (
+                              <span className="inline-flex items-center gap-1 text-[11.5px] text-[#6C707A]">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Free edition
+                              </span>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  {pub.paymentConfirmed ? (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                      <CheckCircle2 className="h-3.5 w-3.5" /> Confirmed
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                      <AlertCircle className="h-3.5 w-3.5" /> Unconfirmed
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void updatePub(
+                                        pub.id,
+                                        {
+                                          paymentConfirmed: !pub.paymentConfirmed,
+                                          paymentReference: payRef.trim() || undefined,
+                                        },
+                                        !pub.paymentConfirmed
+                                          ? `Payment confirmed for ${pub.title}`
+                                          : `Payment confirmation removed for ${pub.title}`
+                                      )
+                                    }
+                                    className={`ml-auto h-6 px-2 rounded-md text-[10.5px] font-semibold cursor-pointer ${
+                                      pub.paymentConfirmed
+                                        ? 'border border-[#DCDFE8] dark:border-[#32323E] text-[#6C707A]'
+                                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                    }`}
+                                  >
+                                    {pub.paymentConfirmed ? 'Revoke' : 'Confirm Paid'}
+                                  </button>
+                                </div>
+                                <input
+                                  type="text"
+                                  value={payRef}
+                                  onChange={(e) => setPayRefDrafts((m) => ({ ...m, [pub.id]: e.target.value }))}
+                                  placeholder="Paystack ref e.g. PSK-..."
+                                  className="w-full h-7 px-2 rounded-lg font-mono-num bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[10.5px]"
+                                />
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={draft}
+                                onChange={(e) => setPriceDrafts((p) => ({ ...p, [pub.id]: e.target.value }))}
+                                className="w-20 h-8 px-2 rounded-lg font-mono-num bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[12px]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const val = Number(draft);
+                                  void updatePub(
+                                    pub.id,
+                                    val <= 0 ? { isFree: true } : { isFree: false, priceUsd: val },
+                                    `Updated price for ${pub.title}`
+                                  );
+                                }}
+                                className="h-8 px-2.5 rounded-lg card-tint-peach text-[11px] font-semibold cursor-pointer"
+                              >
+                                Set
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <AqiliSelect
+                              size="sm"
+                              className="w-28"
+                              value={pub.featuredRank ? String(pub.featuredRank) : 'none'}
+                              onChange={(val) =>
+                                void updatePub(
+                                  pub.id,
+                                  { featuredRank: val === 'none' ? null : Number(val) },
+                                  `Updated hero slot for ${pub.title}`
+                                )
+                              }
+                              options={[
+                                { value: 'none', label: 'None' },
+                                { value: '1', label: 'Slot 1' },
+                                { value: '2', label: 'Slot 2' },
+                                { value: '3', label: 'Slot 3' },
+                                { value: '4', label: 'Slot 4' },
+                              ]}
+                            />
+                          </td>
+                          <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                            {pub.status !== 'published' && (
+                              <button
+                                type="button"
+                                title={blockedFromPublish ? 'Confirm payment before publishing this paid edition' : 'Publish live'}
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    {
+                                      status: 'published',
+                                      moderationNote: noteDraft.trim() || undefined,
+                                    },
+                                    `${pub.title} published`
+                                  )
+                                }
+                                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                  blockedFromPublish
+                                    ? 'bg-black/15 dark:bg-white/10 text-[#6C707A] dark:text-[#9E9AA4]'
+                                    : 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                                }`}
+                              >
+                                Publish
+                              </button>
+                            )}
+                            {pub.status === 'pending_review' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    { status: 'rejected', moderationNote: noteDraft.trim() || undefined },
+                                    `${pub.title} rejected`
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            )}
+                            {pub.status === 'published' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    { status: 'suspended', moderationNote: noteDraft.trim() || undefined },
+                                    `${pub.title} suspended`
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#262626] text-[11px] font-semibold cursor-pointer"
+                              >
+                                Suspend
+                              </button>
+                            )}
+                            {pub.humanAuthenticityStatus !== 'verified_human' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    {
+                                      humanAuthenticityStatus: 'verified_human',
+                                      copyrightStatus: 'clear',
+                                      moderationNote: noteDraft.trim() || undefined,
+                                    },
+                                    `${pub.title} verified as human-authored`
+                                  )
+                                }
+                                className="px-2.5 py-1.5 rounded-lg border border-[#9AD6B6] dark:border-[#1F4A38] bg-[#E6F4EC] dark:bg-[#0D2119] text-[#1D5E45] dark:text-[#7CE0B5] text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Verify Human
+                              </button>
+                            )}
+                            {pub.humanAuthenticityStatus !== 'rejected_ai' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    {
+                                      humanAuthenticityStatus: 'rejected_ai',
+                                      status: 'unpublished',
+                                      moderationNote: noteDraft.trim() || 'Unpublished: suspected AI-generated work',
+                                    },
+                                    `${pub.title} rejected for AI policy and unpublished`
+                                  )
+                                }
+                                className="px-2.5 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Reject AI
+                              </button>
+                            )}
+                            {pub.copyrightStatus !== 'struck' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updatePub(
+                                    pub.id,
+                                    {
+                                      copyrightStatus: 'struck',
+                                      copyrightNote: noteDraft.trim() || 'Unpublished due to copyright concern',
+                                      status: 'unpublished',
+                                    },
+                                    `${pub.title} unpublished for copyright concern`
+                                  )
+                                }
+                                className="px-2.5 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[10.5px] font-semibold cursor-pointer"
+                              >
+                                Copyright Strike
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'awards' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">Awards & Writer Voting</h1>
+                  <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                    Launch award categories, nominate writers, track live community votes, and declare official winners.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/awards')}
+                  className="h-9 px-4 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> View Public Awards Page
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <FolderCard tint="amber" title="Total Awards" value={(data.awards || []).length} meta="Contestant categories" />
+                <FolderCard tint="mint" title="Open Polls" value={(data.awards || []).filter((a) => a.status === 'open').length} meta="USD $2 / KES 20 per vote" />
+                <FolderCard tint="peach" title="Votes Cast" value={(data.awards || []).reduce((s, a) => s + a.totalVotes, 0).toLocaleString()} meta="Paid & verified" />
+                <FolderCard
+                  tint="sky"
+                  title="Prize & Writer Fund"
+                  value={`$${((data.awards || []).reduce((s, a) => s + (a.totalRaisedUsdCents || 0), 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  meta={`KES ${Math.round((data.awards || []).reduce((s, a) => s + (a.totalRaisedKesCents || 0), 0) / 100).toLocaleString()} equivalent`}
+                />
+              </div>
+
+              {/* Create Award Form */}
+              <form onSubmit={handleCreateAward} className="rounded-2xl card-tint-lavender p-6 space-y-5">
+                <div>
+                  <h2 className="text-[17px] font-bold flex items-center gap-2">
+                    <Plus className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" /> Create New Award Category
+                  </h2>
+                  <p className="text-[12px] text-[#626268] dark:text-[#A19D97] mt-0.5">
+                    Select at least two writers to open reader voting immediately.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="md:col-span-2">
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Award Title</label>
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={awardTitle}
+                      onChange={(e) => setAwardTitle(e.target.value)}
+                      placeholder="e.g. Debut Author of the Year"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Category</label>
+                    <AqiliSelect
+                      value={awardCategory}
+                      onChange={setAwardCategory}
+                      options={AWARD_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Season</label>
+                    <input
+                      type="text"
+                      required
+                      value={awardSeason}
+                      onChange={(e) => setAwardSeason(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-start">
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Vote Price (USD)</label>
+                    <input
+                      type="number"
+                      min={0.5}
+                      max={100}
+                      step={0.5}
+                      required
+                      value={awardVotePriceUsd}
+                      onChange={(e) => setAwardVotePriceUsd(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Vote Price (KES)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5000}
+                      required
+                      value={awardVotePriceKes}
+                      onChange={(e) => setAwardVotePriceKes(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Contestant Gift / Prize Note</label>
+                    <input
+                      type="text"
+                      value={awardPrizeGift}
+                      onChange={(e) => setAwardPrizeGift(e.target.value)}
+                      placeholder="e.g. Cash prize, gift hamper & publishing grant"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold mb-1.5">Closing Date (optional)</label>
+                    <AqiliDatePicker value={awardClosesAt} onChange={setAwardClosesAt} label="Pick date" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11.5px] font-semibold mb-1.5">Description</label>
+                  <input
+                    type="text"
+                    value={awardDesc}
+                    onChange={(e) => setAwardDesc(e.target.value)}
+                    placeholder="Short editorial citation explaining what readers are voting for..."
+                    className={inputCls}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11.5px] font-semibold mb-2">Nominated Writers ({awardNominees.length} selected)</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {data.authors.map((a) => {
+                      const checked = awardNominees.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() =>
+                            setAwardNominees((prev) =>
+                              prev.includes(a.id) ? prev.filter((id) => id !== a.id) : [...prev, a.id]
+                            )
+                          }
+                          className={`rounded-xl p-2.5 border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                            checked
+                              ? 'bg-[#CF432E]/10 dark:bg-[#F4B49C]/15 border-[#CF432E] dark:border-[#F4B49C]'
+                              : 'bg-white/70 dark:bg-black/20 border-black/10 dark:border-white/10'
+                          }`}
+                        >
+                          <AuthorAvatar author={a} size="xs" ring />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold truncate">{a.name}</div>
+                            <div className="text-[10.5px] text-[#6C707A] truncate">{a.publicationsCount} works</div>
+                          </div>
+                          {checked && <Check className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={creatingAward}
+                  className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Trophy className="h-4 w-4" />
+                  {creatingAward ? 'Creating...' : 'Launch Award & Open Voting'}
+                </button>
+              </form>
+
+              {/* Active & Past Awards Management Cards */}
+              <div className="space-y-5">
+                {(data.awards || []).map((award) => {
+                  const chartRows = award.nominees.map((n, idx) => ({
+                    name: n.author.name.split(' ')[0],
+                    votes: n.votes,
+                    fill: n.isWinner ? '#C88D2E' : AWARD_BAR_COLORS[idx % AWARD_BAR_COLORS.length],
+                  }));
+                  return (
+                    <div key={award.id} className="rounded-2xl card-tint-neutral p-6 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#ECEEF3] dark:border-[#24242D] pb-4">
+                        <div>
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em]">
+                            <span className="text-[#CF432E] dark:text-[#F4B49C]">{award.category}</span>
+                            <span>·</span>
+                            <span className="text-[#6C707A]">{award.season}</span>
+                            <span>·</span>
+                            <span className="tabular-nums">
+                              ${((award.votePriceUsdCents || 200) / 100).toFixed(2)} / KES {Math.round((award.votePriceKesCents || 2000) / 100)}
+                            </span>
+                            <span>·</span>
+                            <span className="text-emerald-700 dark:text-emerald-300 tabular-nums">
+                              ${((award.totalRaisedUsdCents || 0) / 100).toFixed(2)} · KES {Math.round((award.totalRaisedKesCents || 0) / 100).toLocaleString()} raised
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] ${award.status === 'open' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
+                              {award.status}
+                            </span>
+                          </div>
+                          <h3 className="text-[20px] font-bold mt-1">{award.title}</h3>
+                          <p className="text-[12.5px] text-[#6C707A] dark:text-[#9E9AA4] mt-0.5">{award.description}</p>
+                          {award.prizeGiftNote && (
+                            <p className="text-[12px] font-medium text-[#CF432E] dark:text-[#F4B49C] mt-1">
+                              Prize & Writer Gift: {award.prizeGiftNote}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handlePatchAward(
+                                award.id,
+                                { status: award.status === 'open' ? 'closed' : 'open' },
+                                award.status === 'open' ? 'Voting closed' : 'Voting reopened'
+                              )
+                            }
+                            className="h-8 px-3 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11.5px] font-semibold cursor-pointer"
+                          >
+                            {award.status === 'open' ? 'Close Poll' : 'Reopen Poll'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteAward(award.id)}
+                            className="h-8 px-3 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+                        <div className="space-y-2.5">
+                          {award.nominees.map((nominee) => (
+                            <div
+                              key={nominee.author.id}
+                              className="flex items-center justify-between gap-3 rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1C1C24]"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <AuthorAvatar author={nominee.author} size="sm" ring />
+                                <div className="min-w-0">
+                                  <div className="text-[13px] font-bold flex items-center gap-1.5 truncate">
+                                    <span>{nominee.author.name}</span>
+                                    {nominee.isWinner && <Crown className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
+                                  </div>
+                                  <div className="text-[11.5px] text-[#6C707A] font-mono-num">
+                                    {nominee.votes} votes · {nominee.sharePct}%
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handlePatchAward(
+                                    award.id,
+                                    { winnerAuthorId: nominee.isWinner ? null : nominee.author.id },
+                                    nominee.isWinner
+                                      ? 'Winner cleared'
+                                      : `${nominee.author.name} declared winner`
+                                  )
+                                }
+                                className={`h-7 px-3 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                  nominee.isWinner
+                                    ? 'bg-amber-500 text-white'
+                                    : 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                                }`}
+                              >
+                                {nominee.isWinner ? 'Winner ✓' : 'Declare Winner'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <ChartContainer config={AWARD_CHART_CONFIG} className="h-[220px] w-full">
+                          <BarChart data={chartRows} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+                            <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.3} />
+                            <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                            <YAxis dataKey="name" type="category" width={72} tickLine={false} axisLine={false} />
+                            <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `${v} votes`} />} />
+                            <Bar dataKey="votes" radius={[0, 8, 8, 0]} maxBarSize={24}>
+                              {chartRows.map((entry, idx) => (
+                                <Cell key={`${entry.name}-${idx}`} fill={entry.fill} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ChartContainer>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {section === 'packages' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-[26px] font-bold tracking-tight">Writer Packages & Pricing Control</h1>
+                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                  Updates propagate immediately to the public Pricing page and Writer Studio subscriptions.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                {data.packages.map((pkg, i) => (
+                  <PackagePricingEditor
+                    key={pkg.id}
+                    pkg={pkg}
+                    tintClass={i % 2 === 0 ? 'card-tint-sky' : 'card-tint-peach'}
+                    onSave={savePackage}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {section === 'subscriptions' && (
+            <div className="space-y-6">
+              <h1 className="text-[26px] font-bold tracking-tight">Writer Subscriptions & Trials ({data.subscriptions.length})</h1>
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Writer ID</th>
+                      <th className="py-3 px-4">Plan</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Period End</th>
+                      <th className="py-3 px-4 text-right">Amount</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                    {data.subscriptions.map((sub) => (
+                      <tr key={sub.id}>
+                        <td className="py-3.5 px-4 font-mono-num text-[12px]">{sub.writerId}</td>
+                        <td className="py-3.5 px-4 font-semibold">{sub.packageName}</td>
+                        <td className="py-3.5 px-4 capitalize text-[12px]">{sub.status}</td>
+                        <td className="py-3.5 px-4 font-mono-num text-[12px]">{new Date(sub.currentPeriodEnd).toLocaleDateString()}</td>
+                        <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(sub.amountUsdCents, 'USD')}</td>
+                        <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                          <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="px-2.5 py-1 rounded-lg card-tint-mint text-[11px] font-semibold cursor-pointer">+14d</button>
+                          <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="px-2.5 py-1 rounded-lg card-tint-sky text-[11px] font-semibold cursor-pointer">Activate</button>
+                          <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="px-2.5 py-1 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">Suspend</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'payouts' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[26px] font-bold tracking-tight">Paystack Payouts & Sales Ledger</h1>
+                <AqiliDatePicker value={salesDate} onChange={setSalesDate} label="Date: Any" className="w-56" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <FolderCard tint="mint" title="Paid via Paystack" value={formatMoney(data.payouts.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amountUsdCents, 0), 'USD')} meta={`${data.payouts.filter((p) => p.status === 'paid').length} settled`} />
+                <FolderCard tint="peach" title="Pending Payouts" value={data.payouts.filter((p) => p.status === 'pending').length} meta="Needs review" />
+                <FolderCard tint="sky" title="Filtered Orders" value={filteredPurchases.length} meta="Paystack ledger" />
+                <FolderCard tint="lavender" title="Exchange Rate" value={`${data.settings.kesPerUsd}`} meta="KES per USD" />
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h2 className="text-[15px] font-bold">Paystack Payout Summary (USD)</h2>
+                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">
+                      {sysData?.integrations.paystackConfigured
+                        ? 'Live Paystack Transfer API enabled when a recipient code is supplied.'
+                        : 'Ledger recording active — add PAYSTACK_SECRET_KEY in env to dispatch live transfers.'}
+                    </p>
+                  </div>
+                </div>
+                <ChartContainer config={PAYOUT_CHART_CONFIG} className="h-[220px] w-full">
+                  <BarChart data={payoutStatusChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="status" tickLine={false} axisLine={false} />
+                    <YAxis tickLine={false} axisLine={false} />
+                    <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
+                    <Bar dataKey="amountUsd" radius={[10, 10, 0, 0]} maxBarSize={48}>
+                      {payoutStatusChartData.map((entry) => (
+                        <Cell key={entry.status} fill={entry.fill} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-bold">Paystack Payout Ledger ({filteredPayouts.length})</h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['all', 'pending', 'approved', 'paid', 'rejected'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setPayoutFilter(st)}
+                        className={`h-8 px-3 rounded-full text-[11.5px] font-semibold capitalize cursor-pointer transition-colors ${
+                          payoutFilter === st
+                            ? 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                            : 'bg-white dark:bg-[#1B1B22] border border-[#E2E4EC] dark:border-[#2C2C36] text-[#6C707A]'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                        <th className="py-3 px-4">Writer</th>
+                        <th className="py-3 px-4">Destination</th>
+                        <th className="py-3 px-4">Channel</th>
+                        <th className="py-3 px-4">Paystack Ref / Code</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Processed</th>
+                        <th className="py-3 px-4 text-right">Amount</th>
+                        <th className="py-3 px-4 text-right">Process</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                      {filteredPayouts.length === 0 ? (
+                        <tr><td colSpan={8} className="py-8 text-center text-[#6C707A]">No payouts match this filter.</td></tr>
+                      ) : (
+                        filteredPayouts.map((py) => (
+                          <tr key={py.id}>
+                            <td className="py-3.5 px-4 font-semibold whitespace-nowrap">{py.writerName}</td>
+                            <td className="py-3.5 px-4 text-[12px]">{py.destination}</td>
+                            <td className="py-3.5 px-4 uppercase text-[11px] text-[#6C707A]">{py.paystackChannel || '—'}</td>
+                            <td className="py-3.5 px-4 font-mono-num text-[11px]">
+                              <div>{py.paystackReference || '—'}</div>
+                              {py.paystackTransferCode && (
+                                <div className="text-[10px] text-[#848894]">{py.paystackTransferCode}</div>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 capitalize text-[12px] font-semibold">
+                              <span className={
+                                py.status === 'paid'
+                                  ? 'text-emerald-700 dark:text-emerald-300'
+                                  : py.status === 'pending'
+                                    ? 'text-amber-700 dark:text-amber-300'
+                                    : py.status === 'rejected'
+                                      ? 'text-red-600 dark:text-red-400'
+                                      : ''
+                              }>
+                                {py.status}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-[11.5px] text-[#6C707A] whitespace-nowrap">
+                              {py.paystackPaidAt || py.processedAt
+                                ? new Date(py.paystackPaidAt || py.processedAt!).toLocaleDateString()
+                                : '—'}
+                              {py.processedBy && <div className="text-[10px] text-[#848894]">{py.processedBy}</div>}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
+                            <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                              {(py.status === 'pending' || py.status === 'approved') && (
+                                <>
+                                  <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
+                                    Pay via Paystack
+                                  </button>
+                                  <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h2 className="text-[16px] font-bold">Transactions & Commissions ({filteredPurchases.length})</h2>
+                <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                        <th className="py-3 px-4">Reference</th>
+                        <th className="py-3 px-4">Title</th>
+                        <th className="py-3 px-4">Buyer</th>
+                        <th className="py-3 px-4">Channel</th>
+                        <th className="py-3 px-4 text-right">Paid</th>
+                        <th className="py-3 px-4 text-right">Commission</th>
+                        <th className="py-3 px-4 text-right">Writer Net</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                      {filteredPurchases.map((tx) => (
+                        <tr key={tx.id}>
+                          <td className="py-3.5 px-4 font-mono-num text-[11px]">{tx.reference}</td>
+                          <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
+                          <td className="py-3.5 px-4 text-[#6C707A] dark:text-[#9E9AA4]">{tx.userName}</td>
+                          <td className="py-3.5 px-4 uppercase text-[11px]">{tx.paymentMethod.replace('_', ' ')}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'reports' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-[26px] font-bold tracking-tight mb-4">Moderation & Copyright Reports</h1>
+                <div className="space-y-3">
+                  {data.reports.map((rep) => (
+                    <div key={rep.id} className="rounded-2xl card-tint-rose p-5 flex flex-wrap items-center justify-between gap-4 text-[13px]">
+                      <div>
+                        <div className="font-bold">
+                          {rep.targetTitle} · <span className="capitalize font-normal text-[#6C707A]">{rep.type}</span>
+                        </div>
+                        <div className="text-[#5C5C63] dark:text-[#C0BAC2] mt-1">{rep.reason}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="capitalize text-[12px] text-[#6C707A] mr-2">{rep.status}</span>
+                        {rep.status === 'open' && (
+                          <>
+                            <button type="button" onClick={() => void resolveReport(rep.id, 'resolved')} className="px-3.5 py-1.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">Resolve</button>
+                            <button type="button" onClick={() => void resolveReport(rep.id, 'dismissed')} className="px-3.5 py-1.5 rounded-lg border border-black/20 dark:border-white/20 text-[11px] font-semibold cursor-pointer">Dismiss</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-[19px] font-bold mb-4">Support Tickets ({data.tickets.length})</h2>
+                {data.tickets.length === 0 ? (
+                  <div className="rounded-2xl card-tint-mint p-6 text-[13px]">No open support tickets — inbox is clear.</div>
+                ) : (
+                  <div className="space-y-3">
+                    {data.tickets.map((t) => (
+                      <div key={t.id} className="rounded-2xl card-tint-amber p-5 space-y-3 text-[13px]">
+                        <div className="flex justify-between">
+                          <strong>{t.subject} · <span className="font-normal text-[#6C707A]">{t.topic}</span></strong>
+                          <span className="capitalize text-[12px] text-[#CF432E] dark:text-[#F4B49C]">{t.status}</span>
+                        </div>
+                        <p className="text-[#5C5C63] dark:text-[#C2BCAE]">{t.message}</p>
+                        <div className="text-[11px] text-[#6C707A]">From {t.userName} ({t.userEmail})</div>
+                        {t.reply ? (
+                          <p className="pt-2 text-[12px] font-medium text-[#2A7254] dark:text-[#8BE0B7]">Reply sent: {t.reply}</p>
+                        ) : (
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={replyDrafts[t.id] || ''}
+                              onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                              placeholder="Write reply..."
+                              className={inputCls}
+                            />
+                            <button type="button" onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold shrink-0 cursor-pointer">
+                              Send Reply
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h2 className="text-[19px] font-bold mb-4">Reviews Moderation ({data.reviews.length})</h2>
+                <div className="rounded-2xl card-tint-neutral divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                  {data.reviews.map((r) => (
+                    <div key={r.id} className="p-4 flex items-start justify-between gap-4 text-[13px]">
+                      <div>
+                        <div className="font-semibold">{r.userName} · <span className="text-[#6C707A] font-normal">{r.targetTitle}</span> · {'★'.repeat(r.rating)}</div>
+                        <p className="text-[12.5px] text-[#626268] dark:text-[#A19D97] mt-1">{r.body}</p>
+                      </div>
+                      <button type="button" onClick={() => void removeReview(r.id)} className="h-8 px-3 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 cursor-pointer">
+                        <Trash2 className="h-3 w-3" /> Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'company' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">Company & Growth</h1>
+                  <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">Manage {data.settings.platformName} audience, newsletter subscribers, and brand channels.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={exportSubscribersCsv}
+                  className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export Subscribers CSV
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FolderCard tint="peach" title="Brand Identity" value={data.settings.platformName} meta={data.settings.homepageHeroTitle} />
+                <FolderCard tint="mint" title="Newsletter List" value={data.newsletterSubscribers.length} meta="Opted-in readers" />
+                <FolderCard tint="sky" title="Verified Authors" value={data.authors.filter((a) => a.verified).length} meta={`of ${data.authors.length} profiles`} />
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Newsletter Subscribers</div>
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Email</th>
+                      <th className="py-3 px-4 text-right">Subscribed</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    {data.newsletterSubscribers.map((sub) => (
+                      <tr key={sub.email}>
+                        <td className="py-3.5 px-4 font-medium">{sub.email}</td>
+                        <td className="py-3.5 px-4 text-right font-mono-num text-[12px] text-[#6C707A]">{new Date(sub.subscribedAt).toLocaleDateString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'system' && sysData && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-[26px] font-bold tracking-tight">System Readiness & Database Migrations</h1>
+                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                  Database migrations are applied automatically during the production build.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: 'PostgreSQL / DB', ok: sysData.integrations.postgresConfigured, env: 'DATABASE_URL' },
+                  { label: 'Redis Cache & Limits', ok: sysData.integrations.redisConfigured, env: 'REDIS_URL' },
+                  { label: 'Paystack Live Keys', ok: sysData.integrations.paystackConfigured, env: 'PAYSTACK_SECRET_KEY' },
+                  { label: 'Paystack Webhook Signature', ok: sysData.integrations.paystackWebhookSignatureConfigured, env: 'PAYSTACK_SECRET_KEY' },
+                  { label: 'SMTP Email', ok: sysData.integrations.smtpConfigured, env: 'SMTP_HOST / SMTP_USER' },
+                  { label: 'Custom Session Secret', ok: sysData.integrations.sessionSecretCustom, env: 'SESSION_SECRET' },
+                ].map((item) => (
+                  <div key={item.label} className={`rounded-2xl ${item.ok ? 'card-tint-mint' : 'card-tint-amber'} p-4`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-bold">{item.label}</span>
+                      <span className={`text-[10.5px] font-semibold uppercase ${item.ok ? 'text-[#2A7254] dark:text-[#8BE0B7]' : 'text-[#8A611C] dark:text-[#E5C987]'}`}>
+                        {item.ok ? 'Connected' : 'Needs env'}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 font-mono-num text-[11px] text-[#626268] dark:text-[#A19D97] truncate">{item.env}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl card-tint-lavender p-6 space-y-2">
+                <h2 className="text-[16px] font-bold">Automatic migration runner</h2>
+                <p className="text-[12px] text-[#626268] dark:text-[#A19D97]">
+                  Pending tracked migrations run before the production build. For local maintenance, use{' '}
+                  <code className="font-mono-num">{sysData.migrationCommand}</code>.
+                </p>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral p-6 space-y-2">
+                <h2 className="text-[16px] font-bold">First Super Admin</h2>
+                <p className="text-[12px] text-[#626268] dark:text-[#A19D97]">
+                  After the account exists in Supabase Auth, set <code className="font-mono-num">BOOTSTRAP_ADMIN_EMAIL</code> and run{' '}
+                  <code className="font-mono-num">{sysData.bootstrapAdminCommand}</code>. No SQL Editor step is needed.
+                </p>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                <div className="px-5 py-4 font-bold text-[14px]">Tracked Database Migrations</div>
+                {sysData.migrations.map((m) => (
+                  <div key={m.file} className="p-4 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                    <div>
+                      <div className="font-mono-num text-[12.5px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">{m.file}</div>
+                      <div className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4] mt-0.5">{m.description}</div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2A7254] dark:text-[#8BE0B7]">
+                      <Check className="h-3.5 w-3.5" /> Included
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {section === 'settings' && (
+            <form onSubmit={saveSettings} className="max-w-2xl rounded-2xl card-tint-peach p-6 md:p-8 space-y-5">
+              <h1 className="text-[22px] font-bold">Global Pricing & Platform Settings</h1>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Platform Name</label>
+                <input type="text" value={platformName} onChange={(e) => setPlatformName(e.target.value)} className={inputCls} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Commission (%)</label>
+                  <AqiliNumberStepper value={commissionPct} onChange={setCommissionPct} min={0} max={60} step={0.5} suffix="%" />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">KES per 1 USD</label>
+                  <AqiliNumberStepper value={kesPerUsd} onChange={setKesPerUsd} min={50} max={500} step={1} />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Default Trial</label>
+                  <AqiliNumberStepper value={defaultTrialDays} onChange={setDefaultTrialDays} min={0} max={90} step={1} suffix="d" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Homepage Hero Headline</label>
+                <input type="text" value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Homepage Subtitle</label>
+                <input type="text" value={heroSubtitle} onChange={(e) => setHeroSubtitle(e.target.value)} className={inputCls} />
+              </div>
+              <div className="flex flex-wrap gap-6 text-[13px]">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                  <input type="checkbox" checked={offersEnabled} onChange={(e) => setOffersEnabled(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <span>Allow writer offers</span>
+                </label>
+                <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                  <input type="checkbox" checked={allowPublicUploads} onChange={(e) => setAllowPublicUploads(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <span>Allow public submissions</span>
+                </label>
+              </div>
+              <button type="submit" className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
+                Save Global Settings
+              </button>
+            </form>
+          )}
+
+          {section === 'monetization' && (
+            <AdminMonetizationPanel
+              applications={data.monetizationApplications || []}
+              onRefresh={load}
+              toast={toast}
+            />
+          )}
+
+          {section === 'ads' && (
+            <AdminAdsPanel
+              settings={data.settings}
+              adPlans={data.adPlans || []}
+              adCampaigns={data.adCampaigns || []}
+              onRefresh={async () => {
+                await Promise.all([load(), refreshBootstrap()]);
+              }}
+              toast={toast}
+            />
+          )}
+
+          {section === 'audit-logs' && (
+            <div className="space-y-6">
+              <h1 className="text-[26px] font-bold tracking-tight">Administrative Audit Trail ({filteredAudits.length})</h1>
+              <div className="rounded-2xl card-tint-neutral divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                {filteredAudits.map((log) => (
+                  <div key={log.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                    <div>
+                      <span className="font-mono-num text-[12px] text-[#CF432E] dark:text-[#F4B49C]">{log.action}</span>
+                      <span className="mx-2 text-[#A0A4B0]">·</span>
+                      <span className="font-medium">{log.detail}</span>
+                    </div>
+                    <span className="text-[11px] text-[#6C707A] font-mono-num">{log.actorName} ({log.actorRole}) · {new Date(log.createdAt).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Role Assignment Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setEditingUser(null)}>
+          <div className="w-full max-w-2xl rounded-2xl card-tint-neutral p-6 space-y-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#24242D] pb-3.5">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">Assign RBAC Roles</div>
+                <h2 className="text-[20px] font-bold">{editingUser.name}</h2>
+                <div className="text-[12px] text-[#6C707A]">{editingUser.email}</div>
+              </div>
+              <button type="button" onClick={() => setEditingUser(null)} className="text-[#6C707A] hover:text-[#18191D] dark:hover:text-white cursor-pointer" aria-label="Close modal">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <AqiliRolePicker selected={editingRoles} onChange={setEditingRoles} />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingUser(null)} className="h-10 px-5 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold cursor-pointer">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingRoles}
+                onClick={() => void saveEditedRoles()}
+                className="h-10 px-6 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {savingRoles ? 'Saving...' : 'Save Roles'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Paystack Payout Settlement Modal */}
+      {settlingPayout && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setSettlingPayout(null)}>
+          <form
+            onSubmit={handleConfirmSettlePayout}
+            className="w-full max-w-lg rounded-2xl card-tint-neutral p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#24242D] pb-3.5">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">Paystack Settlement</div>
+                <h2 className="text-[20px] font-bold">{settlingPayout.writerName}</h2>
+                <div className="text-[12.5px] font-mono-num text-[#6C707A]">
+                  {formatMoney(settlingPayout.amountUsdCents, 'USD')} · {settlingPayout.destination}
+                </div>
+              </div>
+              <button type="button" onClick={() => setSettlingPayout(null)} className="text-[#6C707A] hover:text-[#18191D] dark:hover:text-white cursor-pointer" aria-label="Close modal">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11.5px] font-semibold mb-1.5">Paystack Channel</label>
+                <AqiliSelect
+                  value={settleChannel}
+                  onChange={(v) => setSettleChannel(v)}
+                  options={[
+                    { value: 'mpesa', label: 'M-Pesa' },
+                    { value: 'bank', label: 'Bank Transfer' },
+                    { value: 'mobile_money', label: 'Mobile Money' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="block text-[11.5px] font-semibold mb-1.5">Reference (optional)</label>
+                <input
+                  type="text"
+                  value={settleRef}
+                  onChange={(e) => setSettleRef(e.target.value)}
+                  placeholder="Auto-generated if empty"
+                  className={`${inputCls} font-mono-num`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11.5px] font-semibold mb-1.5">Paystack Recipient Code (for live transfer API)</label>
+              <input
+                type="text"
+                value={settleRecipient}
+                onChange={(e) => setSettleRecipient(e.target.value)}
+                placeholder="RCP_xxxxxxxxxxxx (optional for ledger record)"
+                className={`${inputCls} font-mono-num`}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11.5px] font-semibold mb-1.5">Admin Note (optional)</label>
+              <input
+                type="text"
+                value={settleNote}
+                onChange={(e) => setSettleNote(e.target.value)}
+                placeholder="Settlement batch or verification memo"
+                className={inputCls}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setSettlingPayout(null)} className="h-10 px-5 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold cursor-pointer">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={settlingBusy}
+                className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {settlingBusy ? 'Processing…' : 'Confirm Paid via Paystack'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {/* Revoke Account Modal */}
+      {revokingUser && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setRevokingUser(null)}>
+          <form
+            onSubmit={handleConfirmRevokeUser}
+            className="w-full max-w-lg rounded-2xl border border-[#ECEEF3] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#262626] pb-3.5">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#9B2226] dark:text-[#FF8A8A]">
+                  Permanent Account Revocation
+                </div>
+                <h2 className="text-[20px] font-bold">{revokingUser.name}</h2>
+                <div className="text-[12px] text-[#6C707A] dark:text-[#A3A3A3]">{revokingUser.email}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRevokingUser(null)}
+                className="text-[#6C707A] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Revocation Reason</label>
+              <textarea
+                required
+                rows={3}
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="State copyright infringement, stolen work, or AI-generated content reason..."
+                className="w-full rounded-xl border border-[#DCE0E8] dark:border-[#262626] bg-[#F8F9FB] dark:bg-[#000000] p-3 text-[13px] outline-none focus:border-[#9B2226] dark:focus:border-[#FF8A8A]"
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={revokeUnpublishAll}
+                onChange={(e) => setRevokeUnpublishAll(e.target.checked)}
+                className="mt-0.5 accent-[#9B2226]"
+              />
+              <span className="text-[12.5px] font-medium text-[#7A1B1E] dark:text-[#FFB3B3]">
+                Unpublish all books and audiobooks belonging to this writer immediately.
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setRevokingUser(null)}
+                className="h-10 px-5 rounded-xl border border-[#DCDFE8] dark:border-[#262626] text-[13px] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={revokingBusy}
+                className="h-10 px-6 rounded-xl bg-[#9B2226] hover:bg-[#7A1B1E] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50"
+              >
+                {revokingBusy ? 'Revoking…' : 'Revoke Account'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </ConsoleShell>
+  );
+}
