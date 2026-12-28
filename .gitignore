@@ -1,12 +1,19 @@
 node_modules/
-build/
+**/node_modules/
+.next/
+**/.next/
 dist/
+**/dist/
 coverage/
 .DS_Store
 *.log
-.env*
+.env
+.env.*
 !.env.example
-server.js
-data/aqili-store.json
-public/uploads/
+**/.env
+**/.env.*
+!**/.env.example
+**/data/
+apps/api/public/uploads/
+*.tsbuildinfo
 

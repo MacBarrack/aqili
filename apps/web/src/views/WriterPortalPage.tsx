@@ -1,0 +1,1513 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  AlertCircle,
+  BarChart3,
+  BookOpen,
+  Camera,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  LayoutDashboard,
+  MessageSquare,
+  Moon,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Sun,
+  Tag,
+  Trash2,
+  UserCircle,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
+  BOOK_CATEGORIES,
+  formatMoney,
+  type AuthorProfile,
+  type Offer,
+  type PayoutRequest,
+  type Publication,
+  type PublicationFormat,
+  type PurchaseRecord,
+  type Review,
+  type SubscriptionRecord,
+} from '@shared/types';
+import { useAqili } from '../context/AqiliContext.tsx';
+import { apiFetch } from '../lib/api.ts';
+import { AqiliLogo } from '../components/AqiliLogo.tsx';
+import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import { WriterMonetizationPanel } from '../components/WriterMonetizationPanel.tsx';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '../components/ui/chart.tsx';
+import {
+  ConsoleShell,
+  FolderCard,
+  LayeredShowcaseCard,
+  type ConsoleFavourite,
+  type ConsoleNavItem,
+} from '../components/ConsoleShell.tsx';
+import {
+  AqiliDatePicker,
+  AqiliNumberStepper,
+  AqiliSelect,
+} from '../components/StyledPickers.tsx';
+
+const ENGAGEMENT_CHART_CONFIG: ChartConfig = {
+  views: { label: 'Views', color: '#6F63D9' },
+  reads: { label: 'Reads', color: '#CF432E' },
+};
+
+const REVENUE_CHART_CONFIG: ChartConfig = {
+  revenue: { label: 'Revenue (USD)', color: '#2C6E6A' },
+  listeningHrs: { label: 'Listening Hrs', color: '#C88D2E' },
+};
+
+interface WriterDashboardData {
+  author: AuthorProfile;
+  metrics: {
+    totalPublications: number;
+    publishedCount: number;
+    totalViews: number;
+    uniqueVisitors: number;
+    totalAcquisitions: number;
+    totalPurchases: number;
+    totalListeningHours: number;
+    activeOffers: number;
+    grossUsdCents: number;
+    discountsUsdCents: number;
+    commissionUsdCents: number;
+    netEarnedUsdCents: number;
+    paidOutUsdCents: number;
+    pendingPayoutUsdCents: number;
+    availableUsdCents: number;
+    avgRating: number;
+    ratingCount: number;
+  };
+  publications: Publication[];
+  offers: Offer[];
+  purchases: PurchaseRecord[];
+  payouts: PayoutRequest[];
+  reviews: Review[];
+  subscription?: SubscriptionRecord;
+  series: { label: string; views: number; reads: number; listeningHrs: number }[];
+}
+
+interface DraftChapter {
+  title: string;
+  content: string;
+  durationMin: string;
+}
+
+const BANNER_GRADIENTS = [
+  'linear-gradient(135deg, #273c75 0%, #576574 52%, #e8b59f 100%)',
+  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #f4b49c 100%)',
+  'linear-gradient(135deg, #1d5b5e 0%, #4b8e8d 55%, #b8e0d2 100%)',
+  'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
+];
+
+const FAV_COLORS = ['#4B5E99', '#7D63B0', '#2F7D63'];
+
+const inputCls =
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+
+function formatPaymentLabel(method: string): string {
+  switch (method) {
+    case 'paystack_mpesa':
+      return 'Paystack · M-Pesa';
+    case 'paystack_card':
+      return 'Paystack · Card';
+    case 'paystack_bank':
+      return 'Paystack · Bank';
+    case 'mpesa':
+      return 'M-Pesa';
+    case 'usd_card':
+    case 'card':
+      return 'Card';
+    default:
+      return method;
+  }
+}
+
+function IsolatedWriterGate({
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  body: string;
+  actionLabel: string;
+  onAction: () => void;
+}) {
+  const { navigate, theme, toggleTheme } = useAqili();
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#F4F5F8] dark:bg-[#0C0C10] text-[#18191D] dark:text-[#F4F3F0] p-5">
+      <div className="w-full max-w-[460px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
+        <div
+          className="h-24 p-6 flex items-start justify-between"
+          style={{ background: 'linear-gradient(135deg, #2b3556 0%, #6b638f 55%, #f4b49c 100%)' }}
+        >
+          <AqiliLogo variant="full" size="sm" />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="h-8 w-8 rounded-xl bg-white/15 text-white hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+        <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5 text-center">
+          <div className="space-y-2">
+            <h1 className="text-[24px] font-extrabold tracking-tight">{title}</h1>
+            <p className="text-[13.5px] text-[#6C707A] dark:text-[#9E9AA4]">{body}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onAction}
+            className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold cursor-pointer"
+          >
+            {actionLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>Go to Public Site</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function WriterPortalPage({ subPath }: { subPath: string }) {
+  const { user, isWriter, activateWriter, packages, settings, currency, navigate, refreshBootstrap, toast } = useAqili();
+  const [data, setData] = useState<WriterDashboardData | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Catalog filter & inline edit
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [bookStatus, setBookStatus] = useState<string>('all');
+  const [editingPubId, setEditingPubId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editSubtitle, setEditSubtitle] = useState('');
+  const [editPriceUsd, setEditPriceUsd] = useState('');
+  const [editIsFree, setEditIsFree] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+
+  // Publish form with dynamic multi-chapter builder
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('Literary Fiction');
+  const [format, setFormat] = useState<PublicationFormat>('bundle');
+  const [isFree, setIsFree] = useState(false);
+  const [priceUsd, setPriceUsd] = useState('11.99');
+  const [chapters, setChapters] = useState<DraftChapter[]>([
+    { title: 'Chapter 1: Opening', content: '', durationMin: '15' },
+  ]);
+  const [humanAuthoredAttestation, setHumanAuthoredAttestation] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+
+  // Offer form
+  const [offerPubId, setOfferPubId] = useState('');
+  const [offerTitle, setOfferTitle] = useState('');
+  const [offerType, setOfferType] = useState<'percent' | 'fixed_usd_cents'>('percent');
+  const [offerValue, setOfferValue] = useState(20);
+  const [offerDays, setOfferDays] = useState(14);
+
+  // Payout form & filter
+  const [payoutAmt, setPayoutAmt] = useState('');
+  const [payoutDest, setPayoutDest] = useState('Paystack · M-Pesa');
+  const [salesFromDate, setSalesFromDate] = useState('');
+
+  // Review reply drafts
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+
+  // Author Profile form & portrait upload
+  const [authorName, setAuthorName] = useState('');
+  const [authorHeadline, setAuthorHeadline] = useState('');
+  const [authorBio, setAuthorBio] = useState('');
+  const [authorLocation, setAuthorLocation] = useState('');
+  const [authorWebsite, setAuthorWebsite] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingPortrait, setUploadingPortrait] = useState(false);
+  const portraitInputRef = useRef<HTMLInputElement | null>(null);
+
+  const section = subPath.split('/')[0] || 'overview';
+
+  const loadDashboard = async () => {
+    if (!user || !isWriter) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch<WriterDashboardData>('/writer/dashboard');
+      setData(res);
+      setAuthorName(res.author.name);
+      setAuthorHeadline(res.author.headline);
+      setAuthorBio(res.author.bio);
+      setAuthorLocation(res.author.location);
+      setAuthorWebsite(res.author.website || '');
+      if (!offerPubId && res.publications.length > 0) {
+        const paid = res.publications.find((p) => !p.isFree);
+        if (paid) setOfferPubId(paid.id);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to load Writer Studio', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [user?.id, isWriter]);
+
+  const filteredBooks = useMemo(() => {
+    if (!data) return [];
+    const q = globalSearch.trim().toLowerCase();
+    return data.publications.filter((p) => {
+      if (bookStatus !== 'all' && p.status !== bookStatus) return false;
+      if (q && !p.title.toLowerCase().includes(q) && !p.category.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, globalSearch, bookStatus]);
+
+  const filteredSales = useMemo(() => {
+    if (!data) return [];
+    if (!salesFromDate) return data.purchases;
+    return data.purchases.filter((tx) => tx.createdAt.slice(0, 10) >= salesFromDate);
+  }, [data, salesFromDate]);
+
+  const topTitles = useMemo(() => {
+    if (!data) return [];
+    return [...data.publications]
+      .sort((a, b) => b.purchasesCount * 10 + b.viewsCount - (a.purchasesCount * 10 + a.viewsCount))
+      .slice(0, 6);
+  }, [data]);
+
+  const selectedOfferPub = useMemo(
+    () => data?.publications.find((p) => p.id === offerPubId),
+    [data, offerPubId]
+  );
+
+  const offerPreviewCents = useMemo(() => {
+    if (!selectedOfferPub) return null;
+    const base = selectedOfferPub.priceUsdCents;
+    if (offerType === 'percent') {
+      const clamped = Math.max(0, Math.min(90, offerValue));
+      return Math.max(0, Math.round(base * (1 - clamped / 100)));
+    }
+    return Math.max(0, base - Math.round(offerValue * 100));
+  }, [selectedOfferPub, offerType, offerValue]);
+
+  if (!user) {
+    return (
+      <IsolatedWriterGate
+        title="Sign in to Writer Studio"
+        body="Publish ebooks and audiobooks, launch promotions, track readership analytics, and manage Paystack payouts."
+        actionLabel="Sign In"
+        onAction={() => navigate('/login')}
+      />
+    );
+  }
+
+  if (!isWriter) {
+    return (
+      <IsolatedWriterGate
+        title="Activate your Writer Studio"
+        body={`Keep using your existing AQILI account—no second login needed. Start with a ${settings.defaultTrialDays}-day free trial to publish ebooks and audiobooks.`}
+        actionLabel={`Start ${settings.defaultTrialDays}-Day Free Trial`}
+        onAction={() => void activateWriter().then(() => loadDashboard())}
+      />
+    );
+  }
+
+  const startEditPub = (pub: Publication) => {
+    setEditingPubId(pub.id);
+    setEditTitle(pub.title);
+    setEditSubtitle(pub.subtitle || '');
+    setEditIsFree(pub.isFree);
+    setEditPriceUsd((pub.priceUsdCents / 100).toFixed(2));
+  };
+
+  const handleSaveEditPub = async (pubId: string) => {
+    setEditSaving(true);
+    try {
+      await apiFetch(`/publications/${pubId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editTitle,
+          subtitle: editSubtitle,
+          isFree: editIsFree,
+          priceUsd: editIsFree ? 0 : Number(editPriceUsd),
+        }),
+      });
+      setEditingPubId(null);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Publication updated', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Update failed', 'error');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleStatusChange = async (pub: Publication, nextStatus: 'pending_review' | 'unpublished' | 'draft') => {
+    try {
+      await apiFetch(`/publications/${pub.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast(`Status updated to ${nextStatus.replace('_', ' ')}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Status update failed', 'error');
+    }
+  };
+
+  const addChapter = () => {
+    setChapters((prev) => [
+      ...prev,
+      { title: `Chapter ${prev.length + 1}`, content: '', durationMin: '15' },
+    ]);
+  };
+
+  const updateChapter = (index: number, patch: Partial<DraftChapter>) => {
+    setChapters((prev) => prev.map((ch, idx) => (idx === index ? { ...ch, ...patch } : ch)));
+  };
+
+  const removeChapter = (index: number) => {
+    setChapters((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
+  };
+
+  const handlePublish = async (e: React.FormEvent, asDraft = false) => {
+    e.preventDefault();
+    setPublishBusy(true);
+    try {
+      await apiFetch('/publications', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          subtitle,
+          description,
+          category,
+          format,
+          isFree,
+          priceUsd: Number(priceUsd),
+          status: asDraft ? 'draft' : 'pending_review',
+          humanAuthoredAttestation,
+          chapters: chapters.map((ch, idx) => ({
+            title: ch.title.trim() || `Chapter ${idx + 1}`,
+            content: ch.content.trim() || description,
+            durationSec: Math.max(60, Math.round((Number(ch.durationMin) || 15) * 60)),
+          })),
+        }),
+      });
+      setTitle('');
+      setSubtitle('');
+      setDescription('');
+      setHumanAuthoredAttestation(false);
+      setChapters([{ title: 'Chapter 1: Opening', content: '', durationMin: '15' }]);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast(asDraft ? 'Saved as draft' : 'Submitted for editorial review', 'success');
+      navigate('/writer/books');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Publishing failed', 'error');
+    } finally {
+      setPublishBusy(false);
+    }
+  };
+
+  const handleCreateOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/offers', {
+        method: 'POST',
+        body: JSON.stringify({
+          publicationId: offerPubId,
+          title: offerTitle,
+          discountType: offerType,
+          discountValue: offerType === 'percent' ? offerValue : Math.round(offerValue * 100),
+          durationDays: offerDays,
+        }),
+      });
+      setOfferTitle('');
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Offer activated', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not create offer', 'error');
+    }
+  };
+
+  const handleSetOfferStatus = async (offer: Offer, nextStatus: 'active' | 'paused' | 'ended') => {
+    try {
+      await apiFetch(`/offers/${offer.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast(`Offer ${nextStatus}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update offer', 'error');
+    }
+  };
+
+  const handlePayoutRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/writer/payouts', {
+        method: 'POST',
+        body: JSON.stringify({
+          amountUsd: Number(payoutAmt),
+          destination: payoutDest,
+          currency: payoutDest.toLowerCase().includes('m-pesa') ? 'KES' : 'USD',
+        }),
+      });
+      setPayoutAmt('');
+      await loadDashboard();
+      toast('Paystack payout request submitted for review', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Payout request failed', 'error');
+    }
+  };
+
+  const handleSwitchPlan = async (pkgCode: 'basic' | 'premium') => {
+    try {
+      const checkout = await apiFetch<{ authorizationUrl: string }>('/payments/paystack/initialize', {
+        method: 'POST',
+        body: JSON.stringify({ purpose: 'writer_subscription', packageCode: pkgCode, currency }),
+      });
+      window.location.assign(checkout.authorizationUrl);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not switch plan', 'error');
+    }
+  };
+
+  const handleReplySubmit = async (reviewId: string) => {
+    const reply = (replyDrafts[reviewId] || '').trim();
+    if (!reply) return;
+    setReplyingId(reviewId);
+    try {
+      await apiFetch(`/reviews/${reviewId}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply }),
+      });
+      setReplyDrafts((prev) => ({ ...prev, [reviewId]: '' }));
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Reply published', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not publish reply', 'error');
+    } finally {
+      setReplyingId(null);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await apiFetch('/writer/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: authorName,
+          headline: authorHeadline,
+          bio: authorBio,
+          location: authorLocation,
+          website: authorWebsite,
+        }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Public author profile saved', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to save author profile', 'error');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handlePortraitUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast('Please choose a JPG, PNG, or WebP portrait image.', 'error');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast('Portrait photo must be under 2 MB.', 'error');
+      return;
+    }
+    setUploadingPortrait(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read file'));
+        reader.readAsDataURL(file);
+      });
+      await apiFetch('/writer/portrait', {
+        method: 'POST',
+        body: JSON.stringify({ dataUrl }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Portrait photo updated', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to upload portrait photo', 'error');
+    } finally {
+      setUploadingPortrait(false);
+    }
+  };
+
+  const handleRemovePortrait = async () => {
+    setUploadingPortrait(true);
+    try {
+      await apiFetch('/writer/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ portraitUrl: null }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      toast('Portrait photo removed', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to remove portrait photo', 'error');
+    } finally {
+      setUploadingPortrait(false);
+    }
+  };
+
+  const navItems: ConsoleNavItem[] = [
+    { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/writer' },
+    { key: 'books', label: 'My Publications', icon: BookOpen, to: '/writer/books' },
+    { key: 'publish', label: 'Publish New', icon: Plus, to: '/writer/publish' },
+    { key: 'offers', label: 'Offers', icon: Tag, to: '/writer/offers' },
+    { key: 'analytics', label: 'Analytics', icon: BarChart3, to: '/writer/analytics' },
+    { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet, to: '/writer/earnings' },
+    { key: 'monetization', label: 'Monetization', icon: ShieldCheck, to: '/writer/monetization' },
+    { key: 'subscription', label: 'Subscription', icon: CreditCard, to: '/writer/subscription' },
+    { key: 'reviews', label: 'Reviews', icon: MessageSquare, to: '/writer/reviews' },
+    { key: 'profile', label: 'Author Profile', icon: UserCircle, to: '/writer/profile' },
+  ];
+
+  const favourites: ConsoleFavourite[] = topTitles.slice(0, 3).map((pub, idx) => ({
+    label: pub.title,
+    color: FAV_COLORS[idx % FAV_COLORS.length],
+    to: `/writer/books`,
+  }));
+
+  const conversionRate =
+    data && data.metrics.totalViews > 0
+      ? ((data.metrics.totalPurchases / data.metrics.totalViews) * 100).toFixed(2)
+      : '0.00';
+
+  const pubChartData = (data?.publications || []).slice(0, 6).map((p) => ({
+    title: p.title.length > 14 ? `${p.title.slice(0, 14)}…` : p.title,
+    revenue: Number(((p.purchasesCount * p.priceUsdCents) / 100).toFixed(2)),
+    listeningHrs: p.listeningHours,
+  }));
+
+  const paidPubOptions = (data?.publications || [])
+    .filter((p) => !p.isFree)
+    .map((p) => ({ value: p.id, label: `${p.title} (${formatMoney(p.priceUsdCents, 'USD')})` }));
+
+  return (
+    <ConsoleShell
+      portalLabel="Writer Studio"
+      activeSection={section}
+      navItems={navItems}
+      favourites={favourites}
+      searchValue={globalSearch}
+      onSearchChange={setGlobalSearch}
+      searchPlaceholder="Search your publications..."
+      topRightMeta={
+        data
+          ? `Available: ${formatMoney(data.metrics.availableUsdCents, 'USD')} · ${data.subscription?.packageName || 'Trial'}`
+          : 'Loading...'
+      }
+    >
+      {loading && !data ? (
+        <div className="py-16 text-center text-[14px] text-[#6C707A]">Loading writer studio...</div>
+      ) : data ? (
+        <>
+          {section === 'overview' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[28px] font-bold tracking-tight">Author Studio</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/writer/publish')}
+                    className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Publish New
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/writer/books')}
+                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
+                  >
+                    Published: <strong className="font-mono-num ml-1">{data.metrics.publishedCount}/{data.metrics.totalPublications}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/writer/offers')}
+                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
+                  >
+                    Offers: <strong className="font-mono-num ml-1">{data.metrics.activeOffers} active</strong>
+                  </button>
+                </div>
+              </div>
+
+              {/* Floe Pastel Folders Row */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[15px] font-bold">Folders</h2>
+                  <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
+                    4
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <FolderCard
+                    tint="sky"
+                    title="Total Views"
+                    value={data.metrics.totalViews.toLocaleString()}
+                    meta={`${data.metrics.uniqueVisitors.toLocaleString()} unique`}
+                    onClick={() => navigate('/writer/analytics')}
+                  />
+                  <FolderCard
+                    tint="lavender"
+                    title="Acquisitions"
+                    value={data.metrics.totalAcquisitions.toLocaleString()}
+                    meta={`${data.metrics.totalPurchases} paid`}
+                    onClick={() => navigate('/writer/earnings')}
+                  />
+                  <FolderCard
+                    tint="mint"
+                    title="Listening Hours"
+                    value={`${data.metrics.totalListeningHours}h`}
+                    meta={`${data.metrics.avgRating.toFixed(1)} ★ rating`}
+                    onClick={() => navigate('/writer/reviews')}
+                  />
+                  <FolderCard
+                    tint="peach"
+                    title="Available Balance"
+                    value={formatMoney(data.metrics.availableUsdCents, 'USD')}
+                    meta={`Net ${formatMoney(data.metrics.netEarnedUsdCents, 'USD')}`}
+                    onClick={() => navigate('/writer/earnings')}
+                  />
+                </div>
+              </div>
+
+              {/* Layered Showcase Cards — Top Titles */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[15px] font-bold">Top Performing Titles</h2>
+                    <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
+                      {topTitles.length}
+                    </span>
+                  </div>
+                  <button type="button" onClick={() => navigate('/writer/books')} className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer">
+                    Manage all
+                  </button>
+                </div>
+                {topTitles.length === 0 ? (
+                  <div className="rounded-2xl card-tint-neutral p-10 text-center text-[13.5px] text-[#6C707A]">
+                    Publish your first title to see performance cards here.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {topTitles.map((p, idx) => (
+                      <LayeredShowcaseCard
+                        key={p.id}
+                        bannerImage={p.coverUrl}
+                        bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
+                        eyebrow={`${p.format.toUpperCase()} · ${p.status.replace('_', ' ')}`}
+                        title={p.title}
+                        onClick={() => navigate('/writer/books')}
+                        footerLeft={
+                          <span className="font-mono-num text-[#626670] dark:text-[#A4A1AA]">
+                            {p.viewsCount.toLocaleString()} views · {p.purchasesCount} sales
+                          </span>
+                        }
+                        footerRight={
+                          <span className="font-mono-num font-semibold text-[#18191D] dark:text-[#F4B49C]">
+                            {p.isFree ? 'Free' : formatMoney(p.priceUsdCents, 'USD')}
+                          </span>
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 7-Day Engagement shadcn AreaChart */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35 }}
+                className="rounded-2xl card-tint-neutral p-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                  <div>
+                    <h2 className="text-[16px] font-bold">7-Day Engagement Trend</h2>
+                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">Aggregated views vs active reads across your catalog</p>
+                  </div>
+                </div>
+                <ChartContainer config={ENGAGEMENT_CHART_CONFIG} className="h-[240px] w-full">
+                  <AreaChart data={data.series} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="writerViewsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#6F63D9" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#6F63D9" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="writerReadsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                    <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Area type="monotone" dataKey="views" stroke="#6F63D9" strokeWidth={2.2} fill="url(#writerViewsGrad)" />
+                    <Area type="monotone" dataKey="reads" stroke="#CF432E" strokeWidth={2.2} fill="url(#writerReadsGrad)" />
+                  </AreaChart>
+                </ChartContainer>
+              </motion.div>
+            </div>
+          )}
+
+          {section === 'analytics' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[26px] font-bold tracking-tight">Readership & Listening Analytics</h1>
+                <span className="text-[12px] text-[#6C707A] font-mono-num">{data.metrics.ratingCount} verified ratings</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <FolderCard tint="peach" title="Conversion Rate" value={`${conversionRate}%`} meta={`${data.metrics.totalPurchases}/${data.metrics.totalViews}`} />
+                <FolderCard tint="sky" title="Unique Visitors" value={data.metrics.uniqueVisitors.toLocaleString()} meta="Readers reached" />
+                <FolderCard tint="mint" title="Listening Hours" value={`${data.metrics.totalListeningHours}h`} meta="Audio playtime" />
+                <FolderCard tint="amber" title="Average Rating" value={`${data.metrics.avgRating.toFixed(1)} ★`} meta={`${data.metrics.ratingCount} reviews`} />
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div className="rounded-2xl card-tint-neutral p-6">
+                  <h2 className="text-[16px] font-bold mb-4">7-Day Engagement Trend</h2>
+                  <ChartContainer config={ENGAGEMENT_CHART_CONFIG} className="h-[240px] w-full">
+                    <AreaChart data={data.series} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="anViewsGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#6F63D9" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#6F63D9" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="anReadsGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                      <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Area type="monotone" dataKey="views" stroke="#6F63D9" strokeWidth={2.2} fill="url(#anViewsGrad)" />
+                      <Area type="monotone" dataKey="reads" stroke="#CF432E" strokeWidth={2.2} fill="url(#anReadsGrad)" />
+                    </AreaChart>
+                  </ChartContainer>
+                </div>
+
+                <div className="rounded-2xl card-tint-neutral p-6">
+                  <h2 className="text-[16px] font-bold mb-4">Revenue & Audio Hours by Title</h2>
+                  <ChartContainer config={REVENUE_CHART_CONFIG} className="h-[240px] w-full">
+                    <BarChart data={pubChartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <XAxis dataKey="title" tickLine={false} axisLine={false} />
+                      <YAxis tickLine={false} axisLine={false} />
+                      <ChartTooltip
+                        content={
+                          <ChartTooltipContent
+                            valueFormatter={(v, name) =>
+                              name.toLowerCase().includes('revenue') ? `$${v.toFixed(2)}` : `${v}h`
+                            }
+                          />
+                        }
+                      />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar dataKey="revenue" fill="#2C6E6A" radius={[8, 8, 0, 0]} maxBarSize={32} />
+                      <Bar dataKey="listeningHrs" fill="#C88D2E" radius={[8, 8, 0, 0]} maxBarSize={32} />
+                    </BarChart>
+                  </ChartContainer>
+                </div>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Per-Publication Performance</div>
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Title</th>
+                      <th className="py-3 px-4 text-right">Views</th>
+                      <th className="py-3 px-4 text-right">Sales</th>
+                      <th className="py-3 px-4 text-right">Conv.</th>
+                      <th className="py-3 px-4 text-right">Est. Revenue</th>
+                      <th className="py-3 px-4 text-right">Rating</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                    {data.publications.map((p) => {
+                      const conv = p.viewsCount > 0 ? ((p.purchasesCount / p.viewsCount) * 100).toFixed(1) : '0.0';
+                      return (
+                        <tr key={p.id}>
+                          <td className="py-3.5 px-4 font-semibold">{p.title}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{p.viewsCount.toLocaleString()}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{p.purchasesCount}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{conv}%</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(p.purchasesCount * p.priceUsdCents, 'USD')}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{p.ratingAvg.toFixed(1)} ★</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'books' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[26px] font-bold tracking-tight">My Publications ({filteredBooks.length})</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <AqiliSelect
+                    value={bookStatus}
+                    onChange={setBookStatus}
+                    className="w-44"
+                    options={[
+                      { value: 'all', label: 'Status: All' },
+                      { value: 'published', label: 'Published' },
+                      { value: 'pending_review', label: 'Pending review' },
+                      { value: 'draft', label: 'Draft' },
+                      { value: 'unpublished', label: 'Unpublished' },
+                      { value: 'rejected', label: 'Rejected' },
+                    ]}
+                  />
+                  <button type="button" onClick={() => navigate('/writer/publish')} className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+                    + New Edition
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Title</th>
+                      <th className="py-3 px-4">Format</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Review & Payment</th>
+                      <th className="py-3 px-4 text-right">Price (USD)</th>
+                      <th className="py-3 px-4 text-right">Views</th>
+                      <th className="py-3 px-4 text-right">Sales</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                    {filteredBooks.length === 0 ? (
+                      <tr><td colSpan={8} className="py-8 text-center text-[#6C707A]">No publications match this filter.</td></tr>
+                    ) : (
+                      filteredBooks.map((p) => {
+                        const isEditing = editingPubId === p.id;
+                        return (
+                          <React.Fragment key={p.id}>
+                            <tr>
+                              <td className="py-3.5 px-4">
+                                <div className="font-semibold">{p.title}</div>
+                                {p.moderationNote && (
+                                  <div className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] mt-0.5 line-clamp-1">
+                                    Note: {p.moderationNote}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 capitalize text-[#6C707A]">{p.format}</td>
+                              <td className="py-3.5 px-4 capitalize text-[12px]">{p.status.replace('_', ' ')}</td>
+                              <td className="py-3.5 px-4 text-[11.5px]">
+                                {p.isFree ? (
+                                  <span className="inline-flex items-center gap-1 text-[#6C707A]">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Free edition
+                                  </span>
+                                ) : p.paymentConfirmed ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                                    {p.paymentReference ? ` · ${p.paymentReference}` : ''}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
+                                    {p.status === 'pending_review' ? <Clock className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                                    Awaiting payment confirmation
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 text-right font-mono-num">{p.isFree ? 'Free' : formatMoney(p.priceUsdCents, 'USD')}</td>
+                              <td className="py-3.5 px-4 text-right font-mono-num">{p.viewsCount.toLocaleString()}</td>
+                              <td className="py-3.5 px-4 text-right font-mono-num">{p.purchasesCount}</td>
+                              <td className="py-3.5 px-4 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => (isEditing ? setEditingPubId(null) : startEditPub(p))}
+                                    className="h-7 px-2.5 rounded-lg card-tint-sky text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    {isEditing ? <X className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+                                    {isEditing ? 'Close' : 'Edit'}
+                                  </button>
+                                  {p.status === 'published' ? (
+                                    <button type="button" onClick={() => void handleStatusChange(p, 'unpublished')} className="h-7 px-2.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">
+                                      Unpublish
+                                    </button>
+                                  ) : (
+                                    <button type="button" onClick={() => void handleStatusChange(p, 'pending_review')} className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
+                                      Submit
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                            {isEditing && (
+                              <tr className="bg-[#F6F7FA] dark:bg-[#131317]">
+                                <td colSpan={8} className="p-4">
+                                  <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+                                    <div className="md:col-span-2">
+                                      <label className="block text-[11px] font-semibold mb-1">Title</label>
+                                      <input type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className={inputCls} />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[11px] font-semibold mb-1">Subtitle</label>
+                                      <input type="text" value={editSubtitle} onChange={(e) => setEditSubtitle(e.target.value)} className={inputCls} />
+                                    </div>
+                                    <div className="flex items-end gap-2">
+                                      <label className="flex items-center gap-1.5 h-10 text-[12px] whitespace-nowrap cursor-pointer">
+                                        <input type="checkbox" checked={editIsFree} onChange={(e) => setEditIsFree(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                                        Free
+                                      </label>
+                                      {!editIsFree && (
+                                        <div className="flex-1 min-w-[80px]">
+                                          <label className="block text-[11px] font-semibold mb-1">USD</label>
+                                          <input type="number" step="0.01" min="0.50" value={editPriceUsd} onChange={(e) => setEditPriceUsd(e.target.value)} className={`${inputCls} font-mono-num`} />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={editSaving}
+                                      onClick={() => void handleSaveEditPub(p.id)}
+                                      className="h-10 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      {editSaving ? 'Saving...' : 'Save'}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'publish' && (
+            <form onSubmit={(e) => void handlePublish(e, false)} className="max-w-3xl rounded-2xl card-tint-peach p-6 md:p-8 space-y-6">
+              <div>
+                <h1 className="text-[24px] font-bold">Publish Ebook or Audiobook</h1>
+                <p className="text-[13px] text-[#6C707A] dark:text-[#A19D97] mt-1">
+                  Add chapters below. Chapter 1 is automatically available as a free preview sample.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Title</label>
+                  <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Category</label>
+                  <AqiliSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={BOOK_CATEGORIES.map((name) => ({ value: name, label: name }))}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Subtitle</label>
+                <input type="text" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Description</label>
+                <textarea rows={3} required value={description} onChange={(e) => setDescription(e.target.value)} className="w-full p-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Format</label>
+                  <AqiliSelect
+                    value={format}
+                    onChange={(v) => setFormat(v as PublicationFormat)}
+                    options={[
+                      { value: 'ebook', label: 'Ebook (EPUB/PDF)' },
+                      { value: 'audiobook', label: 'Audiobook (MP3/M4A)' },
+                      { value: 'bundle', label: 'Ebook + Audio Bundle' },
+                    ]}
+                  />
+                </div>
+                <label className="flex items-center gap-2 h-10 text-[13px] cursor-pointer">
+                  <input type="checkbox" checked={isFree} onChange={(e) => setIsFree(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <span>Publish as Free</span>
+                </label>
+                {!isFree && (
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Price (USD)</label>
+                    <input type="number" step="0.01" min="0.50" value={priceUsd} onChange={(e) => setPriceUsd(e.target.value)} className={`${inputCls} font-mono-num`} />
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-5 border-t border-black/10 dark:border-white/10 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[14px] font-bold">Chapters ({chapters.length})</h2>
+                  <button type="button" onClick={addChapter} className="h-8 px-3 rounded-lg bg-white/85 dark:bg-black/30 border border-black/15 dark:border-white/15 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer">
+                    <Plus className="h-3.5 w-3.5" /> Add Chapter
+                  </button>
+                </div>
+                <div className="space-y-4">
+                  {chapters.map((ch, idx) => (
+                    <div key={idx} className="rounded-xl p-4 bg-white/70 dark:bg-[#131317]/80 border border-black/8 dark:border-white/10 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6C707A]">
+                          Chapter {idx + 1} {idx === 0 ? '· Free Preview' : ''}
+                        </span>
+                        {chapters.length > 1 && (
+                          <button type="button" onClick={() => removeChapter(idx)} className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 cursor-pointer">
+                            <Trash2 className="h-3 w-3" /> Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="text" value={ch.title} onChange={(e) => updateChapter(idx, { title: e.target.value })} placeholder={`Chapter ${idx + 1} title`} className="sm:col-span-3 h-9 px-3 rounded-lg bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
+                        {format !== 'ebook' && (
+                          <div className="relative">
+                            <input type="number" min="1" max="300" value={ch.durationMin} onChange={(e) => updateChapter(idx, { durationMin: e.target.value })} className="w-full h-9 px-3 pr-10 rounded-lg font-mono-num bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#6C707A]">min</span>
+                          </div>
+                        )}
+                      </div>
+                      <textarea rows={3} value={ch.content} onChange={(e) => updateChapter(idx, { content: e.target.value })} placeholder="Chapter prose or audio transcript..." className="w-full p-3 rounded-lg bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] font-serif-read" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-3 p-4 rounded-xl bg-[#FFFFFF] dark:bg-[#000000] border border-[#CF432E]/40 dark:border-[#F4B49C] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={humanAuthoredAttestation}
+                  onChange={(e) => setHumanAuthoredAttestation(e.target.checked)}
+                  className="mt-1 accent-[#CF432E] dark:accent-[#F4B49C]"
+                />
+                <span className="text-[12.5px] leading-relaxed text-[#3D3D44] dark:text-[#FFFFFF]">
+                  <strong>Human Authenticity &amp; Copyright Pledge (Required):</strong> I certify that this ebook or audiobook is 100% human-authored and human-narrated with zero AI-generated text or synthetic voices, and that I own full copyright.
+                </span>
+              </label>
+
+              <div className="flex flex-wrap gap-3">
+                <button type="submit" disabled={publishBusy} className="h-11 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#000000] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
+                  {publishBusy ? 'Submitting...' : 'Submit for Review'}
+                </button>
+                <button type="button" disabled={publishBusy} onClick={(e) => void handlePublish(e as unknown as React.FormEvent, true)} className="h-11 px-5 rounded-xl border border-black/20 dark:border-white/20 text-[13px] font-semibold cursor-pointer">
+                  Save Draft
+                </button>
+              </div>
+            </form>
+          )}
+
+          {section === 'monetization' && <WriterMonetizationPanel />}
+
+          {section === 'offers' && (
+            <div className="space-y-8">
+              <h1 className="text-[26px] font-bold tracking-tight">Offers & Promotions</h1>
+              <form onSubmit={handleCreateOffer} className="rounded-2xl card-tint-lavender p-6 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
+                  <div className="md:col-span-2">
+                    <label className="block text-[12px] font-semibold mb-1.5">Publication</label>
+                    <AqiliSelect value={offerPubId} onChange={setOfferPubId} options={paidPubOptions} placeholder="Select paid book" />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Offer Label</label>
+                    <input type="text" required value={offerTitle} onChange={(e) => setOfferTitle(e.target.value)} placeholder="Weekend 20% Off" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Type</label>
+                    <AqiliSelect
+                      value={offerType}
+                      onChange={(v) => setOfferType(v as 'percent' | 'fixed_usd_cents')}
+                      options={[
+                        { value: 'percent', label: '% Off' },
+                        { value: 'fixed_usd_cents', label: '$ Off' },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Value</label>
+                    <AqiliNumberStepper value={offerValue} onChange={setOfferValue} min={1} max={offerType === 'percent' ? 90 : 100} step={1} suffix={offerType === 'percent' ? '%' : '$'} />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Days</label>
+                    <AqiliNumberStepper value={offerDays} onChange={setOfferDays} min={1} max={180} step={1} suffix="d" />
+                  </div>
+                </div>
+                <div className="pt-3 border-t border-black/8 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+                  {selectedOfferPub && offerPreviewCents !== null ? (
+                    <div className="text-[13px]">
+                      <span className="text-[#6C707A] dark:text-[#A19D97]">Live preview: </span>
+                      <span className="font-mono-num line-through text-[#6C707A] mr-2">{formatMoney(selectedOfferPub.priceUsdCents, 'USD')}</span>
+                      <span className="font-mono-num font-bold text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(offerPreviewCents, 'USD')}</span>
+                      <span className="text-[#6C707A] ml-2 font-mono-num">({formatMoney(Math.round(offerPreviewCents * settings.kesPerUsd), 'KES')})</span>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+                    Launch Offer
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-3">
+                {data.offers.length === 0 ? (
+                  <div className="rounded-2xl card-tint-neutral p-8 text-[13px] text-[#6C707A] text-center">No promotional offers launched yet.</div>
+                ) : (
+                  data.offers.map((off, idx) => (
+                    <div key={off.id} className={`rounded-2xl ${idx % 2 === 0 ? 'card-tint-amber' : 'card-tint-rose'} p-5 flex flex-wrap items-center justify-between gap-4 text-[13px]`}>
+                      <div>
+                        <div className="font-bold">{off.title} · {off.publicationTitle}</div>
+                        <div className="text-[12px] text-[#6C707A] dark:text-[#A19D97] tabular-nums mt-0.5">
+                          {off.discountType === 'percent' ? `${off.discountValue}% off` : `$${(off.discountValue / 100).toFixed(2)} off`} · {off.redemptionsCount} redemptions · {formatMoney(off.revenueUsdCents, 'USD')} revenue · Status: <span className="capitalize">{off.status}</span>
+                        </div>
+                      </div>
+                      {off.status !== 'ended' && (
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => void handleSetOfferStatus(off, off.status === 'active' ? 'paused' : 'active')} className="h-8 px-3 rounded-lg bg-white/80 dark:bg-black/30 border border-black/15 dark:border-white/15 text-[12px] font-semibold cursor-pointer">
+                            {off.status === 'active' ? 'Pause' : 'Activate'}
+                          </button>
+                          <button type="button" onClick={() => void handleSetOfferStatus(off, 'ended')} className="h-8 px-3 rounded-lg border border-black/15 dark:border-white/15 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer">
+                            End
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === 'earnings' && (
+            <div className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-[26px] font-bold tracking-tight">Earnings & Payouts</h1>
+                <AqiliDatePicker value={salesFromDate} onChange={setSalesFromDate} label="Date: Any" className="w-52" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <FolderCard tint="sky" title="Gross Sales" value={formatMoney(data.metrics.grossUsdCents, 'USD')} meta={`Disc. ${formatMoney(data.metrics.discountsUsdCents, 'USD')}`} />
+                <FolderCard tint="rose" title="Commission" value={formatMoney(data.metrics.commissionUsdCents, 'USD')} meta={`${settings.commissionRatePct}% fee`} />
+                <FolderCard tint="mint" title="Net Earned" value={formatMoney(data.metrics.netEarnedUsdCents, 'USD')} meta={`Paid ${formatMoney(data.metrics.paidOutUsdCents, 'USD')}`} />
+                <FolderCard tint="peach" title="Available" value={formatMoney(data.metrics.availableUsdCents, 'USD')} meta={`Pend. ${formatMoney(data.metrics.pendingPayoutUsdCents, 'USD')}`} />
+              </div>
+
+              <form onSubmit={handlePayoutRequest} className="rounded-2xl card-tint-amber p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Amount (USD)</label>
+                  <input type="number" step="0.01" min="1" required value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} placeholder="5.00" className={`${inputCls} font-mono-num`} />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Paystack Destination (M-Pesa / Bank)</label>
+                  <input type="text" required value={payoutDest} onChange={(e) => setPayoutDest(e.target.value)} placeholder="Paystack · M-Pesa +254..." className={inputCls} />
+                </div>
+                <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
+                  Request Paystack Payout
+                </button>
+              </form>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Paystack Payout Requests</div>
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Destination</th>
+                      <th className="py-3 px-4">Channel</th>
+                      <th className="py-3 px-4">Paystack Ref</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Amount</th>
+                      <th className="py-3 px-4 text-right">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                    {data.payouts.length === 0 ? (
+                      <tr><td colSpan={6} className="py-8 text-center text-[#6C707A]">No payout requests yet.</td></tr>
+                    ) : (
+                      data.payouts.map((py) => (
+                        <tr key={py.id}>
+                          <td className="py-3.5 px-4">{py.destination}</td>
+                          <td className="py-3.5 px-4 uppercase text-[11px] text-[#6C707A]">{py.paystackChannel || '—'}</td>
+                          <td className="py-3.5 px-4 font-mono-num text-[11.5px]">{py.paystackReference || 'Pending'}</td>
+                          <td className="py-3.5 px-4 capitalize font-medium">{py.status}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
+                          <td className="py-3.5 px-4 text-right text-[#6C707A] text-[12px]">
+                            {new Date(py.paystackPaidAt || py.requestedAt).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Sales & Commission Ledger ({filteredSales.length})</div>
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Ref</th>
+                      <th className="py-3 px-4">Title</th>
+                      <th className="py-3 px-4">Channel</th>
+                      <th className="py-3 px-4 text-right">Paid</th>
+                      <th className="py-3 px-4 text-right">Fee</th>
+                      <th className="py-3 px-4 text-right">Your Share</th>
+                      <th className="py-3 px-4 text-right">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
+                    {filteredSales.length === 0 ? (
+                      <tr><td colSpan={7} className="py-8 text-center text-[#6C707A]">No sales recorded in this range.</td></tr>
+                    ) : (
+                      filteredSales.map((tx) => (
+                        <tr key={tx.id}>
+                          <td className="py-3.5 px-4 font-mono-num text-[12px]">{tx.reference}</td>
+                          <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
+                          <td className="py-3.5 px-4 text-[12px] text-[#6C707A]">{formatPaymentLabel(tx.paymentMethod)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#6C707A]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right text-[#6C707A]">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'subscription' && (
+            <div className="space-y-6">
+              <h1 className="text-[26px] font-bold tracking-tight">Writer Subscription</h1>
+              <div className="rounded-2xl card-tint-mint p-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <div className="text-[12px] text-[#2A7254] dark:text-[#8BE0B7]">Current Plan</div>
+                  <div className="text-[22px] font-bold">{data.subscription?.packageName || 'Basic Writer'}</div>
+                  <div className="text-[13px] text-[#4E695E] dark:text-[#9BB5A8] capitalize">
+                    Status: {data.subscription?.status || 'trial'} · Renews {data.subscription ? new Date(data.subscription.currentPeriodEnd).toLocaleDateString() : 'soon'}
+                  </div>
+                </div>
+                <div className="text-right text-[12px] text-[#6C707A]">Billed via Paystack · Cancel anytime</div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {packages.map((pkg, idx) => {
+                  const displayCents = currency === 'KES' ? pkg.priceKesCents : pkg.priceUsdCents;
+                  const altCents = currency === 'KES' ? pkg.priceUsdCents : pkg.priceKesCents;
+                  const altCurrency = currency === 'KES' ? 'USD' : 'KES';
+                  return (
+                    <div key={pkg.id} className={`rounded-2xl ${idx % 2 === 0 ? 'card-tint-sky' : 'card-tint-peach'} p-6 flex flex-col justify-between`}>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-[0.08em] text-[#6C707A]">{pkg.audience}</div>
+                        <h3 className="text-[19px] font-bold mt-1">{pkg.name}</h3>
+                        <p className="text-[30px] font-extrabold font-mono-num mt-2">
+                          {formatMoney(displayCents, currency)}
+                          <span className="text-[13px] font-normal text-[#6C707A]">/{pkg.billingInterval}</span>
+                        </p>
+                        <p className="text-[12px] text-[#6C707A] font-mono-num">{formatMoney(altCents, altCurrency)} · {pkg.trialDays}-day free trial</p>
+                        <p className="text-[13px] text-[#52525B] dark:text-[#B4B0A8] mt-4">{pkg.maxPublications} ebooks · {pkg.maxAudiobooks} audiobooks · {pkg.storageGb} GB storage</p>
+                        <ul className="mt-3 space-y-1.5 text-[12px] text-[#6C707A] dark:text-[#A19D97]">
+                          <li>{pkg.canRunOffers ? '✓' : '—'} Promotional offers & discounts</li>
+                          <li>{pkg.advancedAnalytics ? '✓' : '—'} Advanced conversion analytics</li>
+                          <li>{pkg.featuredEligible ? '✓' : '—'} Eligible for homepage spotlight</li>
+                        </ul>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={data.subscription?.packageCode === pkg.code}
+                        onClick={() => void handleSwitchPlan(pkg.code)}
+                        className="mt-6 h-10 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold disabled:opacity-40 cursor-pointer"
+                      >
+                        {data.subscription?.packageCode === pkg.code ? 'Active Plan' : `Switch to ${pkg.name}`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {section === 'reviews' && (
+            <div className="space-y-6">
+              <h1 className="text-[26px] font-bold tracking-tight">Reader Reviews ({data.reviews.length})</h1>
+              <div className="space-y-3">
+                {data.reviews.length === 0 ? (
+                  <div className="rounded-2xl card-tint-neutral p-8 text-[13px] text-[#6C707A] text-center">No reader reviews yet.</div>
+                ) : (
+                  data.reviews.map((r, idx) => (
+                    <div key={r.id} className={`rounded-2xl ${idx % 2 === 0 ? 'card-tint-lavender' : 'card-tint-sky'} p-5 space-y-3`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                        <span className="font-bold">
+                          {r.userName} · <span className="font-normal text-[#6C707A]">{r.targetTitle}</span>
+                          {r.verifiedPurchase && <span className="ml-2 text-[11px] font-normal text-[#CF432E] dark:text-[#F4B49C]">Verified reader</span>}
+                        </span>
+                        <span className="text-[#CF432E] dark:text-[#F4B49C]">{'★'.repeat(r.rating)}</span>
+                      </div>
+                      {r.title && <div className="text-[14px] font-semibold">{r.title}</div>}
+                      <p className="text-[14px] text-[#52525B] dark:text-[#C0BAC2]">{r.body}</p>
+                      {r.authorReply ? (
+                        <div className="rounded-xl p-3 bg-white/70 dark:bg-black/25 border border-black/8 dark:border-white/10 text-[13px]">
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#CF432E] dark:text-[#F4B49C]">
+                            Your Reply {r.authorReplyAt && `· ${new Date(r.authorReplyAt).toLocaleDateString()}`}
+                          </div>
+                          <p className="mt-1">{r.authorReply}</p>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={replyDrafts[r.id] || ''}
+                            onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                            placeholder="Write a public reply to this reader..."
+                            className={inputCls}
+                          />
+                          <button
+                            type="button"
+                            disabled={replyingId === r.id || !(replyDrafts[r.id] || '').trim()}
+                            onClick={() => void handleReplySubmit(r.id)}
+                            className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold shrink-0 disabled:opacity-40 cursor-pointer"
+                          >
+                            {replyingId === r.id ? 'Posting...' : 'Post Reply'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === 'profile' && (
+            <form onSubmit={handleSaveProfile} className="max-w-2xl rounded-2xl card-tint-mint p-6 md:p-8 space-y-6">
+              <div>
+                <h1 className="text-[22px] font-bold">Public Author Profile</h1>
+                <p className="text-[13px] text-[#4E695E] dark:text-[#9BB5A8]">Displayed on your author page, Awards nominations, and next to all published ebooks & audiobooks.</p>
+              </div>
+
+              {/* Writer Portrait Photo Uploader */}
+              <div className="rounded-2xl p-5 bg-white/75 dark:bg-black/25 border border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-5">
+                <AuthorAvatar author={data.author} size="xl" ring eager />
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="text-[14px] font-bold">Writer Portrait Photo</div>
+                  <p className="text-[12px] text-[#52645D] dark:text-[#A4B8B0]">
+                    Upload a clear headshot (JPG, PNG, or WebP, max 2 MB). It appears across your profile, Awards polls, and catalog cards.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <input
+                      ref={portraitInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handlePortraitUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingPortrait}
+                      onClick={() => portraitInputRef.current?.click()}
+                      className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>{uploadingPortrait ? 'Uploading…' : data.author.portraitUrl ? 'Change Portrait' : 'Upload Portrait'}</span>
+                    </button>
+                    {data.author.portraitUrl && (
+                      <button
+                        type="button"
+                        disabled={uploadingPortrait}
+                        onClick={() => void handleRemovePortrait()}
+                        className="h-9 px-3.5 rounded-xl border border-black/15 dark:border-white/15 text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Pen Name / Display Name</label>
+                  <input type="text" required value={authorName} onChange={(e) => setAuthorName(e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Location</label>
+                  <input type="text" value={authorLocation} onChange={(e) => setAuthorLocation(e.target.value)} placeholder="Nairobi, Kenya" className={inputCls} />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Headline</label>
+                <input type="text" value={authorHeadline} onChange={(e) => setAuthorHeadline(e.target.value)} placeholder="Novelist & Essayist" className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Biography</label>
+                <textarea rows={4} value={authorBio} onChange={(e) => setAuthorBio(e.target.value)} className="w-full p-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Website</label>
+                <input type="url" value={authorWebsite} onChange={(e) => setAuthorWebsite(e.target.value)} placeholder="https://" className={inputCls} />
+              </div>
+              <button type="submit" disabled={savingProfile} className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
+                {savingProfile ? 'Saving...' : 'Save Author Profile'}
+              </button>
+            </form>
+          )}
+        </>
+      ) : null}
+    </ConsoleShell>
+  );
+}
