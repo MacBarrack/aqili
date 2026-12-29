@@ -250,7 +250,7 @@ export function ConsoleShell({
       )}
 
       {/* Main Workspace Frame */}
-      <div className="flex-1 min-w-0 flex flex-col bg-white dark:bg-[#000000] sm:rounded-2xl border-0 sm:border border-[#E6E8EF] dark:border-[#262626] overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col bg-white dark:bg-[#000000] sm:rounded-2xl border-0 sm:border border-[#E6E8EF] dark:border-[#262626] overflow-x-clip">
         {/* Top Utility Bar matching reference */}
         <header className="h-16 px-4 sm:px-7 border-b border-[#ECEEF3] dark:border-[#262626] flex items-center justify-between gap-4 sticky top-0 z-30 bg-white dark:bg-[#000000]">
           <div className="flex items-center gap-3 flex-1 max-w-md">
@@ -455,9 +455,8 @@ export function LayeredShowcaseCard({
       <div
         className="h-20 relative bg-cover bg-center"
         style={{
-          backgroundImage: bannerImage ? `url(${bannerImage})` : undefined,
-          background: bannerImage
-            ? undefined
+          backgroundImage: bannerImage
+            ? `url(${bannerImage})`
             : bannerStyle || 'linear-gradient(135deg, #2d3e6f 0%, #6b72a8 50%, #e4b6a4 100%)',
         }}
       >

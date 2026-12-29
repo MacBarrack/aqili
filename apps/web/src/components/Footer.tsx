@@ -67,7 +67,7 @@ export function Footer() {
         {/* Bottom Legal & Site Navigation Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-6 border-t border-[#E2E2E6] dark:border-[#242428] text-[12px] text-[#626268] dark:text-[#96928C]">
           <div>© 2026 AQILI Publishing Ecosystem. All rights reserved.</div>
-          <div className="flex flex-wrap items-center gap-6">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
             <button type="button" onClick={() => navigate('/awards')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Awards</button>
             <button type="button" onClick={() => navigate('/advertise')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Advertise</button>
             <button type="button" onClick={() => navigate('/about')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">About</button>

@@ -41,12 +41,14 @@ export function isApiConfigured(): boolean {
 export function resolveAssetUrl(assetUrl: string | undefined): string | undefined {
   if (!assetUrl) return undefined;
   try {
-    return new URL(assetUrl).toString();
+    const parsed = new URL(assetUrl);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : undefined;
   } catch {
     const baseUrl = getApiBaseUrl();
     if (!baseUrl) return undefined;
     try {
-      return new URL(assetUrl, baseUrl).toString();
+      const resolved = new URL(assetUrl, baseUrl);
+      return ['http:', 'https:'].includes(resolved.protocol) ? resolved.toString() : undefined;
     } catch {
       return undefined;
     }

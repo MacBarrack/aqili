@@ -60,23 +60,26 @@ export const ChartContainer = React.forwardRef<
 ChartContainer.displayName = 'ChartContainer';
 
 export function ChartStyle({ id, config }: { id: string; config: ChartConfig }) {
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
   const colorConfig = Object.entries(config).filter(
     ([, itemConfig]) => itemConfig.theme || itemConfig.color
   );
 
-  if (!colorConfig.length) return null;
+  if (!colorConfig.length || !safeId) return null;
 
   const css = Object.entries(THEMES)
     .map(([theme, prefix]) => {
       const vars = colorConfig
         .map(([key, itemConfig]) => {
+          const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, '');
           const color =
             itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-          return color ? `  --color-${key}: ${color};` : null;
+          const isSafeColor = typeof color === 'string' && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(rgb|hsl)a?\([^;{}<>]+\)|var\(--[a-zA-Z0-9_-]+\))$/.test(color.trim());
+          return safeKey && isSafeColor ? `  --color-${safeKey}: ${color.trim()};` : null;
         })
         .filter(Boolean)
         .join('\n');
-      return `${prefix} [data-chart="${id}"] {\n${vars}\n}`;
+      return `${prefix} [data-chart="${safeId}"] {\n${vars}\n}`;
     })
     .join('\n');
 

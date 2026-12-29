@@ -74,34 +74,42 @@ export function EbookReader() {
       toast('Sign in to save bookmarks', 'info');
       return;
     }
-    await apiFetch('/bookmarks', {
-      method: 'POST',
-      body: JSON.stringify({
-        publicationId: activeReaderPub.id,
-        chapterIndex: chapterIdx,
-        positionLabel: ch?.title || `Chapter ${chapterIdx + 1}`,
-        type: 'ebook',
-      }),
-    });
-    toast('Bookmark saved to your library', 'success');
+    try {
+      await apiFetch('/bookmarks', {
+        method: 'POST',
+        body: JSON.stringify({
+          publicationId: activeReaderPub.id,
+          chapterIndex: chapterIdx,
+          positionLabel: ch?.title || `Chapter ${chapterIdx + 1}`,
+          type: 'ebook',
+        }),
+      });
+      toast('Bookmark saved to your library', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to save bookmark', 'error');
+    }
   };
 
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !noteText.trim()) return;
-    await apiFetch('/notes', {
-      method: 'POST',
-      body: JSON.stringify({
-        publicationId: activeReaderPub.id,
-        chapterIndex: chapterIdx,
-        excerpt: ch?.content.slice(0, 120) || '',
-        note: noteText,
-        color: 'peach',
-      }),
-    });
-    setNoteText('');
-    setNoteOpen(false);
-    toast('Reading note saved', 'success');
+    try {
+      await apiFetch('/notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          publicationId: activeReaderPub.id,
+          chapterIndex: chapterIdx,
+          excerpt: ch?.content.slice(0, 120) || '',
+          note: noteText,
+          color: 'peach',
+        }),
+      });
+      setNoteText('');
+      setNoteOpen(false);
+      toast('Reading note saved', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to save reading note', 'error');
+    }
   };
 
   return (

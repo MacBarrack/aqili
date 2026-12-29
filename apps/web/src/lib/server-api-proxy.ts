@@ -1,3 +1,10 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 const blockedRequestHeaders = new Set([
   'connection',
   'content-length',
@@ -13,40 +20,123 @@ const blockedResponseHeaders = new Set([
   'transfer-encoding',
 ]);
 
-function resolveApiOrigin(): URL | null {
+type EmbeddedGlobal = typeof globalThis & {
+  __aqiliEmbeddedApiPromise?: Promise<URL | null>;
+  __aqiliEmbeddedApiServer?: http.Server;
+  __aqiliEmbeddedApiOrigin?: URL;
+  __aqiliEphemeralSessionSecret?: string;
+};
+
+function parseConfiguredApiOrigin(): { status: 'unset' } | { status: 'valid'; origin: URL } | { status: 'invalid'; reason: string } {
   const configuredOrigin = process.env.AQILI_API_ORIGIN?.trim();
-  const origin =
-    configuredOrigin ||
-    (process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : '');
-  if (!origin) return null;
+  if (!configuredOrigin) return { status: 'unset' };
 
   try {
-    const parsedOrigin = new URL(origin);
-    if (
-      !['http:', 'https:'].includes(parsedOrigin.protocol) ||
-      parsedOrigin.pathname !== '/' ||
-      parsedOrigin.search ||
-      parsedOrigin.hash ||
-      parsedOrigin.username ||
-      parsedOrigin.password ||
-      (process.env.NODE_ENV === 'production' && parsedOrigin.protocol !== 'https:')
-    ) {
+    const parsedOrigin = new URL(configuredOrigin);
+    if (!['http:', 'https:'].includes(parsedOrigin.protocol)) {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must use http:// or https://.' };
+    }
+    if (parsedOrigin.pathname !== '/' || parsedOrigin.search || parsedOrigin.hash) {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must be an origin without a path, query, or hash.' };
+    }
+    if (parsedOrigin.username || parsedOrigin.password) {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must not contain credentials.' };
+    }
+    if (process.env.NODE_ENV === 'production' && parsedOrigin.protocol !== 'https:') {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must use HTTPS in production.' };
+    }
+    return { status: 'valid', origin: parsedOrigin };
+  } catch {
+    return { status: 'invalid', reason: 'AQILI_API_ORIGIN is not a valid URL.' };
+  }
+}
+
+function findApiBundlePath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), '../api/dist/server.js'),
+    path.resolve(process.cwd(), 'apps/api/dist/server.js'),
+    path.resolve(process.cwd(), '../../apps/api/dist/server.js'),
+    path.resolve(process.cwd(), '../../../apps/api/dist/server.js'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+}
+
+async function ensureEmbeddedApiOrigin(): Promise<URL | null> {
+  const g = globalThis as EmbeddedGlobal;
+  if (g.__aqiliEmbeddedApiOrigin) return g.__aqiliEmbeddedApiOrigin;
+  if (g.__aqiliEmbeddedApiPromise) return g.__aqiliEmbeddedApiPromise;
+
+  g.__aqiliEmbeddedApiPromise = (async () => {
+    const bundlePath = findApiBundlePath();
+    if (!bundlePath) {
       return null;
     }
-    return parsedOrigin;
-  } catch {
+
+    if (!process.env.DATABASE_URL?.trim() && !process.env.AQILI_STORE_DRIVER?.trim()) {
+      process.env.AQILI_STORE_DRIVER = 'json';
+    }
+    if (!process.env.AQILI_STORAGE_DIR?.trim()) {
+      process.env.AQILI_STORAGE_DIR = path.join(os.tmpdir(), 'aqili-data');
+    }
+    if (!process.env.SESSION_SECRET?.trim()) {
+      g.__aqiliEphemeralSessionSecret ||= crypto.randomBytes(48).toString('hex');
+      process.env.SESSION_SECRET = g.__aqiliEphemeralSessionSecret;
+    }
+
+    const dynamicImport = new Function('u', 'return import(u)') as (
+      url: string
+    ) => Promise<{ default?: http.RequestListener; app?: http.RequestListener }>;
+    const mod = await dynamicImport(pathToFileURL(bundlePath).href);
+    const expressApp = mod.app || mod.default;
+    if (typeof expressApp !== 'function') {
+      throw new Error('Embedded AQILI API bundle did not export an Express app.');
+    }
+
+    const server = http.createServer(expressApp);
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        server.removeListener('error', reject);
+        resolve();
+      });
+    });
+
+    const address = server.address();
+    if (!address || typeof address === 'string') {
+      server.close();
+      throw new Error('Failed to bind embedded AQILI API server.');
+    }
+
+    const origin = new URL(`http://127.0.0.1:${address.port}`);
+    g.__aqiliEmbeddedApiServer = server;
+    g.__aqiliEmbeddedApiOrigin = origin;
+    return origin;
+  })().catch((err) => {
+    console.error('[api-proxy] Failed starting embedded AQILI API:', err);
+    g.__aqiliEmbeddedApiPromise = undefined;
     return null;
-  }
+  });
+
+  return g.__aqiliEmbeddedApiPromise;
 }
 
 export async function proxyApiRequest(
   request: Request,
   prefix: '/api/v1' | '/uploads'
 ): Promise<Response> {
-  const apiOrigin = resolveApiOrigin();
+  const configured = parseConfiguredApiOrigin();
+  if (configured.status === 'invalid') {
+    return Response.json(
+      { error: `The API service is misconfigured: ${configured.reason}` },
+      { status: 503 }
+    );
+  }
+
+  const apiOrigin =
+    configured.status === 'valid' ? configured.origin : await ensureEmbeddedApiOrigin();
   if (!apiOrigin) {
     return Response.json(
-      { error: 'The API service is not configured for this deployment.' },
+      { error: 'The API service is not configured for this deployment. Set AQILI_API_ORIGIN or build apps/api.' },
       { status: 503 }
     );
   }

@@ -1,0 +1,60 @@
+name: AQILI CI
+
+on:
+  push:
+    branches:
+      - development
+      - develop
+      - main
+  pull_request:
+    branches:
+      - development
+      - develop
+      - main
+
+jobs:
+  web-and-api:
+    name: Build, Lint & API Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck web and API
+        run: npm run lint
+
+      - name: Run API tests
+        run: npm run test:api
+
+      - name: Build API and web app
+        run: npm run build
+
+  mobile-typecheck:
+    name: Expo Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install and typecheck Reader app
+        run: |
+          npm install --prefix apps/mobile-reader --no-audit --no-fund --legacy-peer-deps
+          npm run typecheck:reader
+
+      - name: Install and typecheck Writer app
+        run: |
+          npm install --prefix apps/mobile-writer --no-audit --no-fund --legacy-peer-deps
+          npm run typecheck:writer

@@ -27,6 +27,12 @@ export function AdvertisePage() {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user) return;
+    setAdvertiserName((prev) => prev || user.name || '');
+    setAdvertiserEmail((prev) => prev || user.email || '');
+  }, [user]);
+
+  useEffect(() => {
     apiFetch<{ adsEnabled: boolean; plans: AdPricingPlan[] }>('/ads/plans')
       .then((res) => {
         setAdsEnabled(res.adsEnabled);

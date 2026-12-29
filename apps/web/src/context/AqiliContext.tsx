@@ -15,7 +15,7 @@ import type {
   ReadingNote,
   Review,
 } from '@shared/types';
-import { apiFetch, getStoredToken, setStoredToken } from '../lib/api.ts';
+import { apiFetch, getStoredToken, isSafeCheckoutUrl, setStoredToken } from '../lib/api.ts';
 
 export interface AudioPlayerState {
   publication: Publication | null;
@@ -556,6 +556,9 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
             idempotencyKey: `${user.id}-${pub.id}-${Date.now()}`,
           }),
         });
+        if (!isSafeCheckoutUrl(checkout.authorizationUrl)) {
+          throw new Error('Received an invalid payment checkout URL.');
+        }
         window.location.assign(checkout.authorizationUrl);
         return;
       }

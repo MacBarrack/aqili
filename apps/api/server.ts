@@ -584,6 +584,7 @@ function hasActiveReaderPremium(user: StoredUser | undefined): boolean {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use('/api/v1/payments/webhooks/paystack', express.raw({ type: 'application/json', limit: '5mb' }));
 app.use(express.json({ limit: '5mb' }));
 
@@ -1252,6 +1253,15 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
   if (typeof req.body?.title === 'string' && req.body.title.trim()) pub.title = req.body.title.trim();
   if (typeof req.body?.subtitle === 'string') pub.subtitle = req.body.subtitle.trim();
   if (typeof req.body?.description === 'string') pub.description = req.body.description.trim();
+  if (typeof req.body?.format === 'string' && ['ebook', 'audiobook', 'bundle'].includes(req.body.format)) {
+    const nextFormat = req.body.format as PublicationFormat;
+    pub.format = nextFormat;
+    pub.ebookFormats = nextFormat === 'audiobook' ? [] : ['EPUB', 'PDF'];
+    pub.audioFormats = nextFormat === 'ebook' ? [] : ['MP3', 'M4A'];
+    pub.totalDurationSec = nextFormat === 'ebook'
+      ? 0
+      : pub.chapters.reduce((total, chapter) => total + (chapter.durationSec || 0), 0);
+  }
   if (typeof req.body?.isFree === 'boolean') {
     pub.isFree = req.body.isFree;
     if (pub.isFree) {
@@ -1263,16 +1273,28 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
     pub.priceUsdCents = Math.max(50, Math.round(req.body.priceUsd * 100));
     pub.priceKesCents = Math.round(pub.priceUsdCents * db.settings.kesPerUsd);
   }
+  if (req.body?.humanAuthoredAttestation === true) {
+    pub.humanAuthoredAttestation = true;
+    pub.humanAuthoredAttestedAt = pub.humanAuthoredAttestedAt || new Date().toISOString();
+    if (!pub.humanAuthenticityStatus) pub.humanAuthenticityStatus = 'pending_review';
+  }
   if (
     typeof req.body?.status === 'string' &&
     ['draft', 'pending_review', 'unpublished', 'published'].includes(req.body.status)
   ) {
-    // Only allow writer to self-unpublish or submit draft; publishing requires approval or admin
-    if (req.body.status === 'published' && !isAdminRole(user.roles) && pub.status !== 'approved') {
-      pub.status = 'pending_review';
-    } else {
-      pub.status = req.body.status as PublishingStatus;
+    const requestedStatus = req.body.status as PublishingStatus;
+    const targetStatus: PublishingStatus =
+      requestedStatus === 'published' && !isAdminRole(user.roles) && pub.status !== 'approved'
+        ? 'pending_review'
+        : requestedStatus;
+    if (targetStatus === 'pending_review' && !pub.humanAuthoredAttestation && !isAdminRole(user.roles)) {
+      res.status(400).json({
+        error:
+          'Human-authenticity attestation is required before submitting for review. AQILI strictly prohibits AI-generated books and synthetic audio.',
+      });
+      return;
     }
+    pub.status = targetStatus;
   }
   pub.updatedAt = new Date().toISOString();
   recomputeAuthorStats(pub.authorId);
@@ -1720,8 +1742,9 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
     fs.mkdirSync(PORTRAITS_DIR, { recursive: true });
     const safeAuthorId = author.id.replace(/[^a-zA-Z0-9_-]/g, '');
     const fileName = `${safeAuthorId}-${Date.now()}.${ext}`;
-    const destPath = path.join(PORTRAITS_DIR, fileName);
-    if (!destPath.startsWith(PORTRAITS_DIR)) {
+    const resolvedBase = path.resolve(PORTRAITS_DIR);
+    const destPath = path.resolve(PORTRAITS_DIR, fileName);
+    if (!destPath.startsWith(resolvedBase + path.sep)) {
       res.status(400).json({ error: 'Invalid upload destination.' });
       return;
     }
@@ -3610,7 +3633,19 @@ api.get('/payments/paystack/return', rateLimit('paystack-return', 30, 60), async
       res.status(400).json({ error: 'The verified payment does not match a valid AQILI checkout.' });
       return;
     }
-    res.redirect(303, processed.returnPath);
+    const appUrl = process.env.APP_URL?.trim();
+    let redirectTarget = processed.returnPath;
+    if (appUrl) {
+      try {
+        const base = new URL(appUrl);
+        if (['http:', 'https:'].includes(base.protocol) && (process.env.NODE_ENV !== 'production' || base.protocol === 'https:')) {
+          redirectTarget = new URL(processed.returnPath, base).toString();
+        }
+      } catch {
+        redirectTarget = processed.returnPath;
+      }
+    }
+    res.redirect(303, redirectTarget);
   } catch (error) {
     console.error('[paystack] Transaction verification failed:', error);
     res.status(502).json({ error: 'Unable to verify the Paystack transaction.' });

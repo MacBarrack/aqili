@@ -27,7 +27,7 @@ import {
   type CurrencyCode,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import {
   ChartContainer,
@@ -164,6 +164,9 @@ export function AwardsPage() {
         }),
       });
       if (res.requiresRedirect && res.authorizationUrl) {
+        if (!isSafeCheckoutUrl(res.authorizationUrl)) {
+          throw new Error('Received an invalid payment checkout URL.');
+        }
         window.location.assign(res.authorizationUrl);
         return;
       }
@@ -708,7 +711,7 @@ export function AwardsPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     {VOTE_PACKS.map((qty) => (
                       <button
                         key={qty}

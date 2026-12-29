@@ -2,7 +2,7 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { formatMoney } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, isSafeCheckoutUrl } from '../lib/api.ts';
 
 export function PricingPage() {
   const { packages, currency, settings, user, isWriter, activateWriter, navigate, toast } = useAqili();
@@ -20,6 +20,9 @@ export function PricingPage() {
           method: 'POST',
           body: JSON.stringify({ purpose: 'writer_subscription', packageCode: pkgCode, currency }),
         });
+        if (!isSafeCheckoutUrl(checkout.authorizationUrl)) {
+          throw new Error('Received an invalid payment checkout URL.');
+        }
         window.location.assign(checkout.authorizationUrl);
         return;
       }

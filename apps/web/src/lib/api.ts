@@ -17,6 +17,16 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+export function isSafeCheckoutUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && parsed.hostname === 'checkout.paystack.com';
+  } catch {
+    return false;
+  }
+}
+
 export async function apiFetch<T = unknown>(
   endpoint: string,
   options: RequestInit = {}

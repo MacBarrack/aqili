@@ -44,7 +44,7 @@ import {
   type SubscriptionRecord,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import { WriterMonetizationPanel } from '../components/WriterMonetizationPanel.tsx';
@@ -517,6 +517,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
         method: 'POST',
         body: JSON.stringify({ purpose: 'writer_subscription', packageCode: pkgCode, currency }),
       });
+      if (!isSafeCheckoutUrl(checkout.authorizationUrl)) {
+        throw new Error('Received an invalid payment checkout URL.');
+      }
       window.location.assign(checkout.authorizationUrl);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not switch plan', 'error');

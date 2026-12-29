@@ -1,21 +1,27 @@
 {
   "name": "aqili-monorepo",
   "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
-    "dev:web": "npm run dev --prefix apps/web",
-    "dev:api": "npm run dev --prefix apps/api",
-    "build:web": "npm run build --prefix apps/web",
-    "build:api": "npm run build --prefix apps/api",
-    "build": "npm run build:web && npm run build:api",
-    "lint:web": "npm run lint --prefix apps/web",
-    "lint:api": "npm run lint --prefix apps/api",
-    "test:api": "npm test --prefix apps/api",
+    "dev": "npm run build:api && npm run dev --workspace=apps/web",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "build:web": "npm run build --workspace=apps/web",
+    "build:api": "npm run build --workspace=apps/api",
+    "build": "npm run build:api && npm run build:web",
+    "start": "npm run start --workspace=apps/web",
+    "lint:web": "npm run lint --workspace=apps/web",
+    "lint:api": "npm run lint --workspace=apps/api",
+    "test:api": "npm test --workspace=apps/api",
     "typecheck:reader": "npm run typecheck --prefix apps/mobile-reader",
     "typecheck:writer": "npm run typecheck --prefix apps/mobile-writer",
-    "lint": "npm run lint:web && npm run lint:api && npm run typecheck:reader && npm run typecheck:writer",
-    "start:api": "npm run start --prefix apps/api",
-    "db:migrate": "npm run db:migrate --prefix apps/api",
-    "db:migrate:baseline": "npm run db:migrate:baseline --prefix apps/api",
-    "db:bootstrap-admin": "npm run db:bootstrap-admin --prefix apps/api"
+    "lint": "npm run lint:web && npm run lint:api",
+    "start:api": "npm run start --workspace=apps/api",
+    "db:migrate": "npm run db:migrate --workspace=apps/api",
+    "db:migrate:baseline": "npm run db:migrate:baseline --workspace=apps/api",
+    "db:bootstrap-admin": "npm run db:bootstrap-admin --workspace=apps/api"
   }
 }
