@@ -124,85 +124,100 @@ export async function proxyApiRequest(
   request: Request,
   prefix: '/api/v1' | '/uploads'
 ): Promise<Response> {
-  const configured = parseConfiguredApiOrigin();
-  if (configured.status === 'invalid') {
-    return Response.json(
-      { error: `The API service is misconfigured: ${configured.reason}` },
-      { status: 503 }
-    );
-  }
-
-  const apiOrigin =
-    configured.status === 'valid' ? configured.origin : await ensureEmbeddedApiOrigin();
-  if (!apiOrigin) {
-    return Response.json(
-      { error: 'The API service is not configured for this deployment. Set AQILI_API_ORIGIN or build apps/api.' },
-      { status: 503 }
-    );
-  }
-
-  const incomingUrl = new URL(request.url);
-  if (!incomingUrl.pathname.startsWith(`${prefix}/`)) {
-    return Response.json({ error: 'Route not found.' }, { status: 404 });
-  }
-
-  const targetUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, apiOrigin);
-  const headers = new Headers();
-  request.headers.forEach((value, name) => {
-    if (!blockedRequestHeaders.has(name.toLowerCase())) {
-      headers.set(name, value);
-    }
-  });
-  headers.set('x-forwarded-host', incomingUrl.host);
-  headers.set('x-forwarded-proto', incomingUrl.protocol.replace(':', ''));
-
-  const body =
-    request.method === 'GET' || request.method === 'HEAD'
-      ? undefined
-      : await request.arrayBuffer();
-
-  let upstream: Response;
   try {
-    upstream = await fetch(targetUrl, {
-      method: request.method,
-      headers,
-      body,
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(25000),
+    const configured = parseConfiguredApiOrigin();
+    if (configured.status === 'invalid') {
+      return Response.json(
+        { error: `The API service is misconfigured: ${configured.reason}` },
+        { status: 503 }
+      );
+    }
+
+    const apiOrigin =
+      configured.status === 'valid' ? configured.origin : await ensureEmbeddedApiOrigin();
+    if (!apiOrigin) {
+      return Response.json(
+        { error: 'The API service is not configured for this deployment. Set AQILI_API_ORIGIN or build apps/api.' },
+        { status: 503 }
+      );
+    }
+
+    const incomingUrl = new URL(request.url);
+    if (!incomingUrl.pathname.startsWith(`${prefix}/`)) {
+      return Response.json({ error: 'Route not found.' }, { status: 404 });
+    }
+
+    const targetUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, apiOrigin);
+    const headers = new Headers();
+    request.headers.forEach((value, name) => {
+      if (!blockedRequestHeaders.has(name.toLowerCase())) {
+        headers.set(name, value);
+      }
+    });
+    headers.set('x-forwarded-host', incomingUrl.host);
+    headers.set('x-forwarded-proto', incomingUrl.protocol.replace(':', ''));
+
+    const body =
+      request.method === 'GET' || request.method === 'HEAD'
+        ? undefined
+        : await request.arrayBuffer();
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(targetUrl, {
+        method: request.method,
+        headers,
+        body,
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+      return Response.json(
+        {
+          error: isTimeout
+            ? 'The API service timed out while handling this request.'
+            : 'The API service is currently unreachable.',
+        },
+        { status: isTimeout ? 504 : 502 }
+      );
+    }
+
+    const responseHeaders = new Headers();
+    upstream.headers.forEach((value, name) => {
+      if (!blockedResponseHeaders.has(name.toLowerCase())) {
+        responseHeaders.set(name, value);
+      }
+    });
+
+    const getSetCookie = (upstream.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+    if (typeof getSetCookie === 'function') {
+      for (const cookie of getSetCookie.call(upstream.headers)) {
+        responseHeaders.append('set-cookie', cookie);
+      }
+    } else {
+      const singleCookie = upstream.headers.get('set-cookie');
+      if (singleCookie) responseHeaders.append('set-cookie', singleCookie);
+    }
+
+    const contentType = upstream.headers.get('content-type') || '';
+    if (upstream.status >= 500 && !contentType.includes('application/json')) {
+      console.error(
+        `[api-proxy] Upstream returned non-JSON ${upstream.status} for ${request.method} ${incomingUrl.pathname} (origin=${apiOrigin.origin}, content-type=${contentType || 'none'})`
+      );
+    }
+
+    return new Response(request.method === 'HEAD' ? null : upstream.body, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: responseHeaders,
     });
   } catch (err) {
-    const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+    console.error('[api-proxy] Unexpected proxy failure:', err);
     return Response.json(
-      {
-        error: isTimeout
-          ? 'The API service timed out while handling this request.'
-          : 'The API service is currently unreachable.',
-      },
-      { status: isTimeout ? 504 : 502 }
+      { error: 'An unexpected error occurred while proxying to the API service.' },
+      { status: 500 }
     );
   }
-
-  const responseHeaders = new Headers();
-  upstream.headers.forEach((value, name) => {
-    if (!blockedResponseHeaders.has(name.toLowerCase())) {
-      responseHeaders.set(name, value);
-    }
-  });
-
-  const getSetCookie = (upstream.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
-  if (typeof getSetCookie === 'function') {
-    for (const cookie of getSetCookie.call(upstream.headers)) {
-      responseHeaders.append('set-cookie', cookie);
-    }
-  } else {
-    const singleCookie = upstream.headers.get('set-cookie');
-    if (singleCookie) responseHeaders.append('set-cookie', singleCookie);
-  }
-
-  return new Response(request.method === 'HEAD' ? null : upstream.body, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers: responseHeaders,
-  });
 }

@@ -56,8 +56,12 @@ import {
 dotenv.config({ path: ['.env.local', '.env'] });
 
 const configuredTokenSecret = process.env.SESSION_SECRET?.trim();
-if (process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 64)) {
-  throw new Error('SESSION_SECRET must be configured with at least 64 characters in production.');
+const TOKEN_SECRET_ERROR =
+  process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 64)
+    ? 'SESSION_SECRET must be configured with at least 64 characters in production.'
+    : null;
+if (TOKEN_SECRET_ERROR) {
+  console.error(`[api] Configuration error: ${TOKEN_SECRET_ERROR}`);
 }
 const TOKEN_SECRET = configuredTokenSecret || crypto.randomBytes(32).toString('hex');
 
@@ -494,8 +498,12 @@ async function extractUser(req: AuthedRequest): Promise<StoredUser | undefined> 
 }
 
 async function attachOptionalAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
-  req.user = await extractUser(req);
-  next();
+  try {
+    req.user = await extractUser(req);
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
@@ -644,6 +652,10 @@ api.use(async (req, res, next) => {
     next();
     return;
   }
+  if (TOKEN_SECRET_ERROR) {
+    res.status(503).json({ error: `The API service is misconfigured: ${TOKEN_SECRET_ERROR}` });
+    return;
+  }
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
   try {
     await ensureStoreReady({ forceRefresh: isMutation, maxAgeMs: 5000 });
@@ -681,7 +693,7 @@ api.use(async (req, res, next) => {
 api.get('/health', async (_req, res) => {
   const postgres = await checkPostgresConnection();
   const pgMode = isPostgresStoreMode();
-  const healthy = !pgMode || postgres.ok;
+  const healthy = (!pgMode || postgres.ok) && !TOKEN_SECRET_ERROR;
   res.status(healthy ? 200 : 503).json({
     ok: healthy,
     storeMode: pgMode ? 'postgres' : 'json',
@@ -697,13 +709,14 @@ api.get('/health', async (_req, res) => {
         isConfiguredEnvValue(process.env.SMTP_HOST) &&
         isConfiguredEnvValue(process.env.SMTP_USER) &&
         isConfiguredEnvValue(process.env.SMTP_PASS),
-      sessionSecretConfigured: isConfiguredEnvValue(process.env.SESSION_SECRET),
+      sessionSecretConfigured: !TOKEN_SECRET_ERROR && isConfiguredEnvValue(process.env.SESSION_SECRET),
     },
   });
 });
 
 // ---------- BOOTSTRAP / PUBLIC MARKETPLACE (Redis-cached) ----------
-api.get('/bootstrap', async (_req, res) => {
+api.get('/bootstrap', async (_req, res, next) => {
+  try {
   const cached = await cacheGet<Record<string, unknown>>(BOOTSTRAP_CACHE_KEY);
   if (cached) {
     res.json(cached);
@@ -744,6 +757,9 @@ api.get('/bootstrap', async (_req, res) => {
   };
   await cacheSet(BOOTSTRAP_CACHE_KEY, payload, 60);
   res.json(payload);
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---------- AUTH ----------
@@ -1765,13 +1781,17 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
 });
 
 // ---------- AWARDS & PAID WRITER VOTING (USD $2 / KES 20 PER VOTE) ----------
-api.get('/awards', attachOptionalAuth, (req: AuthedRequest, res) => {
-  const settings = getDb().settings;
-  res.json({
-    awards: buildAwardsWithResults(req.user?.id),
-    defaultVotePriceKesCents: settings.votePriceKesCents || DEFAULT_VOTE_PRICE_KES_CENTS,
-    defaultVotePriceUsdCents: settings.votePriceUsdCents || DEFAULT_VOTE_PRICE_USD_CENTS,
-  });
+api.get('/awards', attachOptionalAuth, (req: AuthedRequest, res, next) => {
+  try {
+    const settings = getDb().settings;
+    res.json({
+      awards: buildAwardsWithResults(req.user?.id),
+      defaultVotePriceKesCents: settings.votePriceKesCents || DEFAULT_VOTE_PRICE_KES_CENTS,
+      defaultVotePriceUsdCents: settings.votePriceUsdCents || DEFAULT_VOTE_PRICE_USD_CENTS,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 api.post('/awards/:id/vote', requireAuth, rateLimit('award-vote', 30, 60), async (req: AuthedRequest, res) => {
@@ -3707,11 +3727,20 @@ api.post('/payments/webhooks/paystack', (req, res) => {
 
 app.use('/api/v1', api);
 
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  console.error(`[api] Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+  if (res.headersSent) return;
+  res.status(500).json({ error: 'An unexpected server error occurred. Please check server logs.' });
+});
+
 export { app };
 export default app;
 
 function start() {
   const isProd = process.env.NODE_ENV === 'production';
+  if (TOKEN_SECRET_ERROR) {
+    throw new Error(TOKEN_SECRET_ERROR);
+  }
   if (isProd && !isPostgresStoreMode() && !process.env.AQILI_STORAGE_DIR?.trim()) {
     throw new Error('DATABASE_URL must be configured in production (or AQILI_STORAGE_DIR with AQILI_STORE_DRIVER=json for isolated tests).');
   }
