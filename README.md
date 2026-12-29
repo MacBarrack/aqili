@@ -4,7 +4,7 @@ AQILI is a monorepo containing a Next.js web application, an Express API, two Ex
 
 ## Projects
 
-| Path | Application | Intended hosting |
+| Path | Application | Intended hostin |
 | --- | --- | --- |
 | `apps/web/` | Next.js website | Vercel |
 | `apps/api/` | Express API and PostgreSQL migration tools | Vercel, after serverless and persistence work |
