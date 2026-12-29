@@ -49,7 +49,11 @@ import {
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
-const TOKEN_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const configuredTokenSecret = process.env.SESSION_SECRET?.trim();
+if (process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 64)) {
+  throw new Error('SESSION_SECRET must be configured with at least 64 characters in production.');
+}
+const TOKEN_SECRET = configuredTokenSecret || crypto.randomBytes(32).toString('hex');
 
 function isConfiguredEnvValue(value: string | undefined): boolean {
   const trimmed = value?.trim();
@@ -1116,6 +1120,55 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
     res.status(403).json({ error: 'You can only edit your own publications.' });
     return;
   }
+  if (req.body?.chapters !== undefined) {
+    if (!Array.isArray(req.body.chapters) || req.body.chapters.length === 0 || req.body.chapters.length > 100) {
+      res.status(400).json({ error: 'A publication must contain between 1 and 100 chapters.' });
+      return;
+    }
+    if (!isAdminRole(user.roles) && pub.status !== 'draft' && req.body.status !== 'draft') {
+      res.status(409).json({ error: 'Only drafts can be edited. Withdraw this submission before changing its chapters.' });
+      return;
+    }
+
+    const updatedChapters: Publication['chapters'] = [];
+    let totalContentLength = 0;
+    for (const [index, value] of req.body.chapters.entries()) {
+      if (!isRecord(value)) {
+        res.status(400).json({ error: `Chapter ${index + 1} is invalid.` });
+        return;
+      }
+      const title = typeof value.title === 'string' ? value.title.trim() : '';
+      const content = typeof value.content === 'string' ? value.content : '';
+      const durationSec = typeof value.durationSec === 'number' ? value.durationSec : 0;
+      totalContentLength += content.length;
+      if (
+        !title || title.length > 160 || content.length > 500_000 ||
+        !Number.isSafeInteger(durationSec) || durationSec < 0 || durationSec > 86_400 ||
+        totalContentLength > 4_500_000
+      ) {
+        res.status(400).json({ error: `Chapter ${index + 1} has invalid or oversized content.` });
+        return;
+      }
+
+      const previousChapter = typeof value.id === 'string'
+        ? pub.chapters.find((chapter) => chapter.id === value.id)
+        : undefined;
+      updatedChapters.push({
+        id: previousChapter?.id || `ch_${crypto.randomBytes(4).toString('hex')}`,
+        title,
+        order: index + 1,
+        durationSec,
+        wordCount: content.split(/\s+/).filter(Boolean).length,
+        content,
+        isPreview: index === 0,
+        toneHz: previousChapter?.toneHz,
+      });
+    }
+    pub.chapters = updatedChapters;
+    pub.totalDurationSec = pub.format === 'ebook'
+      ? 0
+      : updatedChapters.reduce((total, chapter) => total + chapter.durationSec, 0);
+  }
   if (typeof req.body?.title === 'string' && req.body.title.trim()) pub.title = req.body.title.trim();
   if (typeof req.body?.subtitle === 'string') pub.subtitle = req.body.subtitle.trim();
   if (typeof req.body?.description === 'string') pub.description = req.body.description.trim();
@@ -1845,20 +1898,10 @@ api.get('/writer/dashboard', requireAuth, (req: AuthedRequest, res) => {
     ratingCount: author?.ratingCount ?? 0,
   };
 
-  // Real derived 7-day trend buckets anchored on publication volume + actual purchases
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const baseViews = Math.max(40, Math.round(metrics.totalViews / 30));
-  const series = days.map((label, i) => ({
-    label,
-    views: Math.round(baseViews * (0.72 + ((i * 17 + publications.length * 7) % 10) * 0.06)),
-    reads: Math.round(baseViews * 0.24 * (0.8 + ((i * 13) % 7) * 0.07)),
-    listeningHrs: Number(((metrics.totalListeningHours / 14) * (0.65 + ((i * 11) % 8) * 0.08)).toFixed(1)),
-  }));
-
-  res.json({ author, metrics, publications, offers, purchases, payouts, reviews, subscription, series });
+  res.json({ author, metrics, publications, offers, purchases, payouts, reviews, subscription });
 });
 
-api.post('/writer/payouts', requireAuth, (req: AuthedRequest, res) => {
+api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
   const user = req.user!;
   if (!user.authorId) {

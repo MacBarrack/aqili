@@ -11,6 +11,7 @@
     "test": "tsx --test server/store.test.ts",
     "db:migrate": "tsx database/migrate.ts",
     "db:migrate:baseline": "tsx database/migrate.ts --baseline-existing",
+    "db:inspect": "tsx database/inspect.ts",
     "db:bootstrap-admin": "tsx database/bootstrap-admin.ts"
   },
   "dependencies": {

@@ -1,26 +1,144 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ReaderLogin } from '../components/ReaderLogin';
+import { useReaderAuth } from '../context/AuthContext';
+import { apiRequest } from '../lib/api';
 
-const items = ["Account settings", "Premium", "Purchases", "Payment history", "Notifications", "Help and support"];
+type Purchase = {
+  id: string;
+  publicationTitle: string;
+  currency: 'USD' | 'KES';
+  netPaidCents: number;
+  status: string;
+  createdAt: string;
+};
+
+const inputStyle = {
+  minHeight: 48,
+  color: 'white',
+  borderColor: '#35353B',
+  borderWidth: 1,
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  paddingVertical: 10,
+  marginTop: 8,
+  marginBottom: 14,
+};
 
 export default function ProfileScreen() {
+  const { user, ready, updateUser, logout } = useReaderAuth();
+  const [name, setName] = useState('');
+  const [bio, setBio] = useState('');
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setPurchases([]);
+      setName('');
+      setBio('');
+      return;
+    }
+    let cancelled = false;
+    setName(user.name);
+    async function loadProfile() {
+      setLoading(true);
+      setError(null);
+      try {
+        const [profileResult, libraryResult] = await Promise.all([
+          apiRequest<{ user: { name: string; bio?: string } }>('/auth/me'),
+          apiRequest<{ purchases: Purchase[] }>('/library'),
+        ]);
+        if (cancelled) return;
+        setName(profileResult.user.name);
+        setBio(profileResult.user.bio || '');
+        setPurchases(libraryResult.purchases);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : 'Unable to load account details.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadProfile();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  async function saveProfile() {
+    if (name.trim().length < 2) {
+      setError('Enter a name with at least two characters.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await apiRequest<{ user: typeof user & { name: string; bio?: string } }>('/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: name.trim(), bio }),
+      });
+      if (result.user) updateUser({ ...result.user, roles: result.user.roles || [] });
+      setNotice('Account profile saved.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to save profile.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#111113" }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
-        <View style={{ alignItems: "center", marginBottom: 24 }}>
-          <View style={{ width: 82, height: 82, borderRadius: 41, backgroundColor: "#F4B49C", alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: "#111113", fontSize: 24, fontWeight: "900" }}>AQ</Text>
-          </View>
-          <Text style={{ color: "white", fontSize: 20, fontWeight: "800", marginTop: 12 }}>Reader account</Text>
-          <Text style={{ color: "#A19D97", marginTop: 3 }}>Sign in to sync your library</Text>
-        </View>
-        {items.map((item) => (
-          <Pressable key={item} style={{ height: 58, borderBottomWidth: 1, borderBottomColor: "#29292F", flexDirection: "row", alignItems: "center" }}>
-            <Text style={{ color: "white", flex: 1, fontWeight: "600" }}>{item}</Text>
-            <Ionicons name="chevron-forward" size={18} color="#777780" />
-          </Pressable>
-        ))}
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 6 }}>Profile</Text>
+        {!ready ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
+        {ready && !user ? (
+          <>
+            <Text style={{ color: '#A19D97' }}>Sign in to sync your account, library, and reading progress across devices.</Text>
+            <ReaderLogin />
+          </>
+        ) : null}
+        {user ? (
+          <>
+            <Text style={{ color: '#A19D97', marginBottom: 18 }}>{user.email}</Text>
+            {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 16 }} /> : null}
+            {error ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 14 }}>{error}</Text> : null}
+            <Text style={{ color: 'white', fontWeight: '700' }}>Name</Text>
+            <TextInput value={name} onChangeText={setName} maxLength={80} style={inputStyle} />
+            <Text style={{ color: 'white', fontWeight: '700' }}>About you</Text>
+            <TextInput value={bio} onChangeText={setBio} multiline textAlignVertical="top" maxLength={500} style={{ ...inputStyle, minHeight: 120 }} />
+            {notice ? <Text style={{ color: '#8ED9B6', marginBottom: 12 }}>{notice}</Text> : null}
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProfile()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}>
+              {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Save profile</Text>}
+            </Pressable>
+            <Text style={{ color: 'white', fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 8 }}>Purchases</Text>
+            {purchases.slice(0, 10).map((purchase) => (
+              <View key={purchase.id} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text numberOfLines={1} style={{ color: 'white', fontWeight: '700' }}>{purchase.publicationTitle}</Text>
+                  <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 3 }}>{new Date(purchase.createdAt).toLocaleDateString()} · {purchase.status}</Text>
+                </View>
+                <Text style={{ color: '#F4B49C', fontWeight: '800' }}>{purchase.currency} {(purchase.netPaidCents / 100).toFixed(2)}</Text>
+              </View>
+            ))}
+            {!loading && purchases.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 10 }}>No purchases recorded.</Text> : null}
+            <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={{ minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#5E3A30', alignItems: 'center', justifyContent: 'center', marginTop: 24, opacity: signingOut ? 0.6 : 1 }}>
+              {signingOut ? <ActivityIndicator color="#F4B49C" /> : <Text style={{ color: '#F4B49C', fontWeight: '800' }}>Sign out</Text>}
+            </Pressable>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

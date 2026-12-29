@@ -2,6 +2,7 @@
   "expo": {
     "name": "AQILI Writer",
     "slug": "aqili-writer",
+    "owner": "mac_barrack",
     "scheme": "aqili-writer",
     "userInterfaceStyle": "automatic",
     "version": "1.0.0",
@@ -13,6 +14,11 @@
     "android": {
       "package": "press.aqili.writer"
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-document-picker"]
+    "plugins": ["expo-router", "expo-secure-store", "expo-document-picker"],
+    "extra": {
+      "eas": {
+        "projectId": "fb84b9cb-acfa-44f2-8bb5-f93c69af67b4"
+      }
+    }
   }
 }

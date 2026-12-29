@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "esModuleInterop": true
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx"]
+  "include": ["**/*.ts", "**/*.tsx"]
 }

@@ -1,19 +1,76 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { apiRequest } from "../lib/api";
+import { useWriterAuth } from "../context/AuthContext";
+
+type WriterDashboard = {
+  author?: { name?: string };
+  metrics: {
+    totalPublications: number;
+    publishedCount: number;
+    totalViews: number;
+    totalAcquisitions: number;
+    totalPurchases: number;
+    totalListeningHours: number;
+    availableUsdCents: number;
+  };
+  purchases: Array<{ id: string; publicationTitle: string; createdAt: string }>;
+};
+
+function formatCurrency(cents: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+}
 
 export default function WriterDashboard() {
-  const metrics = [
-    ["Published", "8"],
-    ["Readers", "12.4K"],
-    ["Sales", "$1,842"],
-    ["Listening", "620 hrs"],
-  ];
+  const { user } = useWriterAuth();
+  const [dashboard, setDashboard] = useState<WriterDashboard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadDashboard() {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await apiRequest<WriterDashboard>('/writer/dashboard');
+      setDashboard(result);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to load your dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadDashboard();
+  }, []);
+
+  const metrics = dashboard
+    ? [
+        ['Published', String(dashboard.metrics.publishedCount)],
+        ['Views', String(dashboard.metrics.totalViews)],
+        ['Purchases', String(dashboard.metrics.totalPurchases)],
+        ['Available', formatCurrency(dashboard.metrics.availableUsdCents)],
+      ]
+    : [];
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#111113" }}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
         <Text style={{ color: "#F4B49C", fontSize: 12, fontWeight: "700" }}>WRITER STUDIO</Text>
-        <Text style={{ color: "white", fontSize: 28, fontWeight: "800", marginBottom: 18 }}>Good work is growing</Text>
+        <Text style={{ color: "white", fontSize: 28, fontWeight: "800", marginBottom: 18 }}>Welcome, {dashboard?.author?.name || user?.name || 'Writer'}</Text>
+        {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 28 }} /> : null}
+        {error ? (
+          <View style={{ padding: 14, borderRadius: 12, backgroundColor: '#29292F', marginBottom: 16 }}>
+            <Text accessibilityRole="alert" style={{ color: '#F4B49C' }}>{error}</Text>
+            <Pressable accessibilityRole="button" onPress={() => void loadDashboard()} style={{ paddingTop: 12 }}>
+              <Text style={{ color: 'white', fontWeight: '700' }}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {dashboard ? (
+          <>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 }}>
           {metrics.map(([label, value]) => (
             <View key={label} style={{ width: "48%", minHeight: 105, borderRadius: 18, backgroundColor: "#1C1C20", borderWidth: 1, borderColor: "#29292F", padding: 14 }}>
@@ -22,16 +79,17 @@ export default function WriterDashboard() {
             </View>
           ))}
         </View>
-        <Pressable style={{ height: 58, borderRadius: 18, backgroundColor: "#F4B49C", alignItems: "center", justifyContent: "center", flexDirection: "row", marginBottom: 18 }}>
-          <Ionicons name="add" size={22} color="#111113" />
-          <Text style={{ color: "#111113", fontWeight: "800", marginLeft: 8 }}>Create publication</Text>
-        </Pressable>
+        <Text style={{ color: '#A19D97', marginBottom: 20 }}>{dashboard.metrics.totalPublications} total works · {dashboard.metrics.totalAcquisitions} acquisitions · {dashboard.metrics.totalListeningHours} listening hours</Text>
         <Text style={{ color: "white", fontSize: 17, fontWeight: "700", marginBottom: 10 }}>Recent activity</Text>
-        {["New ebook purchase", "Audiobook chapter completed", "Reader review received"].map((activity) => (
-          <View key={activity} style={{ height: 58, borderBottomWidth: 1, borderBottomColor: "#29292F", justifyContent: "center" }}>
-            <Text style={{ color: "white", fontWeight: "600" }}>{activity}</Text>
+        {dashboard.purchases.length ? dashboard.purchases.slice(0, 5).map((purchase) => (
+          <View key={purchase.id} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: "#29292F", justifyContent: "center" }}>
+            <Text style={{ color: "white", fontWeight: "600" }}>{purchase.publicationTitle} was purchased</Text>
+            <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 3 }}>{new Date(purchase.createdAt).toLocaleDateString()}</Text>
           </View>
-        ))}
+        )) : <Text style={{ color: "#A19D97", paddingVertical: 16 }}>No purchases yet</Text>}
+          </>
+        ) : null}
+        {!loading && !error && !dashboard ? <Text style={{ color: '#A19D97' }}>Dashboard data is not available.</Text> : null}
       </ScrollView>
     </SafeAreaView>
   );

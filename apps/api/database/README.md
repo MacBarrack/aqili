@@ -1,23 +1,18 @@
 # AQILI Database & Supabase Deployment Guide
 
-The tracked SQL migrations are applied by `npm run db:migrate`. Run this
-command explicitly before deploying schema changes; application builds do not
-connect to or modify the database. Schema updates do not need to be pasted
-into the Supabase SQL Editor.
+The tracked SQL migrations are applied by `npm run db:migrate`. Application builds do not connect to or modify the database. Schema updates are a separate operation; review the target project and migration baseline before running them.
 
-## Existing Supabase database
+## Existing Supabase Database
 
-The existing project already has migrations 0001–0009 applied. Record that
-baseline once with:
+The repository guide records migrations 0001-0009 as previously applied. Verify the actual project's migration state before running any migration command. The baseline command is intended for an existing database only:
 
 ```bash
 npm run db:migrate:baseline
 ```
 
-This command verifies the expected tables and RLS protection before recording
-the migration checksums. Do not run it against a new or empty database.
+Do not run it against a new or empty database.
 
-## New database
+## New Database
 
 Set `DATABASE_URL`, then run:
 
@@ -25,51 +20,16 @@ Set `DATABASE_URL`, then run:
 npm run db:migrate
 ```
 
-The runner applies pending migrations in order, records checksums in the
-private `aqili_internal.schema_migrations` schema, and fails if an already
-applied migration was edited. Add future schema changes as the next numbered
-SQL file. Run `npm run db:migrate` as a separate deployment step when a release
-includes schema changes, with `DATABASE_URL` configured in that environment.
+The runner applies pending migrations in order, records checksums in the private `aqili_internal.schema_migrations` schema, and fails if an applied migration was edited. Add future schema changes as the next numbered SQL file. Do not run this against production without an approved change and verified backup.
 
-## Configure environment
+Migration `0011_harden_monetization_rls.sql` adds owner/admin policies and a trigger for monetization submissions. It has not been applied to the selected Supabase project; validate it in a non-production project first.
 
-Configure values from `apps/api/.env.example` in `apps/api/.env.local` for local
-development and in Render for production:
-- `DATABASE_URL` (Supabase PostgreSQL connection string)
-- `APP_URL` (public application URL used for secure Paystack returns)
-- `REDIS_URL`
-- `PAYSTACK_PUBLIC_KEY`, `PAYSTACK_SECRET_KEY`
-- `SESSION_SECRET` (64-char random hex)
-- `SMTP_*` (for transactional emails)
+## Current Application Data Gap
 
-The Paystack webhook signature is verified using `PAYSTACK_SECRET_KEY`.
-Configure the Paystack dashboard webhook to
-`https://<production-domain>/api/v1/payments/webhooks/paystack`; the checkout
-return is handled at `/api/v1/payments/paystack/return`.
+The API's `DATABASE_URL` connection check and migration tools target PostgreSQL, but API CRUD still uses the JSON file in `apps/api/server/store.ts`. The database schema is not the active application store. `AQILI_STORAGE_DIR` is needed by the current local-file implementation and cannot provide durable Vercel Function storage. Production API deployment is blocked until application data is migrated to PostgreSQL transactionally and uploaded files move to durable object storage.
 
-The current Express API application store is a JSON file, not the normalized
-PostgreSQL schema. When hosting the API, configure `AQILI_STORAGE_DIR` to a
-persistent mounted volume; PostgreSQL migrations currently do not migrate
-application data. Do not put database credentials or Supabase secret keys in
-mobile app environment files.
+The API currently authenticates against its JSON application store and does not use Supabase Auth for web or mobile logins. Do not infer that Supabase RLS protects the current API store.
 
-## First Super Admin for API login
+## Environment and Payments
 
-The Express API currently authenticates against its JSON application store;
-it does not use Supabase Auth for web or mobile logins. In Render, set
-`BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (at least 8 characters)
-before the first administrator sign-in. The API creates or promotes that
-account when it first loads the store if no active Super Admin exists, including when a
-persistent store file was created before the variables were configured. Once
-an active Super Admin exists, later restarts do not reset its password.
-
-The `db:bootstrap-admin` command below is for the separate PostgreSQL/Supabase
-schema function only; it does not create an account in the Express API store.
-
-## Build & Deploy
-
-```bash
-npm run db:migrate
-npm run build:api
-npm run start:api
-```
+Use `apps/api/.env.example` as the local reference. Keep `DATABASE_URL`, `SESSION_SECRET`, Redis credentials, and Paystack secret values server-side. The Paystack webhook currently verifies the signature using `PAYSTACK_SECRET_KEY`; `PAYSTACK_WEBHOOK_SECRET` is not currently read by the code.

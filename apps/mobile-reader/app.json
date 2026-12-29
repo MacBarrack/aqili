@@ -2,6 +2,7 @@
   "expo": {
     "name": "AQILI Reader",
     "slug": "aqili-reader",
+    "owner": "mac_barrack",
     "scheme": "aqili-reader",
     "userInterfaceStyle": "automatic",
     "version": "1.0.0",
@@ -19,6 +20,11 @@
         "backgroundColor": "#111113"
       }
     },
-    "plugins": ["expo-router", "expo-secure-store", "expo-av"]
+    "plugins": ["expo-router", "expo-secure-store", "expo-av"],
+    "extra": {
+      "eas": {
+        "projectId": "3ced46d3-3ffd-42f9-8714-ceef15fa8edb"
+      }
+    }
   }
 }

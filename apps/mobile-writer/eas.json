@@ -3,6 +3,9 @@
     "appVersionSource": "remote"
   },
   "build": {
+      "development": {
+        "distribution": "internal"
+      },
     "preview": {
       "distribution": "internal"
     },

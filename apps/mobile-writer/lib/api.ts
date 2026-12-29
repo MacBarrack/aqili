@@ -1,0 +1,83 @@
+import * as SecureStore from 'expo-secure-store';
+import { DeviceEventEmitter } from 'react-native';
+
+const TOKEN_KEY = 'aqili_writer_auth_token';
+
+export type WriterUser = {
+  id: string;
+  email: string;
+  name: string;
+  roles: string[];
+  authorId?: string;
+};
+
+function getApiBaseUrl(): string | null {
+  const configuredUrl = process.env.EXPO_PUBLIC_AQILI_API_URL?.trim().replace(/\/+$/, '');
+  if (!configuredUrl) return null;
+
+  try {
+    const url = new URL(configuredUrl);
+    const localHost = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      url.username ||
+      url.password ||
+      (process.env.NODE_ENV === 'production' && (url.protocol !== 'https:' || localHost))
+    ) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function isApiConfigured(): boolean {
+  return getApiBaseUrl() !== null;
+}
+
+export async function setAuthToken(token: string | null): Promise<void> {
+  if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
+  else await SecureStore.deleteItemAsync(TOKEN_KEY);
+}
+
+export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new Error('Configure EXPO_PUBLIC_AQILI_API_URL with the reachable AQILI API HTTPS origin.');
+  }
+
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const token = await SecureStore.getItemAsync(TOKEN_KEY);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const response = await fetch(`${baseUrl}/api/v1${endpoint}`, {
+    ...options,
+    headers,
+  });
+  const text = await response.text();
+  let payload: unknown = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      await setAuthToken(null);
+      DeviceEventEmitter.emit('aqili-writer-auth-expired');
+    }
+    const errorMessage =
+      typeof payload === 'object' && payload !== null && 'error' in payload && typeof payload.error === 'string'
+        ? payload.error
+        : `AQILI API request failed (${response.status}).`;
+    throw new Error(errorMessage);
+  }
+
+  return payload as T;
+}

@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { isApiConfigured } from '../lib/api';
+import { useWriterAuth } from '../context/AuthContext';
+import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+
+export function WriterLogin() {
+  const { login, register } = useWriterAuth();
+  const [creatingAccount, setCreatingAccount] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit() {
+    if ((creatingAccount && name.trim().length < 2) || !email.trim() || password.length < 8) {
+      setError(creatingAccount ? 'Enter your name, a valid email, and a password of at least 8 characters.' : 'Enter your email and password.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (creatingAccount) await register(name.trim(), email.trim(), password);
+      else await login(email.trim(), password);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to continue.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: aqiliNativeTheme.colors.background, justifyContent: 'center', padding: 24 }}>
+      <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
+        <Text style={{ color: aqiliNativeTheme.colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 }}>AQILI WRITER</Text>
+        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginTop: 8 }}>{creatingAccount ? 'Create your writer account' : 'Sign in to your studio'}</Text>
+        <Text style={{ color: '#A19D97', marginTop: 8, marginBottom: 24 }}>{creatingAccount ? 'Your account will work across AQILI Web and Mobile.' : 'Use the same writer account as AQILI Web.'}</Text>
+        {!isApiConfigured() ? (
+          <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 16 }}>
+            Set EXPO_PUBLIC_AQILI_API_URL to the reachable API HTTPS origin.
+          </Text>
+        ) : null}
+        {creatingAccount ? (
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            autoComplete="name"
+            placeholder="Full name"
+            placeholderTextColor="#777780"
+            style={{ height: 50, color: 'white', borderColor: '#35353B', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, marginBottom: 12 }}
+          />
+        ) : null}
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="Email address"
+          placeholderTextColor="#777780"
+          style={{ height: 50, color: 'white', borderColor: '#35353B', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, marginBottom: 12 }}
+        />
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          autoComplete={creatingAccount ? 'new-password' : 'password'}
+          secureTextEntry
+          placeholder="Password"
+          placeholderTextColor="#777780"
+          style={{ height: 50, color: 'white', borderColor: '#35353B', borderWidth: 1, borderRadius: 10, paddingHorizontal: 14 }}
+        />
+        {error ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginTop: 12 }}>{error}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          disabled={submitting || !isApiConfigured()}
+          onPress={() => void submit()}
+          style={{ height: 50, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 20, opacity: submitting || !isApiConfigured() ? 0.6 : 1 }}
+        >
+          {submitting ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>{creatingAccount ? 'Create account' : 'Sign in'}</Text>}
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={submitting} onPress={() => { setCreatingAccount((current) => !current); setError(null); }} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
+          <Text style={{ color: 'white', fontWeight: '700' }}>{creatingAccount ? 'Already have an account? Sign in' : 'New to AQILI? Create an account'}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}

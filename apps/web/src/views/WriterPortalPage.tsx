@@ -69,9 +69,8 @@ import {
   AqiliSelect,
 } from '../components/StyledPickers.tsx';
 
-const ENGAGEMENT_CHART_CONFIG: ChartConfig = {
-  views: { label: 'Views', color: '#6F63D9' },
-  reads: { label: 'Reads', color: '#CF432E' },
+const PURCHASE_CHART_CONFIG: ChartConfig = {
+  purchases: { label: 'Completed purchases', color: '#CF432E' },
 };
 
 const REVENUE_CHART_CONFIG: ChartConfig = {
@@ -106,7 +105,6 @@ interface WriterDashboardData {
   payouts: PayoutRequest[];
   reviews: Review[];
   subscription?: SubscriptionRecord;
-  series: { label: string; views: number; reads: number; listeningHrs: number }[];
 }
 
 interface DraftChapter {
@@ -304,6 +302,27 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     return [...data.publications]
       .sort((a, b) => b.purchasesCount * 10 + b.viewsCount - (a.purchasesCount * 10 + a.viewsCount))
       .slice(0, 6);
+  }, [data]);
+
+  const purchaseTrend = useMemo(() => {
+    const now = new Date();
+    const buckets = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(now);
+      day.setUTCHours(0, 0, 0, 0);
+      day.setUTCDate(day.getUTCDate() - (6 - index));
+      return {
+        key: day.toISOString().slice(0, 10),
+        label: day.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+        purchases: 0,
+      };
+    });
+    const byDate = new Map(buckets.map((bucket) => [bucket.key, bucket]));
+    for (const purchase of data?.purchases || []) {
+      if (purchase.status !== 'completed') continue;
+      const bucket = byDate.get(purchase.createdAt.slice(0, 10));
+      if (bucket) bucket.purchases += 1;
+    }
+    return buckets;
   }, [data]);
 
   const selectedOfferPub = useMemo(
@@ -760,7 +779,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                 )}
               </div>
 
-              {/* 7-Day Engagement shadcn AreaChart */}
+              {/* 7-Day completed-purchase trend */}
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -769,18 +788,14 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                   <div>
-                    <h2 className="text-[16px] font-bold">7-Day Engagement Trend</h2>
-                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">Aggregated views vs active reads across your catalog</p>
+                    <h2 className="text-[16px] font-bold">7-Day Completed Purchases</h2>
+                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">Transactions recorded for your publications</p>
                   </div>
                 </div>
-                <ChartContainer config={ENGAGEMENT_CHART_CONFIG} className="h-[240px] w-full">
-                  <AreaChart data={data.series} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[240px] w-full">
+                  <AreaChart data={purchaseTrend} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="writerViewsGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6F63D9" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#6F63D9" stopOpacity={0.02} />
-                      </linearGradient>
-                      <linearGradient id="writerReadsGrad" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="writerPurchasesGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
                         <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
                       </linearGradient>
@@ -789,9 +804,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                     <XAxis dataKey="label" tickLine={false} axisLine={false} />
                     <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                     <ChartTooltip content={<ChartTooltipContent />} />
-                    <ChartLegend content={<ChartLegendContent />} />
-                    <Area type="monotone" dataKey="views" stroke="#6F63D9" strokeWidth={2.2} fill="url(#writerViewsGrad)" />
-                    <Area type="monotone" dataKey="reads" stroke="#CF432E" strokeWidth={2.2} fill="url(#writerReadsGrad)" />
+                    <Area type="monotone" dataKey="purchases" stroke="#CF432E" strokeWidth={2.2} fill="url(#writerPurchasesGrad)" />
                   </AreaChart>
                 </ChartContainer>
               </motion.div>
@@ -814,15 +827,11 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div className="rounded-2xl card-tint-neutral p-6">
-                  <h2 className="text-[16px] font-bold mb-4">7-Day Engagement Trend</h2>
-                  <ChartContainer config={ENGAGEMENT_CHART_CONFIG} className="h-[240px] w-full">
-                    <AreaChart data={data.series} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                  <h2 className="text-[16px] font-bold mb-4">7-Day Completed Purchases</h2>
+                  <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[240px] w-full">
+                    <AreaChart data={purchaseTrend} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                       <defs>
-                        <linearGradient id="anViewsGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#6F63D9" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#6F63D9" stopOpacity={0.02} />
-                        </linearGradient>
-                        <linearGradient id="anReadsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <linearGradient id="analyticsPurchasesGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
                           <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
                         </linearGradient>
@@ -831,9 +840,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                       <XAxis dataKey="label" tickLine={false} axisLine={false} />
                       <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <ChartLegend content={<ChartLegendContent />} />
-                      <Area type="monotone" dataKey="views" stroke="#6F63D9" strokeWidth={2.2} fill="url(#anViewsGrad)" />
-                      <Area type="monotone" dataKey="reads" stroke="#CF432E" strokeWidth={2.2} fill="url(#anReadsGrad)" />
+                      <Area type="monotone" dataKey="purchases" stroke="#CF432E" strokeWidth={2.2} fill="url(#analyticsPurchasesGrad)" />
                     </AreaChart>
                   </ChartContainer>
                 </div>
