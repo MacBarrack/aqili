@@ -37,7 +37,7 @@ function parseConfiguredApiOrigin(): { status: 'unset' } | { status: 'valid'; or
       return { status: 'invalid', reason: 'AQILI_API_ORIGIN must use http:// or https://.' };
     }
     if (parsedOrigin.pathname !== '/' || parsedOrigin.search || parsedOrigin.hash) {
-      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must be an origin without a path, query, or hash.' };
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must be an origin without a path (such as /api/v1), query, or hash.' };
     }
     if (parsedOrigin.username || parsedOrigin.password) {
       return { status: 'invalid', reason: 'AQILI_API_ORIGIN must not contain credentials.' };
@@ -48,6 +48,43 @@ function parseConfiguredApiOrigin(): { status: 'unset' } | { status: 'valid'; or
     return { status: 'valid', origin: parsedOrigin };
   } catch {
     return { status: 'invalid', reason: 'AQILI_API_ORIGIN is not a valid URL.' };
+  }
+}
+
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+function isTransientNetworkError(err: unknown): boolean {
+  if (!(err instanceof Error) || err.name === 'TimeoutError' || err.name === 'AbortError') {
+    return false;
+  }
+  const cause = (err as Error & { cause?: { code?: string } }).cause;
+  const code = cause?.code || '';
+  return ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'].includes(code);
+}
+
+async function fetchUpstream(
+  targetUrl: URL,
+  init: RequestInit,
+  canRetry: boolean
+): Promise<Response> {
+  try {
+    return await fetch(targetUrl, {
+      ...init,
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(25000),
+    });
+  } catch (err) {
+    if (canRetry && isTransientNetworkError(err)) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return fetch(targetUrl, {
+        ...init,
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(25000),
+      });
+    }
+    throw err;
   }
 }
 
@@ -120,6 +157,71 @@ async function ensureEmbeddedApiOrigin(): Promise<URL | null> {
   return g.__aqiliEmbeddedApiPromise;
 }
 
+export async function checkProxyHealth(): Promise<Response> {
+  const configured = parseConfiguredApiOrigin();
+  if (configured.status === 'invalid') {
+    return Response.json(
+      { ok: false, proxy: 'ok', mode: 'invalid', error: configured.reason },
+      { status: 503 }
+    );
+  }
+
+  const mode = configured.status === 'valid' ? 'external' : 'embedded';
+  const apiOrigin =
+    configured.status === 'valid' ? configured.origin : await ensureEmbeddedApiOrigin();
+  if (!apiOrigin) {
+    return Response.json(
+      {
+        ok: false,
+        proxy: 'ok',
+        mode: 'unconfigured',
+        error: 'AQILI_API_ORIGIN is not configured and no embedded API bundle was found.',
+      },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const res = await fetch(new URL('/api/v1/health', apiOrigin), {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const body = isJson ? await res.json().catch(() => null) : null;
+    const upstreamOk = res.ok && Boolean(body && typeof body === 'object' && (body as { ok?: unknown }).ok === true);
+    return Response.json(
+      {
+        ok: upstreamOk,
+        proxy: 'ok',
+        mode,
+        upstreamStatus: res.status,
+        upstreamJson: isJson,
+        upstreamOk,
+        ...(isJson && body && typeof body === 'object' ? { upstream: body } : {}),
+        ...(!isJson
+          ? { error: `Upstream health endpoint returned non-JSON HTTP ${res.status}. Check API deployment logs.` }
+          : {}),
+      },
+      { status: upstreamOk ? 200 : 503 }
+    );
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+    console.error(`[api-proxy] Health probe failed (mode=${mode}, origin=${apiOrigin.origin}):`, err);
+    return Response.json(
+      {
+        ok: false,
+        proxy: 'ok',
+        mode,
+        upstreamOk: false,
+        error: isTimeout ? 'Upstream API health check timed out.' : 'Upstream API is unreachable.',
+      },
+      { status: isTimeout ? 504 : 502 }
+    );
+  }
+}
+
 export async function proxyApiRequest(
   request: Request,
   prefix: '/api/v1' | '/uploads'
@@ -157,23 +259,31 @@ export async function proxyApiRequest(
     headers.set('x-forwarded-host', incomingUrl.host);
     headers.set('x-forwarded-proto', incomingUrl.protocol.replace(':', ''));
 
-    const body =
-      request.method === 'GET' || request.method === 'HEAD'
-        ? undefined
-        : await request.arrayBuffer();
+    const existingForwardedFor = request.headers.get('x-forwarded-for');
+    if (existingForwardedFor) {
+      headers.set('x-forwarded-for', existingForwardedFor);
+    }
+
+    const isIdempotent = request.method === 'GET' || request.method === 'HEAD';
+    const body = isIdempotent ? undefined : await request.arrayBuffer();
 
     let upstream: Response;
     try {
-      upstream = await fetch(targetUrl, {
-        method: request.method,
-        headers,
-        body,
-        cache: 'no-store',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(25000),
-      });
+      upstream = await fetchUpstream(
+        targetUrl,
+        {
+          method: request.method,
+          headers,
+          body,
+        },
+        isIdempotent
+      );
     } catch (err) {
       const isTimeout = err instanceof Error && err.name === 'TimeoutError';
+      console.error(
+        `[api-proxy] Upstream ${isTimeout ? 'timeout' : 'network error'} for ${request.method} ${incomingUrl.pathname} (origin=${apiOrigin.origin}):`,
+        err instanceof Error ? err.message : err
+      );
       return Response.json(
         {
           error: isTimeout
@@ -206,9 +316,20 @@ export async function proxyApiRequest(
       console.error(
         `[api-proxy] Upstream returned non-JSON ${upstream.status} for ${request.method} ${incomingUrl.pathname} (origin=${apiOrigin.origin}, content-type=${contentType || 'none'})`
       );
+      if (prefix === '/api/v1') {
+        await upstream.body?.cancel().catch(() => {});
+        return Response.json(
+          {
+            error:
+              'The backend API encountered a server error before responding. Check the API deployment logs and /api/v1/health.',
+          },
+          { status: 502 }
+        );
+      }
     }
 
-    return new Response(request.method === 'HEAD' ? null : upstream.body, {
+    const shouldOmitBody = request.method === 'HEAD' || NULL_BODY_STATUSES.has(upstream.status);
+    return new Response(shouldOmitBody ? null : upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,
       headers: responseHeaders,
