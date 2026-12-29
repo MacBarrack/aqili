@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { BOOK_CATEGORIES } from '../../../packages/shared/types';
 import { apiRequest } from '../lib/api';
 
 type DraftChapter = {
@@ -24,6 +27,11 @@ type DraftChapter = {
 type WriterPublication = {
   id: string;
   title: string;
+  description?: string;
+  category?: string;
+  isFree?: boolean;
+  priceUsdCents?: number;
+  humanAuthoredAttestation?: boolean;
   status: string;
   format: 'ebook' | 'audiobook' | 'bundle';
   chapters: DraftChapter[];
@@ -43,19 +51,25 @@ const inputStyle = {
 export default function PublicationsScreen() {
   const [publications, setPublications] = useState<WriterPublication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState<'ebook' | 'audiobook' | 'bundle'>('ebook');
+  const [category, setCategory] = useState<string>(BOOK_CATEGORIES[0]);
+  const [isFree, setIsFree] = useState(true);
+  const [priceUsd, setPriceUsd] = useState('4.99');
   const [description, setDescription] = useState('');
   const [humanAttested, setHumanAttested] = useState(false);
   const [chapters, setChapters] = useState<DraftChapter[]>([]);
   const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  async function loadPublications() {
-    setLoading(true);
+  const loadPublications = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const result = await apiRequest<{ publications: WriterPublication[] }>('/writer/dashboard');
@@ -64,17 +78,23 @@ export default function PublicationsScreen() {
       setError(reason instanceof Error ? reason.message : 'Unable to load publications.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
-
-  useEffect(() => {
-    void loadPublications();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPublications();
+    }, [loadPublications]),
+  );
 
   function startNewDraft() {
     setEditingId(null);
     setTitle('');
     setFormat('ebook');
+    setCategory(BOOK_CATEGORIES[0]);
+    setIsFree(true);
+    setPriceUsd('4.99');
     setDescription('');
     setHumanAttested(false);
     setChapters([{ title: 'Chapter 1', content: '', durationSec: 0 }]);
@@ -86,8 +106,11 @@ export default function PublicationsScreen() {
     setEditingId(publication.id);
     setTitle(publication.title);
     setFormat(publication.format);
-    setDescription('');
-    setHumanAttested(false);
+    setCategory(publication.category || BOOK_CATEGORIES[0]);
+    setIsFree(publication.isFree !== false);
+    setPriceUsd(publication.priceUsdCents ? (publication.priceUsdCents / 100).toFixed(2) : '4.99');
+    setDescription(publication.description || '');
+    setHumanAttested(Boolean(publication.humanAuthoredAttestation));
     setChapters(publication.chapters.map((chapter) => ({ ...chapter })));
     setSaveError(null);
     setEditorOpen(true);
@@ -99,9 +122,30 @@ export default function PublicationsScreen() {
     ));
   }
 
+  async function updatePublicationStatus(publicationId: string, status: 'draft' | 'unpublished') {
+    setUpdatingId(publicationId);
+    setError(null);
+    try {
+      await apiRequest(`/publications/${encodeURIComponent(publicationId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      await loadPublications();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to update publication status.');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   async function saveDraft(targetStatus: 'draft' | 'pending_review' = 'draft') {
     if (title.trim().length < 2) {
       setSaveError('Enter a title with at least two characters.');
+      return;
+    }
+    const parsedPrice = Number(priceUsd);
+    if (!isFree && (!Number.isFinite(parsedPrice) || parsedPrice < 0.5)) {
+      setSaveError('Enter a paid price of at least $0.50 USD or mark this work as free.');
       return;
     }
     if (chapters.length === 0 || chapters.some((chapter) => !chapter.title.trim() || !chapter.content.trim())) {
@@ -116,14 +160,18 @@ export default function PublicationsScreen() {
     setSaving(true);
     setSaveError(null);
     try {
+      const pricePayload = isFree ? { isFree: true, priceUsd: 0 } : { isFree: false, priceUsd: Number(parsedPrice.toFixed(2)) };
       if (editingId) {
-        await apiRequest(`/publications/${editingId}`, {
+        await apiRequest(`/publications/${encodeURIComponent(editingId)}`, {
           method: 'PATCH',
           body: JSON.stringify({
             title: title.trim(),
             format,
+            category,
+            ...pricePayload,
+            humanAuthoredAttestation: humanAttested,
             ...(description.trim() ? { description: description.trim() } : {}),
-            ...(targetStatus === 'pending_review' ? { status: 'pending_review', humanAuthoredAttestation: true } : {}),
+            ...(targetStatus === 'pending_review' ? { status: 'pending_review' } : {}),
             chapters: chapters.map((chapter) => ({
               id: chapter.id,
               title: chapter.title.trim(),
@@ -139,9 +187,10 @@ export default function PublicationsScreen() {
             title: title.trim(),
             description: description.trim() || `${title.trim()} — independent ${format} on AQILI.`,
             format,
+            category,
+            ...pricePayload,
             status: targetStatus,
-            humanAuthoredAttestation: targetStatus === 'pending_review' ? true : undefined,
-            category: 'Literary Fiction',
+            humanAuthoredAttestation: humanAttested ? true : undefined,
             chapters: chapters.map((chapter) => ({
               title: chapter.title.trim(),
               content: chapter.content,
@@ -161,7 +210,10 @@ export default function PublicationsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadPublications(true)} tintColor="#F4B49C" />}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
           <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', flex: 1 }}>Publications</Text>
           <Pressable
@@ -186,20 +238,42 @@ export default function PublicationsScreen() {
           <Text style={{ color: '#A19D97', paddingVertical: 18 }}>No publications yet. Create a draft to get started.</Text>
         ) : null}
         {publications.map((publication) => {
-          const canEdit = publication.status === 'draft';
+          const canEdit = publication.status === 'draft' || publication.status === 'unpublished';
+          const isPending = publication.status === 'pending_review';
+          const isPublished = publication.status === 'published';
+          const busy = updatingId === publication.id;
           return (
-            <View key={publication.id} style={{ minHeight: 88, borderRadius: 12, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#29292F', marginBottom: 10, padding: 14, flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ width: 46, height: 54, borderRadius: 8, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={publication.format === 'audiobook' ? 'headset' : 'book'} size={22} color="#F4B49C" />
+            <View key={publication.id} style={{ minHeight: 88, borderRadius: 12, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#29292F', marginBottom: 10, padding: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 46, height: 54, borderRadius: 8, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={publication.format === 'audiobook' ? 'headset' : 'book'} size={22} color="#F4B49C" />
+                </View>
+                <View style={{ marginLeft: 12, flex: 1 }}>
+                  <Text numberOfLines={2} style={{ color: 'white', fontWeight: '800', fontSize: 15 }}>{publication.title}</Text>
+                  <Text style={{ color: '#A19D97', marginTop: 5, fontSize: 12 }}>
+                    {publication.category || 'Uncategorized'} · {publication.format} · {publication.status.replace('_', ' ')}
+                    {publication.isFree === false && publication.priceUsdCents ? ` · $${(publication.priceUsdCents / 100).toFixed(2)}` : ' · Free'}
+                  </Text>
+                </View>
+                {canEdit ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${publication.title}`} onPress={() => startEdit(publication)} style={{ padding: 10 }}>
+                    <Ionicons name="create-outline" size={21} color="#F4B49C" />
+                  </Pressable>
+                ) : null}
               </View>
-              <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text numberOfLines={2} style={{ color: 'white', fontWeight: '800', fontSize: 15 }}>{publication.title}</Text>
-                <Text style={{ color: '#A19D97', marginTop: 5 }}>{publication.format} · {publication.status.replace('_', ' ')}</Text>
-              </View>
-              {canEdit ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${publication.title}`} onPress={() => startEdit(publication)} style={{ padding: 10 }}>
-                  <Ionicons name="create-outline" size={21} color="#F4B49C" />
-                </Pressable>
+              {(isPending || isPublished) ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#29292F' }}>
+                  {isPending ? (
+                    <Pressable accessibilityRole="button" disabled={busy} onPress={() => void updatePublicationStatus(publication.id, 'draft')} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#35353B', opacity: busy ? 0.5 : 1 }}>
+                      <Text style={{ color: '#D4D0C8', fontSize: 12, fontWeight: '700' }}>Withdraw to draft</Text>
+                    </Pressable>
+                  ) : null}
+                  {isPublished ? (
+                    <Pressable accessibilityRole="button" disabled={busy} onPress={() => void updatePublicationStatus(publication.id, 'unpublished')} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#5E3A30', opacity: busy ? 0.5 : 1 }}>
+                      <Text style={{ color: '#F4B49C', fontSize: 12, fontWeight: '700' }}>Unpublish</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               ) : null}
             </View>
           );
@@ -232,6 +306,50 @@ export default function PublicationsScreen() {
                   </Pressable>
                 ))}
               </View>
+              <Text style={{ color: '#A19D97', marginTop: 16 }}>Category</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
+                {BOOK_CATEGORIES.map((item) => {
+                  const selectedCat = category === item;
+                  return (
+                    <Pressable
+                      key={item}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: selectedCat }}
+                      onPress={() => setCategory(item)}
+                      style={{ paddingHorizontal: 12, minHeight: 36, borderRadius: 8, backgroundColor: selectedCat ? '#F4B49C' : '#29292F', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Text style={{ color: selectedCat ? '#111113' : 'white', fontSize: 12, fontWeight: '700' }}>{item}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <Text style={{ color: '#A19D97', marginTop: 16 }}>Pricing</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {([
+                  { value: true, label: 'Free to read' },
+                  { value: false, label: 'Paid (USD)' },
+                ] as const).map((option) => (
+                  <Pressable
+                    key={option.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isFree === option.value }}
+                    onPress={() => setIsFree(option.value)}
+                    style={{ flex: 1, minHeight: 38, borderRadius: 8, backgroundColor: isFree === option.value ? '#F4B49C' : '#29292F', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: isFree === option.value ? '#111113' : 'white', fontWeight: '700' }}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              {!isFree ? (
+                <TextInput
+                  value={priceUsd}
+                  onChangeText={setPriceUsd}
+                  keyboardType="decimal-pad"
+                  placeholder="4.99"
+                  placeholderTextColor="#777780"
+                  style={inputStyle}
+                />
+              ) : null}
               <Text style={{ color: '#A19D97', marginTop: 16 }}>Synopsis (optional)</Text>
               <TextInput value={description} onChangeText={setDescription} multiline textAlignVertical="top" maxLength={800} placeholder="Brief description for readers" placeholderTextColor="#777780" style={{ ...inputStyle, minHeight: 84, paddingTop: 10 }} />
               {chapters.map((chapter, index) => (

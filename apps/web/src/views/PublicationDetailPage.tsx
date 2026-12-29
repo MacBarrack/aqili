@@ -60,6 +60,10 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
   const [replyText, setReplyText] = useState('');
 
   useEffect(() => {
+    setPaymentMethod(currency === 'KES' ? 'paystack_mpesa' : 'paystack_card');
+  }, [currency]);
+
+  useEffect(() => {
     if (pub) {
       void apiFetch(`/publications/${pub.id}/view`, { method: 'POST' }).catch(() => undefined);
     }

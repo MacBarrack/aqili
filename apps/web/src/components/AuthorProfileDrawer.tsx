@@ -20,6 +20,7 @@ import {
   formatMoney,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
+import { toSafeExternalUrl } from '../lib/api.ts';
 import { AudioEqualizer } from './AudioEqualizer.tsx';
 import { AuthorAvatar } from './AuthorAvatar.tsx';
 import { BookCover } from './BookCover.tsx';
@@ -147,9 +148,9 @@ export function AuthorProfileDrawer() {
                         {author.location}
                       </span>
                     )}
-                    {author.website && (
+                    {toSafeExternalUrl(author.website) && (
                       <a
-                        href={author.website}
+                        href={toSafeExternalUrl(author.website)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 hover:text-[#141414] dark:hover:text-white underline decoration-dotted"

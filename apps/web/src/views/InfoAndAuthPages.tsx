@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
@@ -317,6 +317,11 @@ export function StaticInfoPage({
   const [concernType, setConcernType] = useState<'copyright' | 'ai_generated'>('copyright');
   const [targetTitle, setTargetTitle] = useState('');
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (user?.email) setUserEmail((prev) => prev || user.email);
+    if (user?.name) setUserName((prev) => prev || user.name);
+  }, [user?.email, user?.name]);
 
   const submitTicket = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -844,18 +844,26 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   };
 
   const resolveReport = async (id: string, status: 'resolved' | 'dismissed') => {
-    await apiFetch(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-    await load();
-    toast(`Report ${status}`, 'success');
+    try {
+      await apiFetch(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await load();
+      toast(`Report ${status}`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update report', 'error');
+    }
   };
 
   const replyTicket = async (id: string) => {
     const text = (replyDrafts[id] || '').trim();
     if (!text) return;
-    await apiFetch(`/admin/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ reply: text }) });
-    setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
-    await load();
-    toast('Support ticket answered', 'success');
+    try {
+      await apiFetch(`/admin/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ reply: text }) });
+      setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
+      await load();
+      toast('Support ticket answered', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not send ticket reply', 'error');
+    }
   };
 
   const saveSettings = async (e: React.FormEvent) => {
@@ -882,14 +890,25 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   };
 
   const savePackage = async (id: string, payload: Record<string, unknown>) => {
-    await apiFetch(`/admin/packages/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-    await Promise.all([load(), refreshBootstrap()]);
-    toast('Package pricing & limits saved', 'success');
+    try {
+      await apiFetch(`/admin/packages/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      await Promise.all([load(), refreshBootstrap()]);
+      toast('Package pricing & limits saved', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not save package', 'error');
+    }
   };
 
   const exportSubscribersCsv = () => {
     if (!data) return;
-    const rows = ['email,subscribed_at', ...data.newsletterSubscribers.map((s) => `${s.email},${s.subscribedAt}`)];
+    const csvCell = (val: string) => {
+      const safe = /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      'email,subscribed_at',
+      ...data.newsletterSubscribers.map((s) => `${csvCell(s.email)},${csvCell(s.subscribedAt)}`),
+    ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

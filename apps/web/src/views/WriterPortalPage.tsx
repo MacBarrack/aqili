@@ -211,6 +211,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
   const [editSubtitle, setEditSubtitle] = useState('');
   const [editPriceUsd, setEditPriceUsd] = useState('');
   const [editIsFree, setEditIsFree] = useState(false);
+  const [editCategory, setEditCategory] = useState('Literary Fiction');
+  const [editDescription, setEditDescription] = useState('');
+  const [editHumanAttested, setEditHumanAttested] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
 
   // Publish form with dynamic multi-chapter builder
@@ -368,6 +371,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     setEditSubtitle(pub.subtitle || '');
     setEditIsFree(pub.isFree);
     setEditPriceUsd((pub.priceUsdCents / 100).toFixed(2));
+    setEditCategory(pub.category || 'Literary Fiction');
+    setEditDescription(pub.description || '');
+    setEditHumanAttested(Boolean(pub.humanAuthoredAttestation));
   };
 
   const handleSaveEditPub = async (pubId: string) => {
@@ -378,6 +384,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
         body: JSON.stringify({
           title: editTitle,
           subtitle: editSubtitle,
+          category: editCategory,
+          description: editDescription,
+          humanAuthoredAttestation: editHumanAttested,
           isFree: editIsFree,
           priceUsd: editIsFree ? 0 : Number(editPriceUsd),
         }),
@@ -460,6 +469,10 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
   const handleCreateOffer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!offerPubId) {
+      toast('Select a paid publication before creating an offer', 'error');
+      return;
+    }
     try {
       await apiFetch('/offers', {
         method: 'POST',
@@ -1006,7 +1019,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             </tr>
                             {isEditing && (
                               <tr className="bg-[#F6F7FA] dark:bg-[#131317]">
-                                <td colSpan={8} className="p-4">
+                                <td colSpan={8} className="p-4 space-y-3">
                                   <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
                                     <div className="md:col-span-2">
                                       <label className="block text-[11px] font-semibold mb-1">Title</label>
@@ -1037,6 +1050,29 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                       {editSaving ? 'Saving...' : 'Save'}
                                     </button>
                                   </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
+                                    <div>
+                                      <label className="block text-[11px] font-semibold mb-1">Category</label>
+                                      <select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={inputCls}>
+                                        {BOOK_CATEGORIES.map((cat) => (
+                                          <option key={cat} value={cat}>{cat}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                      <label className="block text-[11px] font-semibold mb-1">Synopsis</label>
+                                      <input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className={inputCls} />
+                                    </div>
+                                  </div>
+                                  <label className="inline-flex items-center gap-2 text-[12px] text-[#555661] dark:text-[#C5C2BC] cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={editHumanAttested}
+                                      onChange={(e) => setEditHumanAttested(e.target.checked)}
+                                      className="accent-[#CF432E] dark:accent-[#F4B49C]"
+                                    />
+                                    I attest this work is 100% human-authored (required before editorial submission).
+                                  </label>
                                 </td>
                               </tr>
                             )}

@@ -17,7 +17,7 @@ import {
   type MonetizationApplication,
   type PlatformSettings,
 } from '@shared/types';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, toSafeExternalUrl } from '../lib/api.ts';
 import { FolderCard } from './ConsoleShell.tsx';
 
 interface AdminMonetizationPanelProps {
@@ -162,9 +162,9 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     <p className="text-[12.5px] text-[#6C707A] dark:text-[#A3A3A3] mt-1">
                       Account: {app.writerName} ({app.writerEmail}) · Address: {app.residencyAddress}
                     </p>
-                    {app.portfolioUrl && (
+                    {toSafeExternalUrl(app.portfolioUrl) && (
                       <a
-                        href={app.portfolioUrl}
+                        href={toSafeExternalUrl(app.portfolioUrl)!}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] mt-1 hover:underline"
@@ -589,14 +589,20 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                     <td className="py-3.5 px-4">
                       <div className="font-bold">{c.companyName}</div>
                       <div className="text-[12px] text-[#6C707A] dark:text-[#A3A3A3]">{c.headline}</div>
-                      <a
-                        href={c.targetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline mt-0.5"
-                      >
-                        {c.advertiserEmail} <ExternalLink className="h-3 w-3" />
-                      </a>
+                      {toSafeExternalUrl(c.targetUrl) ? (
+                        <a
+                          href={toSafeExternalUrl(c.targetUrl)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline mt-0.5"
+                        >
+                          {c.advertiserEmail} <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <span className="block text-[11px] text-[#6C707A] dark:text-[#A3A3A3] mt-0.5">
+                          {c.advertiserEmail}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-[12px]">
                       <div className="font-semibold">{c.planName}</div>

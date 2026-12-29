@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
 import { apiRequest } from "../lib/api";
 import { useWriterAuth } from "../context/AuthContext";
 
@@ -25,12 +26,15 @@ function formatCurrency(cents: number): string {
 
 export default function WriterDashboard() {
   const { user } = useWriterAuth();
+  const router = useRouter();
   const [dashboard, setDashboard] = useState<WriterDashboard | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadDashboard() {
-    setLoading(true);
+  const loadDashboard = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const result = await apiRequest<WriterDashboard>('/writer/dashboard');
@@ -39,12 +43,15 @@ export default function WriterDashboard() {
       setError(reason instanceof Error ? reason.message : 'Unable to load your dashboard.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
-
-  useEffect(() => {
-    void loadDashboard();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadDashboard();
+    }, [loadDashboard]),
+  );
 
   const metrics = dashboard
     ? [
@@ -57,7 +64,10 @@ export default function WriterDashboard() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#111113" }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadDashboard(true)} tintColor="#F4B49C" />}
+      >
         <Text style={{ color: "#F4B49C", fontSize: 12, fontWeight: "700" }}>WRITER STUDIO</Text>
         <Text style={{ color: "white", fontSize: 28, fontWeight: "800", marginBottom: 18 }}>Welcome, {dashboard?.author?.name || user?.name || 'Writer'}</Text>
         {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 28 }} /> : null}
@@ -79,7 +89,25 @@ export default function WriterDashboard() {
             </View>
           ))}
         </View>
-        <Text style={{ color: '#A19D97', marginBottom: 20 }}>{dashboard.metrics.totalPublications} total works · {dashboard.metrics.totalAcquisitions} acquisitions · {dashboard.metrics.totalListeningHours} listening hours</Text>
+        <Text style={{ color: '#A19D97', marginBottom: 18 }}>{dashboard.metrics.totalPublications} total works · {dashboard.metrics.totalAcquisitions} acquisitions · {dashboard.metrics.totalListeningHours} listening hours</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
+          {([
+            { label: "Publications", route: "/publications", icon: "book-outline" },
+            { label: "Analytics", route: "/analytics", icon: "bar-chart-outline" },
+            { label: "Earnings", route: "/earnings", icon: "wallet-outline" },
+            { label: "Profile", route: "/profile", icon: "person-outline" },
+          ] as const).map((item) => (
+            <Pressable
+              key={item.route}
+              accessibilityRole="button"
+              onPress={() => router.push(item.route)}
+              style={{ width: "48%", minHeight: 48, borderRadius: 10, backgroundColor: "#1C1C20", borderWidth: 1, borderColor: "#29292F", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+            >
+              <Ionicons name={item.icon} size={17} color="#F4B49C" />
+              <Text style={{ color: "white", fontWeight: "700", fontSize: 13 }}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={{ color: "white", fontSize: 17, fontWeight: "700", marginBottom: 10 }}>Recent activity</Text>
         {dashboard.purchases.length ? dashboard.purchases.slice(0, 5).map((purchase) => (
           <View key={purchase.id} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: "#29292F", justifyContent: "center" }}>

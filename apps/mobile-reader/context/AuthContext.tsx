@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DeviceEventEmitter } from 'react-native';
-import { apiRequest, setAuthToken, type ReaderUser } from '../lib/api';
+import { apiRequest, isApiConfigured, setAuthToken, type ReaderUser } from '../lib/api';
 
 type ReaderAuthValue = {
   user: ReaderUser | null;
@@ -20,6 +20,10 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const expiredSubscription = DeviceEventEmitter.addListener('aqili-reader-auth-expired', () => setUser(null));
     async function restoreSession() {
+      if (!isApiConfigured()) {
+        setReady(true);
+        return;
+      }
       try {
         const result = await apiRequest<{ user: ReaderUser }>('/auth/me');
         setUser(result.user);

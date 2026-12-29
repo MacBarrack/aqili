@@ -16,12 +16,39 @@ import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { BookCover } from '../components/BookCover.tsx';
 
 export function MobilePreviewPage() {
-  const { publications, currency, playAudiobook, toggleAudioPlay, audio, setAudioExpanded, navigate } = useAqili();
+  const {
+    publications,
+    currency,
+    user,
+    authorProfile,
+    library,
+    playAudiobook,
+    openReader,
+    toggleAudioPlay,
+    audio,
+    setAudioExpanded,
+    navigate,
+  } = useAqili();
   const [appMode, setAppMode] = useState<'reader' | 'writer'>('reader');
   const [tab, setTab] = useState<'home' | 'search' | 'library' | 'profile'>('home');
+  const [previewQuery, setPreviewQuery] = useState('');
 
   const audiobooks = publications.filter((p) => p.format !== 'ebook').slice(0, 4);
   const featured = publications[1] || publications[0];
+  const filteredPubs = publications
+    .filter((p) => {
+      const q = previewQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.authorName.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    })
+    .slice(0, 6);
+  const readerLibraryPubs = library.entitlements
+    .map((e) => publications.find((p) => p.id === e.publicationId))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   return (
     <div className="mx-auto max-w-[1280px] px-6 md:px-12 py-12">
@@ -95,13 +122,13 @@ export function MobilePreviewPage() {
                   {appMode === 'reader' ? 'AQILI Reader' : 'AQILI Writer'}
                 </span>
                 <div className="h-8 w-8 rounded-full bg-[#F4B49C] text-[#111111] flex items-center justify-center text-[11px] font-bold">
-                  AQ
+                  {user?.name ? user.name.slice(0, 2).toUpperCase() : 'AQ'}
                 </div>
               </div>
 
               {/* Scrollable Screen Body */}
-              <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-6">
-                {appMode === 'reader' ? (
+              <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-32 space-y-5">
+                {appMode === 'reader' && tab === 'home' && (
                   <>
                     <div>
                       <p className="text-[12px] text-white/55">Good evening</p>
@@ -111,12 +138,12 @@ export function MobilePreviewPage() {
                     {featured && (
                       <div
                         className="relative rounded-2xl overflow-hidden cursor-pointer group"
-                        onClick={() => playAudiobook(featured, 0, 0)}
+                        onClick={() => (featured.format === 'ebook' ? openReader(featured) : playAudiobook(featured, 0, 0))}
                       >
                         <BookCover pub={featured} aspect="square" showOverlayText />
                         <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between">
                           <div>
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4B49C]">Featured Audio</div>
+                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4B49C]">Featured Title</div>
                             <div className="text-[18px] font-bold leading-tight">{featured.title}</div>
                             <div className="text-[12px] text-white/75">{featured.authorName}</div>
                           </div>
@@ -147,7 +174,109 @@ export function MobilePreviewPage() {
                       </div>
                     </div>
                   </>
-                ) : (
+                )}
+
+                {appMode === 'reader' && tab === 'search' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">Discover</h2>
+                      <div className="mt-3 h-10 rounded-xl bg-[#1C1C20] border border-white/10 px-3 flex items-center gap-2">
+                        <Search className="h-4 w-4 text-white/50 shrink-0" />
+                        <input
+                          type="text"
+                          value={previewQuery}
+                          onChange={(e) => setPreviewQuery(e.target.value)}
+                          placeholder="Books, audiobooks, authors"
+                          className="w-full bg-transparent text-[12.5px] text-white placeholder:text-white/40 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      {filteredPubs.map((pub) => (
+                        <button
+                          key={pub.id}
+                          type="button"
+                          onClick={() => (pub.format === 'ebook' ? openReader(pub) : playAudiobook(pub, 0, 0))}
+                          className="w-full flex items-center gap-3 text-left p-2 rounded-xl bg-[#1C1C20] border border-white/6 cursor-pointer"
+                        >
+                          <div className="w-11 h-14 rounded-lg overflow-hidden shrink-0">
+                            <BookCover pub={pub} aspect="portrait" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold truncate">{pub.title}</div>
+                            <div className="text-[11px] text-white/55 truncate">{pub.authorName}</div>
+                            <div className="text-[10.5px] text-[#F4B49C] mt-0.5">{pub.category} · {pub.format}</div>
+                          </div>
+                        </button>
+                      ))}
+                      {filteredPubs.length === 0 && (
+                        <p className="text-[12px] text-white/50 py-6 text-center">No matching titles found.</p>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {appMode === 'reader' && tab === 'library' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">My Library</h2>
+                      <p className="text-[12px] text-white/55 mt-0.5">
+                        {readerLibraryPubs.length} saved · {library.wishlistIds.length} wishlist · {library.bookmarks.length} bookmarks
+                      </p>
+                    </div>
+                    <div className="space-y-3">
+                      {(readerLibraryPubs.length > 0 ? readerLibraryPubs : publications.slice(0, 3)).map((pub) => (
+                        <button
+                          key={pub.id}
+                          type="button"
+                          onClick={() => (pub.format === 'ebook' ? openReader(pub) : playAudiobook(pub, 0, 0))}
+                          className="w-full flex items-center gap-3 text-left p-2.5 rounded-xl bg-[#1C1C20] border border-white/6 cursor-pointer"
+                        >
+                          <div className="w-10 h-13 rounded-lg overflow-hidden shrink-0">
+                            <BookCover pub={pub} aspect="portrait" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold truncate">{pub.title}</div>
+                            <div className="text-[11px] text-white/55 truncate">{pub.authorName}</div>
+                            <div className="text-[10px] text-[#F4B49C] mt-0.5">
+                              {readerLibraryPubs.length > 0 ? 'In your library' : 'Sample preview'}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/reader')}
+                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                    >
+                      Open full Reader Portal
+                    </button>
+                  </>
+                )}
+
+                {appMode === 'reader' && tab === 'profile' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">Profile</h2>
+                      <p className="text-[12px] text-white/55 mt-0.5">{user ? user.email : 'Sign in to sync across devices'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#1C1C20] border border-white/6 p-4 space-y-2">
+                      <div className="text-[14px] font-bold">{user?.name || 'Guest Reader'}</div>
+                      <div className="text-[11.5px] text-white/55">Preferred currency: {currency}</div>
+                      <div className="text-[11.5px] text-white/55">Purchases: {library.purchases.length}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(user ? '/reader/settings' : '/login')}
+                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                    >
+                      {user ? 'Manage Reader Account' : 'Sign in'}
+                    </button>
+                  </>
+                )}
+
+                {appMode === 'writer' && tab === 'home' && (
                   <>
                     <div>
                       <p className="text-[12px] text-[#F4B49C]">Writer Studio</p>
@@ -160,7 +289,7 @@ export function MobilePreviewPage() {
                         <div className="text-[24px] font-bold font-mono-num mt-1">{publications.length}</div>
                       </div>
                       <div className="rounded-2xl bg-[#1C1C20] p-4 border border-white/6">
-                        <div className="text-[11px] text-white/55">Audio Listeners</div>
+                        <div className="text-[11px] text-white/55">Total Sales</div>
                         <div className="text-[24px] font-bold font-mono-num mt-1">
                           {publications.reduce((s, p) => s + p.purchasesCount, 0)}
                         </div>
@@ -183,6 +312,87 @@ export function MobilePreviewPage() {
                         </div>
                       ))}
                     </div>
+                  </>
+                )}
+
+                {appMode === 'writer' && tab === 'search' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">Publications</h2>
+                      <p className="text-[12px] text-white/55 mt-0.5">Draft, review, and manage catalog items.</p>
+                    </div>
+                    <div className="space-y-3">
+                      {publications.slice(0, 5).map((p) => (
+                        <div key={p.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-[#1C1C20] border border-white/6">
+                          <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                            <BookCover pub={p} aspect="square" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold truncate">{p.title}</div>
+                            <div className="text-[10.5px] text-white/55">{p.category} · {p.format}</div>
+                          </div>
+                          <span className="text-[10px] font-bold uppercase text-[#F4B49C]">{p.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/books')}
+                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                    >
+                      Open Writer Books
+                    </button>
+                  </>
+                )}
+
+                {appMode === 'writer' && tab === 'library' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">Analytics</h2>
+                      <p className="text-[12px] text-white/55 mt-0.5">Live readership totals across catalog.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-2xl bg-[#1C1C20] p-4 border border-white/6">
+                        <div className="text-[11px] text-white/55">Views</div>
+                        <div className="text-[20px] font-bold font-mono-num mt-1">
+                          {publications.reduce((s, p) => s + p.viewsCount, 0).toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="rounded-2xl bg-[#1C1C20] p-4 border border-white/6">
+                        <div className="text-[11px] text-white/55">Listeners</div>
+                        <div className="text-[20px] font-bold font-mono-num mt-1">
+                          {publications.reduce((s, p) => s + p.acquisitionsCount, 0).toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/analytics')}
+                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                    >
+                      View Full Analytics
+                    </button>
+                  </>
+                )}
+
+                {appMode === 'writer' && tab === 'profile' && (
+                  <>
+                    <div>
+                      <h2 className="text-[22px] font-bold tracking-tight">Writer Profile</h2>
+                      <p className="text-[12px] text-white/55 mt-0.5">{user ? user.email : 'Sign in to manage your studio'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#1C1C20] border border-white/6 p-4 space-y-2">
+                      <div className="text-[14px] font-bold">{authorProfile?.name || user?.name || 'Independent Writer'}</div>
+                      <div className="text-[11.5px] text-white/55">{authorProfile?.headline || 'Author on AQILI'}</div>
+                      <div className="text-[11.5px] text-white/55">{authorProfile?.location || 'Global'}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/earnings')}
+                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                    >
+                      Open Earnings & Payouts
+                    </button>
                   </>
                 )}
               </div>

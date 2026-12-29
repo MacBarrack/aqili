@@ -1253,6 +1253,10 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
   if (typeof req.body?.title === 'string' && req.body.title.trim()) pub.title = req.body.title.trim();
   if (typeof req.body?.subtitle === 'string') pub.subtitle = req.body.subtitle.trim();
   if (typeof req.body?.description === 'string') pub.description = req.body.description.trim();
+  if (typeof req.body?.category === 'string' && req.body.category.trim()) {
+    pub.category = req.body.category.trim().slice(0, 80);
+    pub.categorySlug = slugify(pub.category);
+  }
   if (typeof req.body?.format === 'string' && ['ebook', 'audiobook', 'bundle'].includes(req.body.format)) {
     const nextFormat = req.body.format as PublicationFormat;
     pub.format = nextFormat;

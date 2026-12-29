@@ -98,7 +98,7 @@ export function PricingPage() {
                     : 'bg-[#141414] text-white hover:bg-[#CF432E] dark:bg-white dark:text-[#111111]'
                 }`}
               >
-                Start {pkg.trialDays}-day free trial
+                {isWriter ? `Switch to ${pkg.name}` : `Start ${pkg.trialDays}-day free trial`}
               </button>
             </div>
           );

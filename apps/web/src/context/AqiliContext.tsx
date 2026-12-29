@@ -66,6 +66,7 @@ interface AqiliContextValue {
   refreshBootstrap: () => Promise<void>;
   // Auth
   user: PublicUser | null;
+  updateUser: (nextUser: PublicUser) => void;
   authorProfile: AuthorProfile | null;
   login: (email: string, password: string) => Promise<PublicUser>;
   register: (input: { name: string; email: string; password: string; activateWriter?: boolean }) => Promise<PublicUser>;
@@ -718,6 +719,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
         settings,
         refreshBootstrap,
         user,
+        updateUser: setUser,
         authorProfile,
         login,
         register,

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { apiRequest } from '../lib/api';
 import { useWriterAuth } from '../context/AuthContext';
 
@@ -25,16 +26,18 @@ const inputStyle = {
 };
 
 export default function WriterProfile() {
-  const { user, logout } = useWriterAuth();
+  const { user, updateUser, logout } = useWriterAuth();
   const [profile, setProfile] = useState<AuthorProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function loadProfile() {
-    setLoading(true);
+  const loadProfile = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const result = await apiRequest<{ author?: AuthorProfile }>('/auth/me');
@@ -44,12 +47,15 @@ export default function WriterProfile() {
       setError(reason instanceof Error ? reason.message : 'Unable to load your profile.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
-
-  useEffect(() => {
-    void loadProfile();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadProfile();
+    }, [loadProfile]),
+  );
 
   async function saveProfile() {
     if (!profile || profile.name.trim().length < 2) {
@@ -71,6 +77,9 @@ export default function WriterProfile() {
         }),
       });
       setProfile(result.author);
+      if (user && result.author.name && result.author.name !== user.name) {
+        updateUser({ ...user, name: result.author.name });
+      }
       setNotice('Profile saved.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save your profile.');
@@ -90,7 +99,11 @@ export default function WriterProfile() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadProfile(true)} tintColor="#F4B49C" />}
+      >
         <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 6 }}>Profile</Text>
         <Text style={{ color: '#A19D97', marginBottom: 22 }}>{user?.email}</Text>
         {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 28 }} /> : null}

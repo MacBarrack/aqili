@@ -8,6 +8,7 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   activateWriter: () => Promise<void>;
+  updateUser: (nextUser: WriterUser) => void;
   logout: () => Promise<void>;
 };
 
@@ -80,8 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(result.user);
   }
 
+  function updateUser(nextUser: WriterUser): void {
+    setUser(nextUser);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, activateWriter, logout }}>
+    <AuthContext.Provider value={{ user, ready, login, register, activateWriter, updateUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

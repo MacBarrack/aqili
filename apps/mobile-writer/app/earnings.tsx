@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { apiRequest } from '../lib/api';
 
 type EarningsData = {
@@ -31,7 +33,9 @@ type EarningsData = {
   payouts: Array<{
     id: string;
     amountUsdCents: number;
+    amountKesCents?: number;
     currency: 'USD' | 'KES';
+    destination?: string;
     status: string;
     requestedAt: string;
   }>;
@@ -44,6 +48,7 @@ function formatUsd(cents: number): string {
 export default function EarningsScreen() {
   const [data, setData] = useState<EarningsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -53,8 +58,9 @@ export default function EarningsScreen() {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function loadEarnings() {
-    setLoading(true);
+  const loadEarnings = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       setData(await apiRequest<EarningsData>('/writer/dashboard'));
@@ -62,12 +68,15 @@ export default function EarningsScreen() {
       setError(reason instanceof Error ? reason.message : 'Unable to load earnings.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
-
-  useEffect(() => {
-    void loadEarnings();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadEarnings();
+    }, [loadEarnings]),
+  );
 
   async function submitPayout() {
     const parsedAmount = Number(amount);
@@ -105,7 +114,10 @@ export default function EarningsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadEarnings(true)} tintColor="#F4B49C" />}
+      >
         <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 18 }}>Earnings</Text>
         {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 28 }} /> : null}
         {error ? (
@@ -154,10 +166,19 @@ export default function EarningsScreen() {
             {data.purchases.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 12 }}>No completed sales yet.</Text> : null}
             <Text style={{ color: 'white', fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 8 }}>Payout requests</Text>
             {data.payouts.slice(0, 8).map((payout) => (
-              <View key={payout.id} style={{ minHeight: 54, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: 'white', flex: 1 }}>{new Date(payout.requestedAt).toLocaleDateString()}</Text>
-                <Text style={{ color: '#A19D97', marginRight: 12 }}>{payout.status}</Text>
-                <Text style={{ color: '#F4B49C', fontWeight: '700' }}>{formatUsd(payout.amountUsdCents)}</Text>
+              <View key={payout.id} style={{ minHeight: 62, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ color: 'white', fontWeight: '700' }}>{new Date(payout.requestedAt).toLocaleDateString()} · {payout.currency}</Text>
+                  <Text numberOfLines={1} style={{ color: '#A19D97', fontSize: 12, marginTop: 3 }}>
+                    {payout.destination ? `${payout.destination} · ` : ''}{payout.status}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ color: '#F4B49C', fontWeight: '700' }}>{formatUsd(payout.amountUsdCents)}</Text>
+                  {payout.currency === 'KES' && payout.amountKesCents ? (
+                    <Text style={{ color: '#A19D97', fontSize: 11, marginTop: 2 }}>KES {(payout.amountKesCents / 100).toFixed(0)}</Text>
+                  ) : null}
+                </View>
               </View>
             ))}
             {data.payouts.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 12 }}>No payout requests.</Text> : null}

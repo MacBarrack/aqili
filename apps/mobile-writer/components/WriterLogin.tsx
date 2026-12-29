@@ -15,7 +15,8 @@ export function WriterLogin() {
   const [submitting, setSubmitting] = useState(false);
 
   async function submit() {
-    if ((creatingAccount && name.trim().length < 2) || !email.trim() || password.length < 8) {
+    const emailTrimmed = email.trim();
+    if ((creatingAccount && name.trim().length < 2) || !emailTrimmed || (creatingAccount ? password.length < 8 : !password)) {
       setError(creatingAccount ? 'Enter your name, a valid email, and a password of at least 8 characters.' : 'Enter your email and password.');
       return;
     }

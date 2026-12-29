@@ -66,6 +66,7 @@ function formatPaymentLabel(method: string): string {
 export function ReaderPortalPage({ subPath }: { subPath: string }) {
   const {
     user,
+    updateUser,
     isWriter,
     navigate,
     publications,
@@ -214,7 +215,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
     e.preventDefault();
     setSavingSettings(true);
     try {
-      await apiFetch('/auth/profile', {
+      const res = await apiFetch<{ user?: typeof user }>('/auth/profile', {
         method: 'PATCH',
         body: JSON.stringify({
           name: settingsName.trim(),
@@ -222,6 +223,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           preferredCurrency: currency,
         }),
       });
+      if (res?.user) updateUser(res.user);
       toast('Profile preferences updated', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Unable to save preferences', 'error');

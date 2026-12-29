@@ -4,6 +4,7 @@ import {
   Image,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
@@ -41,11 +42,18 @@ type PublicationContent = {
 
 export default function DiscoverScreen() {
   const { user } = useReaderAuth();
-  const { publicationId: requestedPublicationId } = useLocalSearchParams<{ publicationId?: string }>();
+  const { publicationId: requestedPublicationId, format: requestedFormat, price: requestedPrice } = useLocalSearchParams<{
+    publicationId?: string;
+    format?: string;
+    price?: string;
+  }>();
   const [query, setQuery] = useState('');
-  const [format, setFormat] = useState('');
-  const [price, setPrice] = useState('');
+  const [format, setFormat] = useState(requestedFormat || '');
+  const [price, setPrice] = useState(requestedPrice || '');
+  const [reloadTick, setReloadTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [publications, setPublications] = useState<Publication[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Publication | null>(null);
@@ -56,6 +64,32 @@ export default function DiscoverScreen() {
   const [contentError, setContentError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [showNoteComposer, setShowNoteComposer] = useState(false);
+
+  useEffect(() => {
+    if (requestedFormat !== undefined) setFormat(requestedFormat || '');
+  }, [requestedFormat]);
+
+  useEffect(() => {
+    if (requestedPrice !== undefined) setPrice(requestedPrice || '');
+  }, [requestedPrice]);
+
+  useEffect(() => {
+    if (!user) {
+      setWishlistIds([]);
+      return;
+    }
+    let cancelled = false;
+    apiRequest<{ wishlistIds: string[] }>('/library')
+      .then((res) => {
+        if (!cancelled) setWishlistIds(res.wishlistIds || []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, reloadTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,14 +107,17 @@ export default function DiscoverScreen() {
       } catch (reason) {
         if (!cancelled) setLoadError(reason instanceof Error ? reason.message : 'Unable to load publications.');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     }, 250);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, format, price]);
+  }, [query, format, price, reloadTick]);
 
   async function openPublication(publication: Publication) {
     setSelected(publication);
@@ -89,14 +126,25 @@ export default function DiscoverScreen() {
     setChapterIndex(0);
     setContentError(null);
     setNotice(null);
+    setNoteText('');
+    setShowNoteComposer(false);
     setContentLoading(true);
     try {
       const [result, libraryResult] = await Promise.all([
         apiRequest<PublicationContent>(`/publications/${encodeURIComponent(publication.slug)}/content`),
-        user ? apiRequest<{ entitlements: Array<{ publicationId: string }> }>('/library') : Promise.resolve(null),
+        user
+          ? apiRequest<{ entitlements: Array<{ publicationId: string; lastChapterIndex?: number }>; wishlistIds: string[] }>('/library')
+          : Promise.resolve(null),
       ]);
       setContent(result);
-      setInLibrary(Boolean(libraryResult?.entitlements.some((entitlement) => entitlement.publicationId === publication.id)));
+      if (libraryResult) {
+        setWishlistIds(libraryResult.wishlistIds || []);
+        const entitlement = libraryResult.entitlements.find((item) => item.publicationId === publication.id);
+        setInLibrary(Boolean(entitlement));
+        if (entitlement && typeof entitlement.lastChapterIndex === 'number' && result.chapters.length > 0) {
+          setChapterIndex(Math.min(Math.max(0, entitlement.lastChapterIndex), result.chapters.length - 1));
+        }
+      }
     } catch (reason) {
       setContentError(reason instanceof Error ? reason.message : 'Unable to open this publication.');
     } finally {
@@ -154,9 +202,71 @@ export default function DiscoverScreen() {
     }
     try {
       const result = await apiRequest<{ saved: boolean }>(`/wishlist/${encodeURIComponent(publication.id)}`, { method: 'POST' });
+      setWishlistIds((current) =>
+        result.saved ? Array.from(new Set([...current, publication.id])) : current.filter((id) => id !== publication.id),
+      );
       setNotice(result.saved ? 'Saved to your wishlist.' : 'Removed from your wishlist.');
     } catch (reason) {
       setLoadError(reason instanceof Error ? reason.message : 'Unable to update your wishlist.');
+    }
+  }
+
+  async function saveBookmark() {
+    if (!selected || !content || !user) {
+      setNotice('Sign in from Profile to save bookmarks.');
+      return;
+    }
+    setSaving(true);
+    setNotice(null);
+    try {
+      const chapter = content.chapters[chapterIndex];
+      await apiRequest('/bookmarks', {
+        method: 'POST',
+        body: JSON.stringify({
+          publicationId: selected.id,
+          chapterIndex,
+          positionLabel: chapter ? `Ch. ${chapterIndex + 1} · ${chapter.title}`.slice(0, 60) : `Chapter ${chapterIndex + 1}`,
+          type: selected.format === 'audiobook' ? 'audio' : 'ebook',
+        }),
+      });
+      setNotice('Bookmark saved to your library.');
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : 'Unable to save bookmark.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveNote() {
+    if (!selected || !content || !user) {
+      setNotice('Sign in from Profile to save notes.');
+      return;
+    }
+    if (!noteText.trim()) {
+      setNotice('Write a note before saving.');
+      return;
+    }
+    setSaving(true);
+    setNotice(null);
+    try {
+      const chapter = content.chapters[chapterIndex];
+      await apiRequest('/notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          publicationId: selected.id,
+          chapterIndex,
+          excerpt: chapter ? chapter.title : undefined,
+          note: noteText.trim(),
+          color: 'peach',
+        }),
+      });
+      setNoteText('');
+      setShowNoteComposer(false);
+      setNotice('Reading note saved to your library.');
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : 'Unable to save reading note.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -183,7 +293,20 @@ export default function DiscoverScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              setReloadTick((t) => t + 1);
+            }}
+            tintColor="#F4B49C"
+          />
+        }
+      >
         <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 16 }}>Discover</Text>
         <View style={{ minHeight: 50, borderRadius: 12, backgroundColor: '#1C1C20', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 18 }}>
           <Ionicons name="search" size={20} color="#A19D97" />
@@ -218,40 +341,57 @@ export default function DiscoverScreen() {
         {loadError ? (
           <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <Text accessibilityRole="alert" style={{ color: '#F4B49C', flex: 1 }}>{loadError}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setQuery((q) => q); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#F4B49C' }}>
-              <Text style={{ color: '#F4B49C', fontWeight: '700', fontSize: 12 }}>Dismiss</Text>
+            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setReloadTick((t) => t + 1); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#F4B49C' }}>
+              <Text style={{ color: '#F4B49C', fontWeight: '700', fontSize: 12 }}>Retry</Text>
             </Pressable>
           </View>
         ) : null}
-        {!loading && !loadError && publications.length === 0 ? <Text style={{ color: '#A19D97' }}>No publications match this search.</Text> : null}
-        {publications.map((publication) => (
-          <View key={publication.id} style={{ minHeight: 98, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
-            <Pressable accessibilityRole="button" onPress={() => void openPublication(publication)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-              {resolveAssetUrl(publication.coverUrl) ? (
-                <Image source={{ uri: resolveAssetUrl(publication.coverUrl) }} style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F' }} />
-              ) : (
-                <View style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={24} color="#F4B49C" />
-                </View>
-              )}
-              <View style={{ flex: 1, marginLeft: 12, paddingRight: 8 }}>
-                <Text numberOfLines={2} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
-                <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
-                <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>{publication.category} · {publication.format}</Text>
-              </View>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Save ${publication.title} to wishlist`} onPress={() => void toggleWishlist(publication)} style={{ padding: 10 }}>
-              <Ionicons name="bookmark-outline" size={20} color="#F4B49C" />
-            </Pressable>
+        {!loading && !loadError && publications.length === 0 ? (
+          <View style={{ paddingVertical: 16, gap: 10 }}>
+            <Text style={{ color: '#A19D97' }}>No publications match this search.</Text>
+            {(query || format || price) ? (
+              <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setFormat(''); setPrice(''); }} style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#29292F' }}>
+                <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>Clear filters</Text>
+              </Pressable>
+            ) : null}
           </View>
-        ))}
+        ) : null}
+        {publications.map((publication) => {
+          const isSaved = wishlistIds.includes(publication.id);
+          return (
+            <View key={publication.id} style={{ minHeight: 98, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+              <Pressable accessibilityRole="button" onPress={() => void openPublication(publication)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                {resolveAssetUrl(publication.coverUrl) ? (
+                  <Image source={{ uri: resolveAssetUrl(publication.coverUrl) }} style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F' }} />
+                ) : (
+                  <View style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={24} color="#F4B49C" />
+                  </View>
+                )}
+                <View style={{ flex: 1, marginLeft: 12, paddingRight: 8 }}>
+                  <Text numberOfLines={2} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
+                  <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
+                  <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>{publication.category} · {publication.format}{publication.isFree ? ' · Free' : ''}</Text>
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${isSaved ? 'Remove' : 'Save'} ${publication.title} ${isSaved ? 'from' : 'to'} wishlist`} onPress={() => void toggleWishlist(publication)} style={{ padding: 10 }}>
+                <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={20} color="#F4B49C" />
+              </Pressable>
+            </View>
+          );
+        })}
       </ScrollView>
 
       <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => setSelected(null)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
           <View style={{ flex: 1, padding: 20 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
               <Text numberOfLines={2} style={{ color: 'white', fontSize: 21, fontWeight: '800', flex: 1 }}>{selected?.title}</Text>
+              {selected ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Toggle wishlist" onPress={() => void toggleWishlist(selected)} style={{ padding: 8 }}>
+                  <Ionicons name={wishlistIds.includes(selected.id) ? 'heart' : 'heart-outline'} size={22} color="#F4B49C" />
+                </Pressable>
+              ) : null}
               <Pressable accessibilityRole="button" accessibilityLabel="Close publication" onPress={() => setSelected(null)} style={{ padding: 8 }}>
                 <Ionicons name="close" size={24} color="white" />
               </Pressable>
@@ -281,6 +421,34 @@ export default function DiscoverScreen() {
                 </Pressable>
               </View>
             ) : null}
+            {content && user ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveBookmark()} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="bookmark-outline" size={16} color="#F4B49C" />
+                  <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>Bookmark</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowNoteComposer((open) => !open)} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="create-outline" size={16} color="#F4B49C" />
+                  <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>{showNoteComposer ? 'Hide note' : 'Add note'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {showNoteComposer ? (
+              <View style={{ marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32' }}>
+                <TextInput
+                  value={noteText}
+                  onChangeText={setNoteText}
+                  multiline
+                  maxLength={500}
+                  placeholder="Write a thought about this chapter..."
+                  placeholderTextColor="#777780"
+                  style={{ minHeight: 68, color: 'white', textAlignVertical: 'top', marginBottom: 8 }}
+                />
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveNote()} style={{ minHeight: 40, borderRadius: 8, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}>
+                  <Text style={{ color: '#111113', fontWeight: '800', fontSize: 13 }}>Save note</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {notice ? <Text style={{ color: '#8ED9B6', marginVertical: 10 }}>{notice}</Text> : null}
             {content?.hasFullAccess && inLibrary ? (
               <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProgress()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 12, opacity: saving ? 0.6 : 1 }}>
@@ -291,7 +459,7 @@ export default function DiscoverScreen() {
                 {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Add free work to library</Text>}
               </Pressable>
             ) : (
-              <Text style={{ color: '#A19D97', marginTop: 12 }}>Paid checkout is unavailable in this mobile build.</Text>
+              <Text style={{ color: '#A19D97', marginTop: 12 }}>Paid checkout is completed on the AQILI web marketplace.</Text>
             )}
           </View>
         </SafeAreaView>

@@ -14,7 +14,11 @@ export function ReaderLogin() {
   const [submitting, setSubmitting] = useState(false);
 
   async function submit() {
-    if ((creatingAccount && name.trim().length < 2) || !email.trim() || password.length < 8) {
+    if (
+      (creatingAccount && (name.trim().length < 2 || password.length < 8)) ||
+      !email.trim() ||
+      (!creatingAccount && !password)
+    ) {
       setError(creatingAccount ? 'Enter your name, a valid email, and a password of at least 8 characters.' : 'Enter your email and password.');
       return;
     }

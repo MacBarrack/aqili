@@ -8,6 +8,8 @@ export type ReaderUser = {
   email: string;
   name: string;
   roles: string[];
+  bio?: string;
+  preferredCurrency?: 'USD' | 'KES';
 };
 
 function getApiBaseUrl(): string | null {
