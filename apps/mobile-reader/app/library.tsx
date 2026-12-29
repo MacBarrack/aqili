@@ -114,23 +114,32 @@ export default function LibraryScreen() {
             ) : null}
             {visiblePublications.map(({ publication, entitlement }) => (
               <View key={publication.id} style={{ minHeight: 82, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }}>
-                <View style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={22} color="#F4B49C" />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text numberOfLines={1} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
-                  <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
-                  {entitlement ? (
-                    <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>
-                      {entitlement.completedReading ? 'Completed' : `${entitlement.readingProgress}% read`} · {new Date(entitlement.lastActivityAt).toLocaleDateString()}
-                    </Text>
-                  ) : null}
-                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${publication.title}`}
+                  onPress={() => router.push({ pathname: '/discover', params: { publicationId: publication.id } })}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                >
+                  <View style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={22} color="#F4B49C" />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text numberOfLines={1} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
+                    <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
+                    {entitlement ? (
+                      <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>
+                        {entitlement.completedReading ? 'Completed' : `${entitlement.readingProgress}% read`} · {new Date(entitlement.lastActivityAt).toLocaleDateString()}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
                 {view === 'wishlist' ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${publication.title} from wishlist`} onPress={() => void toggleWishlist(publication.id)} style={{ padding: 10 }}>
                     <Ionicons name="bookmark" size={20} color="#F4B49C" />
                   </Pressable>
-                ) : null}
+                ) : (
+                  <Ionicons name="chevron-forward" size={18} color="#777780" />
+                )}
               </View>
             ))}
           </>

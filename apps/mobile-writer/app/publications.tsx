@@ -47,6 +47,9 @@ export default function PublicationsScreen() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [format, setFormat] = useState<'ebook' | 'audiobook' | 'bundle'>('ebook');
+  const [description, setDescription] = useState('');
+  const [humanAttested, setHumanAttested] = useState(false);
   const [chapters, setChapters] = useState<DraftChapter[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -71,6 +74,9 @@ export default function PublicationsScreen() {
   function startNewDraft() {
     setEditingId(null);
     setTitle('');
+    setFormat('ebook');
+    setDescription('');
+    setHumanAttested(false);
     setChapters([{ title: 'Chapter 1', content: '', durationSec: 0 }]);
     setSaveError(null);
     setEditorOpen(true);
@@ -79,6 +85,9 @@ export default function PublicationsScreen() {
   function startEdit(publication: WriterPublication) {
     setEditingId(publication.id);
     setTitle(publication.title);
+    setFormat(publication.format);
+    setDescription('');
+    setHumanAttested(false);
     setChapters(publication.chapters.map((chapter) => ({ ...chapter })));
     setSaveError(null);
     setEditorOpen(true);
@@ -90,13 +99,17 @@ export default function PublicationsScreen() {
     ));
   }
 
-  async function saveDraft() {
+  async function saveDraft(targetStatus: 'draft' | 'pending_review' = 'draft') {
     if (title.trim().length < 2) {
       setSaveError('Enter a title with at least two characters.');
       return;
     }
     if (chapters.length === 0 || chapters.some((chapter) => !chapter.title.trim() || !chapter.content.trim())) {
       setSaveError('Add a title and content for every chapter before saving.');
+      return;
+    }
+    if (targetStatus === 'pending_review' && !humanAttested) {
+      setSaveError('Confirm the human-authored attestation before submitting for editorial review.');
       return;
     }
 
@@ -108,6 +121,9 @@ export default function PublicationsScreen() {
           method: 'PATCH',
           body: JSON.stringify({
             title: title.trim(),
+            format,
+            ...(description.trim() ? { description: description.trim() } : {}),
+            ...(targetStatus === 'pending_review' ? { status: 'pending_review', humanAuthoredAttestation: true } : {}),
             chapters: chapters.map((chapter) => ({
               id: chapter.id,
               title: chapter.title.trim(),
@@ -121,8 +137,10 @@ export default function PublicationsScreen() {
           method: 'POST',
           body: JSON.stringify({
             title: title.trim(),
-            format: 'ebook',
-            status: 'draft',
+            description: description.trim() || `${title.trim()} — independent ${format} on AQILI.`,
+            format,
+            status: targetStatus,
+            humanAuthoredAttestation: targetStatus === 'pending_review' ? true : undefined,
             category: 'Literary Fiction',
             chapters: chapters.map((chapter) => ({
               title: chapter.title.trim(),
@@ -200,6 +218,22 @@ export default function PublicationsScreen() {
               </View>
               <Text style={{ color: '#A19D97' }}>Title</Text>
               <TextInput value={title} onChangeText={setTitle} maxLength={160} placeholder="Publication title" placeholderTextColor="#777780" style={inputStyle} />
+              <Text style={{ color: '#A19D97', marginTop: 16 }}>Format</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {(['ebook', 'audiobook', 'bundle'] as const).map((option) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: format === option }}
+                    onPress={() => setFormat(option)}
+                    style={{ paddingHorizontal: 14, minHeight: 38, borderRadius: 8, backgroundColor: format === option ? '#F4B49C' : '#29292F', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: format === option ? '#111113' : 'white', fontWeight: '700', textTransform: 'capitalize' }}>{option}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={{ color: '#A19D97', marginTop: 16 }}>Synopsis (optional)</Text>
+              <TextInput value={description} onChangeText={setDescription} multiline textAlignVertical="top" maxLength={800} placeholder="Brief description for readers" placeholderTextColor="#777780" style={{ ...inputStyle, minHeight: 84, paddingTop: 10 }} />
               {chapters.map((chapter, index) => (
                 <View key={chapter.id || `new-${index}`} style={{ marginTop: 22 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -230,14 +264,33 @@ export default function PublicationsScreen() {
                 <Ionicons name="add-circle-outline" size={19} color="#F4B49C" />
                 <Text style={{ color: '#F4B49C', fontWeight: '700', marginLeft: 8 }}>Add chapter</Text>
               </Pressable>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: humanAttested }}
+                onPress={() => setHumanAttested((v) => !v)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, marginTop: 4 }}
+              >
+                <Ionicons name={humanAttested ? 'checkbox' : 'square-outline'} size={22} color="#F4B49C" />
+                <Text style={{ color: '#D4D0C8', fontSize: 13, flex: 1 }}>
+                  I attest this work is 100% human-authored (no AI prose or synthetic narration).
+                </Text>
+              </Pressable>
               {saveError ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 12 }}>{saveError}</Text> : null}
               <Pressable
                 accessibilityRole="button"
                 disabled={saving}
-                onPress={() => void saveDraft()}
+                onPress={() => void saveDraft('draft')}
                 style={{ height: 50, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}
               >
                 {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Save draft</Text>}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={saving}
+                onPress={() => void saveDraft('pending_review')}
+                style={{ height: 48, borderRadius: 10, borderWidth: 1, borderColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 10, opacity: saving ? 0.6 : 1 }}
+              >
+                <Text style={{ color: '#F4B49C', fontWeight: '800' }}>Submit for editorial review</Text>
               </Pressable>
             </ScrollView>
           </KeyboardAvoidingView>

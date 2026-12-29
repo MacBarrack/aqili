@@ -19,7 +19,10 @@ export function BookCover({
 }: BookCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const aspectClass = aspect === 'square' ? 'aspect-square' : 'aspect-[3/4]';
-  const hasImage = Boolean(pub.coverUrl && !imgFailed);
+  const normalizedCoverUrl = pub.coverUrl?.startsWith('/src/assets/images/')
+    ? pub.coverUrl.replace('/src/assets/images/', '/images/')
+    : pub.coverUrl;
+  const hasImage = Boolean(normalizedCoverUrl && !imgFailed);
 
   return (
     <div
@@ -28,7 +31,7 @@ export function BookCover({
     >
       {hasImage ? (
         <img
-          src={pub.coverUrl}
+          src={normalizedCoverUrl}
           alt={pub.title}
           referrerPolicy="no-referrer"
           loading={eager ? 'eager' : 'lazy'}

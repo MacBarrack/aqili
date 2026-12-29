@@ -155,6 +155,7 @@ interface AdminOverviewData {
 }
 
 interface SystemStatusData {
+  storeMode?: 'postgres' | 'json';
   integrations: {
     storagePathConfigured: boolean;
     appUrlConfigured: boolean;
@@ -2463,7 +2464,8 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: 'Persistent storage path', ok: sysData.integrations.storagePathConfigured, env: 'AQILI_STORAGE_DIR' },
+                  { label: `Active Store: ${sysData.storeMode === 'postgres' ? 'PostgreSQL' : 'JSON (local dev/test)'}`, ok: sysData.storeMode === 'postgres', env: 'DATABASE_URL' },
+              { label: 'Persistent storage path', ok: sysData.integrations.storagePathConfigured, env: 'AQILI_STORAGE_DIR' },
                   { label: 'Website origin', ok: sysData.integrations.appUrlConfigured, env: 'APP_URL' },
                   { label: 'PostgreSQL schema (optional)', ok: sysData.integrations.postgresConfigured, env: 'DATABASE_URL' },
                   { label: 'Redis (optional)', ok: sysData.integrations.redisConfigured, env: 'REDIS_URL' },

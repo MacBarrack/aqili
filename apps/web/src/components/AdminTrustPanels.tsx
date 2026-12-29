@@ -436,7 +436,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
           tint="lavender"
           title="Rollout Gate"
           value={adsEnabled ? 'Open' : 'Paused'}
-          meta={`${(settings.minSubscribersForAds ?? 10000).toLocaleString()} reader target`}
+          meta={`${(settings.minSubscribersForAds ?? 1000).toLocaleString('en-US')} reader target`}
         />
       </div>
 

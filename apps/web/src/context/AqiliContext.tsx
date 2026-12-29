@@ -55,6 +55,7 @@ interface AqiliContextValue {
   setCurrency: (c: CurrencyCode) => void;
   // Data
   loading: boolean;
+  bootstrapError: string | null;
   publications: Publication[];
   authors: AuthorProfile[];
   offers: Offer[];
@@ -114,9 +115,16 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   platformName: 'AQILI',
   commissionRatePct: 15,
   kesPerUsd: 129,
+  votePriceKesCents: 2000,
+  votePriceUsdCents: 200,
   defaultTrialDays: 14,
   allowPublicUploads: true,
   offersEnabled: true,
+  adsEnabled: true,
+  minSubscribersForAds: 1000,
+  readerPremiumUsdCents: 799,
+  readerPremiumKesCents: 103071,
+  readerPremiumTrialDays: 7,
   homepageHeroTitle: 'Illuminate Your Mind.',
   homepageHeroSubtitle: 'Read It. Hear It. Live It.',
 };
@@ -134,26 +142,15 @@ const EMPTY_LIBRARY: LibraryState = {
 const AqiliContext = createContext<AqiliContextValue | null>(null);
 
 export function AqiliProvider({ children }: { children: React.ReactNode }) {
-  const [path, setPath] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.location.pathname || '/' : '/'
-  );
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('aqili_theme');
-      return saved === 'light' ? 'light' : 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
-  const [currency, setCurrencyState] = useState<CurrencyCode>(() => {
-    try {
-      return localStorage.getItem('aqili_currency') === 'KES' ? 'KES' : 'USD';
-    } catch {
-      return 'USD';
-    }
-  });
+  // Deterministic SSR initial state prevents React hydration mismatch (#418).
+  // Client location and persisted preferences are synced inside mount effects.
+  const [path, setPath] = useState<string>('/');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
+  const prefsHydratedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [authors, setAuthors] = useState<AuthorProfile[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -238,8 +235,24 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     }
   }, [stopAmbientAudio]);
 
+  // Hydrate client URL path and saved preferences after mount
+  useEffect(() => {
+    setPath(window.location.pathname || '/');
+    try {
+      const savedTheme = localStorage.getItem('aqili_theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
+      const savedCurrency = localStorage.getItem('aqili_currency');
+      if (savedCurrency === 'KES' || savedCurrency === 'USD') setCurrencyState(savedCurrency);
+    } catch {
+      // ignore storage errors
+    } finally {
+      prefsHydratedRef.current = true;
+    }
+  }, []);
+
   // Sync theme to documentElement
   useEffect(() => {
+    if (!prefsHydratedRef.current) return;
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
@@ -314,6 +327,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
 
   const refreshBootstrap = useCallback(async () => {
     try {
+      setBootstrapError(null);
       const data = await apiFetch<BootstrapPayload>('/bootstrap');
       setPublications(data.publications);
       setAuthors(data.authors);
@@ -323,6 +337,8 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
       setCategories(data.categories);
       setSettings(data.settings);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to connect to the AQILI API service.';
+      setBootstrapError(msg);
       console.error('Bootstrap error:', err);
     } finally {
       setLoading(false);
@@ -689,6 +705,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
         currency,
         setCurrency,
         loading,
+        bootstrapError,
         publications,
         authors,
         offers,

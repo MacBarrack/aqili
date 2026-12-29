@@ -16,14 +16,20 @@ import {
   type PublishingStatus,
   type UserRole,
 } from '../../packages/shared/types.ts';
+import { fileURLToPath } from 'node:url';
 import {
   addAuditLog,
   buildAwardsWithResults,
+  ensureStoreReady,
+  flushDb,
   getDb,
   getWriterBalanceUsdCents,
+  hasPendingDbWrite,
   hashPassword,
   isAdminRole,
+  isPostgresStoreMode,
   makeInitials,
+  newUuid,
   pushNotification,
   recomputeAuthorStats,
   recomputePublicationStats,
@@ -247,7 +253,7 @@ function processVerifiedPaystackCharge(
         ? charge.metadata.idempotencyKey
         : undefined;
     db.purchases.unshift({
-      id: `pur_${crypto.randomBytes(5).toString('hex')}`,
+      id: newUuid(),
       idempotencyKey,
       reference: charge.reference,
       userId: user.id,
@@ -268,7 +274,7 @@ function processVerifiedPaystackCharge(
     });
     if (!db.entitlements.some((item) => item.userId === user.id && item.publicationId === publication.id)) {
       db.entitlements.unshift({
-        id: `ent_${crypto.randomBytes(5).toString('hex')}`,
+        id: newUuid(),
         userId: user.id,
         publicationId: publication.id,
         acquiredVia: 'purchase',
@@ -303,7 +309,7 @@ function processVerifiedPaystackCharge(
     let subscription = db.subscriptions.find((item) => item.writerId === authorId);
     if (!subscription) {
       subscription = {
-        id: `sub_${crypto.randomBytes(5).toString('hex')}`,
+        id: newUuid(),
         writerId: authorId,
         packageId: pkg.id,
         packageCode: pkg.code,
@@ -369,7 +375,7 @@ function processVerifiedPaystackCharge(
     if (!award || !contestant || !award.nomineeAuthorIds.includes(authorId)) return undefined;
     const voteCount = Number(votesCount);
     const vote = {
-      id: `av_${crypto.randomBytes(5).toString('hex')}`,
+      id: newUuid(),
       awardId: award.id,
       userId: user.id,
       voterName: user.name,
@@ -420,7 +426,7 @@ function processVerifiedPaystackCharge(
     const subscription = {
       id: existingIndex >= 0
         ? db.readerPremiumSubscriptions[existingIndex].id
-        : `rps_${crypto.randomBytes(5).toString('hex')}`,
+        : newUuid(),
       userId: user.id,
       status: 'active' as const,
       amountUsdCents: charge.currency === 'USD' ? charge.amount : db.settings.readerPremiumUsdCents ?? 799,
@@ -589,20 +595,95 @@ const UPLOADS_DIR = path.resolve(
 const PORTRAITS_DIR = path.join(UPLOADS_DIR, 'portraits');
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// Security headers
-app.use((_req, res, next) => {
+// Security headers & CORS
+const allowedOrigins = new Set<string>(
+  [
+    process.env.APP_URL?.trim(),
+    ...(process.env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) || []),
+  ]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => {
+      try {
+        return new URL(v).origin;
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean)
+);
+
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const origin = req.headers.origin;
+  if (origin) {
+    const isDevLocal =
+      process.env.NODE_ENV !== 'production' &&
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+    if (allowedOrigins.has(origin) || isDevLocal) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Idempotency-Key');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    }
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
   next();
 });
 
 const api = express.Router();
 
+// Ensure PostgreSQL store is loaded before routes and flushed before responding on writes.
+api.use(async (req, res, next) => {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  try {
+    await ensureStoreReady({ forceRefresh: isMutation, maxAgeMs: 5000 });
+  } catch (err) {
+    console.error('[api] Store initialization failed:', err instanceof Error ? err.message : err);
+    res.status(503).json({ error: 'Database service is temporarily unavailable.' });
+    return;
+  }
+
+  if (isMutation && isPostgresStoreMode()) {
+    const originalJson = res.json.bind(res);
+    let flushed = false;
+    res.json = ((body?: unknown) => {
+      if (flushed || !hasPendingDbWrite()) {
+        return originalJson(body);
+      }
+      flushed = true;
+      flushDb()
+        .then(() => originalJson(body))
+        .catch((err) => {
+          console.error('[api] Failed persisting database changes:', err instanceof Error ? err.message : err);
+          if (!res.headersSent) {
+            res.status(500);
+            originalJson({ error: 'Unable to persist changes to the database.' });
+          }
+        });
+      return res;
+    }) as Response['json'];
+  }
+
+  next();
+});
+
 // ---------- HEALTH / ENV READINESS (booleans only, never exposes secrets) ----------
 api.get('/health', async (_req, res) => {
   const postgres = await checkPostgresConnection();
-  res.json({
-    ok: true,
+  const pgMode = isPostgresStoreMode();
+  const healthy = !pgMode || postgres.ok;
+  res.status(healthy ? 200 : 503).json({
+    ok: healthy,
+    storeMode: pgMode ? 'postgres' : 'json',
     services: {
       postgresConfigured: isPostgresConfigured(),
       postgresConnected: postgres.ok,
@@ -613,7 +694,8 @@ api.get('/health', async (_req, res) => {
         isConfiguredEnvValue(process.env.PAYSTACK_PUBLIC_KEY),
       smtpConfigured:
         isConfiguredEnvValue(process.env.SMTP_HOST) &&
-        isConfiguredEnvValue(process.env.SMTP_USER),
+        isConfiguredEnvValue(process.env.SMTP_USER) &&
+        isConfiguredEnvValue(process.env.SMTP_PASS),
       sessionSecretConfigured: isConfiguredEnvValue(process.env.SESSION_SECRET),
     },
   });
@@ -644,8 +726,6 @@ api.get('/bootstrap', async (_req, res) => {
   const premiumAuthorIds = new Set<string>();
   for (const sub of db.subscriptions) {
     if (sub.packageCode === 'premium' && (sub.status === 'active' || sub.status === 'trial')) {
-      const writerUser = db.users.find((u) => u.id === sub.writerId);
-      if (writerUser?.authorId) premiumAuthorIds.add(writerUser.authorId);
       premiumAuthorIds.add(sub.writerId);
     }
   }
@@ -691,11 +771,11 @@ api.post('/auth/register', rateLimit('auth-register', 10, 60), (req, res) => {
     return;
   }
 
-  const userId = `usr_${crypto.randomBytes(6).toString('hex')}`;
+  const userId = newUuid();
   let authorId: string | undefined;
 
   if (wantWriter) {
-    authorId = `auth_${crypto.randomBytes(5).toString('hex')}`;
+    authorId = newUuid();
     const baseSlug = slugify(name) || `author-${Date.now()}`;
     const slug = db.authors.some((a) => a.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     db.authors.push({
@@ -717,7 +797,7 @@ api.post('/auth/register', rateLimit('auth-register', 10, 60), (req, res) => {
     const basicPkg = db.packages.find((p) => p.code === 'basic') || db.packages[0];
     if (basicPkg) {
       db.subscriptions.push({
-        id: `sub_${crypto.randomBytes(5).toString('hex')}`,
+        id: newUuid(),
         writerId: authorId,
         packageId: basicPkg.id,
         packageCode: basicPkg.code,
@@ -825,7 +905,7 @@ api.post('/auth/activate-writer', requireAuth, (req: AuthedRequest, res) => {
   }
   if (!user.authorId) {
     const authorName = String(req.body?.authorName || user.name).trim();
-    const authorId = `auth_${crypto.randomBytes(5).toString('hex')}`;
+    const authorId = newUuid();
     const baseSlug = slugify(authorName) || `author-${Date.now()}`;
     const slug = db.authors.some((a) => a.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     user.authorId = authorId;
@@ -848,7 +928,7 @@ api.post('/auth/activate-writer', requireAuth, (req: AuthedRequest, res) => {
     const pkg = db.packages.find((p) => p.code === (req.body?.packageCode === 'premium' ? 'premium' : 'basic')) || db.packages[0];
     if (pkg) {
       db.subscriptions.push({
-        id: `sub_${crypto.randomBytes(5).toString('hex')}`,
+        id: newUuid(),
         writerId: authorId,
         packageId: pkg.id,
         packageCode: pkg.code,
@@ -995,7 +1075,7 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
   const rawChapters = Array.isArray(req.body?.chapters) ? req.body.chapters : [];
   const chapters = rawChapters.length > 0
     ? rawChapters.map((c: { title?: string; content?: string; durationSec?: number }, i: number) => ({
-        id: `ch_${crypto.randomBytes(4).toString('hex')}`,
+        id: newUuid(),
         title: String(c.title || `Chapter ${i + 1}`).trim(),
         order: i + 1,
         durationSec: Math.max(60, Number(c.durationSec || 600)),
@@ -1006,7 +1086,7 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
       }))
     : [
         {
-          id: `ch_${crypto.randomBytes(4).toString('hex')}`,
+          id: newUuid(),
           title: 'Chapter 1: Opening',
           order: 1,
           durationSec: 720,
@@ -1025,7 +1105,7 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
   ];
 
   const pub: Publication = {
-    id: `pub_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     slug,
     title,
     subtitle: subtitle || `New ${format} by ${author.name}`,
@@ -1068,7 +1148,7 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
 
   db.publications.unshift(pub);
   db.entitlements.push({
-    id: `ent_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     userId: user.id,
     publicationId: pub.id,
     acquiredVia: 'author_owner',
@@ -1084,7 +1164,7 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
 
   if (status === 'pending_review') {
     db.reports.unshift({
-      id: `rep_${crypto.randomBytes(4).toString('hex')}`,
+      id: newUuid(),
       type: 'publication',
       targetId: pub.id,
       targetTitle: pub.title,
@@ -1154,7 +1234,7 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
         ? pub.chapters.find((chapter) => chapter.id === value.id)
         : undefined;
       updatedChapters.push({
-        id: previousChapter?.id || `ch_${crypto.randomBytes(4).toString('hex')}`,
+        id: previousChapter?.id || newUuid(),
         title,
         order: index + 1,
         durationSec,
@@ -1268,7 +1348,7 @@ api.post('/offers', requireAuth, (req: AuthedRequest, res) => {
     }
   }
   const offer = {
-    id: `off_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     writerId: user.authorId,
     publicationId: pub.id,
     publicationTitle: pub.title,
@@ -1362,7 +1442,7 @@ api.post('/purchases', rateLimit('purchases', 20, 60), requireAuth, async (req: 
   const writerEarningsCents = Math.max(0, price.finalCents - commissionAmountCents);
 
   const purchase = {
-    id: `pur_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     idempotencyKey,
     reference: `AQ-2026-${Math.floor(2000 + Math.random() * 7999)}`,
     userId: user.id,
@@ -1407,7 +1487,7 @@ api.post('/purchases', rateLimit('purchases', 20, 60), requireAuth, async (req: 
   pub.acquisitionsCount += 1;
 
   const entitlement = {
-    id: `ent_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     userId: user.id,
     publicationId: pub.id,
     acquiredVia: price.finalCents === 0 ? ('free' as const) : ('purchase' as const),
@@ -1513,7 +1593,7 @@ api.post('/bookmarks', requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
   const user = req.user!;
   const bm = {
-    id: `bm_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     userId: user.id,
     publicationId: String(req.body?.publicationId || ''),
     chapterIndex: Math.max(0, Number(req.body?.chapterIndex || 0)),
@@ -1531,7 +1611,7 @@ api.post('/notes', requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
   const user = req.user!;
   const note = {
-    id: `note_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     userId: user.id,
     publicationId: String(req.body?.publicationId || ''),
     chapterIndex: Math.max(0, Number(req.body?.chapterIndex || 0)),
@@ -1628,6 +1708,12 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
   const buffer = Buffer.from(match[2], 'base64');
   if (buffer.length === 0 || buffer.length > 2 * 1024 * 1024) {
     res.status(400).json({ error: 'Portrait image must be under 2 MB.' });
+    return;
+  }
+  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+    res.status(503).json({
+      error: 'Durable object storage is not configured for portrait uploads in this deployment.',
+    });
     return;
   }
   try {
@@ -1821,7 +1907,7 @@ api.post('/reviews', requireAuth, (req: AuthedRequest, res) => {
   }
 
   const review = {
-    id: `rev_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     targetType: targetType as 'book' | 'audiobook' | 'author',
     targetId,
     targetTitle,
@@ -1926,7 +2012,7 @@ api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (r
     return;
   }
   const payout = {
-    id: `pay_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     writerId: user.authorId,
     writerName: user.name,
     amountUsdCents,
@@ -1982,7 +2068,7 @@ api.post('/writer/subscription', requireAuth, (req: AuthedRequest, res) => {
   const trialStartedAt = new Date().toISOString();
   const trialEndsAt = new Date(Date.now() + pkg.trialDays * 86_400_000).toISOString();
   const subscription = {
-    id: `sub_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     writerId: user.authorId,
     packageId: pkg.id,
     packageCode: pkg.code,
@@ -2026,7 +2112,7 @@ api.post('/support', (req, res) => {
     return;
   }
   const ticket = {
-    id: `tkt_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     userName,
     userEmail,
     topic,
@@ -2038,7 +2124,7 @@ api.post('/support', (req, res) => {
   db.tickets.unshift(ticket);
   if (topic.toLowerCase().includes('copyright')) {
     db.reports.unshift({
-      id: `rep_${crypto.randomBytes(4).toString('hex')}`,
+      id: newUuid(),
       type: 'copyright',
       targetId: ticket.id,
       targetTitle: subject,
@@ -2071,7 +2157,7 @@ api.post('/copyright-reports', rateLimit('copyright-report', 10, 60), (req, res)
 
   const reportType = concernType === 'ai_generated' ? 'publication' : 'copyright';
   const report = {
-    id: `rep_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     type: reportType as 'copyright' | 'publication',
     targetId: matchedPub?.id || targetId || 'external',
     targetTitle: matchedPub?.title || targetTitle,
@@ -2221,7 +2307,7 @@ api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), (req, res) => {
   }
   const now = new Date().toISOString();
   const campaign: AdCampaign = {
-    id: `adc_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     advertiserName,
     advertiserEmail,
     companyName,
@@ -2325,7 +2411,7 @@ api.post('/writer/monetization', requireAuth, (req: AuthedRequest, res) => {
         updatedAt: now,
       }
     : {
-        id: `mon_${crypto.randomBytes(4).toString('hex')}`,
+        id: newUuid(),
         writerId: user.id,
         writerName: user.name,
         writerEmail: user.email,
@@ -2476,7 +2562,7 @@ api.post('/admin/awards', requireAdmin, (req: AuthedRequest, res) => {
       ? Math.round(rawPriceUsd * 100)
       : db.settings.votePriceUsdCents || DEFAULT_VOTE_PRICE_USD_CENTS;
   const award = {
-    id: `awd_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     title,
     category,
     season,
@@ -2615,7 +2701,7 @@ api.post('/admin/admins', requireSuperAdmin, async (req: AuthedRequest, res) => 
   }
 
   const newUser: StoredUser = {
-    id: `usr_${crypto.randomBytes(4).toString('hex')}`,
+    id: newUuid(),
     email,
     name: name.slice(0, 80),
     initials: makeInitials(name),
@@ -2779,6 +2865,7 @@ api.delete('/admin/reviews/:id', requireAdmin, (req: AuthedRequest, res) => {
 api.get('/admin/system', requireAdmin, (_req, res) => {
   const db = getDb();
   res.json({
+    storeMode: isPostgresStoreMode() ? 'postgres' : 'json',
     integrations: {
       storagePathConfigured: Boolean(process.env.AQILI_STORAGE_DIR?.trim()),
       appUrlConfigured: Boolean(process.env.APP_URL?.trim()),
@@ -2789,8 +2876,11 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
         isConfiguredEnvValue(process.env.PAYSTACK_SECRET_KEY) &&
         isConfiguredEnvValue(process.env.PAYSTACK_PUBLIC_KEY),
       paystackWebhookSignatureConfigured: isConfiguredEnvValue(process.env.PAYSTACK_SECRET_KEY),
-      smtpConfigured: Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim()),
-      sessionSecretCustom: Boolean(process.env.SESSION_SECRET?.trim()),
+      smtpConfigured:
+        isConfiguredEnvValue(process.env.SMTP_HOST) &&
+        isConfiguredEnvValue(process.env.SMTP_USER) &&
+        isConfiguredEnvValue(process.env.SMTP_PASS),
+      sessionSecretCustom: isConfiguredEnvValue(process.env.SESSION_SECRET),
     },
     counts: {
       users: db.users.length,
@@ -2813,6 +2903,7 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
       { file: 'database/migrations/0008_reader_premium_ads_revenue.sql', description: 'Reader premium and advertising revenue' },
       { file: 'database/migrations/0009_enable_rls_for_monetization_and_ads.sql', description: 'RLS for monetization and advertising tables' },
       { file: 'database/migrations/0010_harden_profile_and_publication_rls.sql', description: 'Protect roles, publication moderation and metrics from owner updates' },
+      { file: 'database/migrations/0011_harden_monetization_rls.sql', description: 'Restrict monetization dossier and ad mutations to owner/admin' },
     ],
     migrationCommand: 'npm run db:migrate',
   });
@@ -3577,20 +3668,34 @@ api.post('/payments/webhooks/paystack', (req, res) => {
 
 app.use('/api/v1', api);
 
+export { app };
+export default app;
+
 function start() {
   const isProd = process.env.NODE_ENV === 'production';
-  if (isProd && !process.env.AQILI_STORAGE_DIR?.trim()) {
-    throw new Error('AQILI_STORAGE_DIR must point to a persistent mounted volume in production.');
+  if (isProd && !isPostgresStoreMode() && !process.env.AQILI_STORAGE_DIR?.trim()) {
+    throw new Error('DATABASE_URL must be configured in production (or AQILI_STORAGE_DIR with AQILI_STORE_DRIVER=json for isolated tests).');
   }
   const port = Number(process.env.PORT || 3001);
   app.listen(port, '0.0.0.0', () => {
-    console.log(`AQILI API listening on http://localhost:${port}`);
+    console.log(`AQILI API listening on http://localhost:${port} (store=${isPostgresStoreMode() ? 'postgres' : 'json'})`);
   });
 }
 
-try {
-  start();
-} catch (error) {
-  console.error('[api] Failed to start:', error);
-  process.exitCode = 1;
+const isDirectEntrypoint = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectEntrypoint && !process.env.VERCEL) {
+  try {
+    start();
+  } catch (error) {
+    console.error('[api] Failed to start:', error);
+    process.exitCode = 1;
+  }
 }

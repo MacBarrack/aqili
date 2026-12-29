@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
   ChevronDown,
@@ -48,14 +48,16 @@ export function AudiobookPlayer() {
   } = useAqili();
 
   const [chaptersOpen, setChaptersOpen] = useState(false);
-  const [dockSize, setDockSize] = useState<DockSize>(() => {
+  const [dockSize, setDockSize] = useState<DockSize>('standard');
+
+  useEffect(() => {
     try {
       const saved = window.localStorage.getItem('aqili_audio_dock_size');
-      return saved === 'compact' ? 'compact' : 'standard';
+      if (saved === 'compact') setDockSize('compact');
     } catch {
-      return 'standard';
+      /* ignore storage restrictions */
     }
-  });
+  }, []);
 
   const updateDockSize = (next: DockSize) => {
     setDockSize(next);

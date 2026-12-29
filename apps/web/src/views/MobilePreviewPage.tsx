@@ -95,7 +95,7 @@ export function MobilePreviewPage() {
                   {appMode === 'reader' ? 'AQILI Reader' : 'AQILI Writer'}
                 </span>
                 <div className="h-8 w-8 rounded-full bg-[#F4B49C] text-[#111111] flex items-center justify-center text-[11px] font-bold">
-                  AO
+                  AQ
                 </div>
               </div>
 

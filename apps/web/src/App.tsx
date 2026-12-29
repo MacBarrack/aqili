@@ -49,7 +49,7 @@ function ToastStack() {
 }
 
 function AqiliShell() {
-  const { path, loading, audio } = useAqili();
+  const { path, loading, bootstrapError, refreshBootstrap, publications, audio } = useAqili();
   const clean = path === '/' ? '/' : path.replace(/\/+$/, '');
 
   let page: React.ReactNode;
@@ -118,6 +118,25 @@ function AqiliShell() {
   if (isConsoleRoute) {
     return (
       <div className={`min-h-screen bg-[#F4F5F8] dark:bg-[#000000] text-[#18191D] dark:text-[#FFFFFF] ${audio.publication ? 'pb-24' : ''}`}>
+        {bootstrapError && !loading && (
+          <div className="mx-auto max-w-[1440px] px-4 md:px-8 pt-4">
+            <div
+              role="alert"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#CF432E]/40 dark:border-[#F4B49C]/40 bg-[#FFF2EC] dark:bg-[#1A0D0A] px-4 py-3 text-[13px]"
+            >
+              <span className="font-semibold text-[#9E2F1E] dark:text-[#F4B49C]">
+                API connection error: {bootstrapError}
+              </span>
+              <button
+                type="button"
+                onClick={() => void refreshBootstrap()}
+                className="h-8 px-3.5 rounded-lg bg-[#141414] dark:bg-[#F4B49C] text-white dark:text-[#000000] text-[12px] font-bold shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="min-h-screen flex items-center justify-center">
             <div className="w-10 h-10 rounded-full border-2 border-[#E2E2E6] dark:border-[#262626] border-t-[#CF432E] dark:border-t-[#F4B49C] animate-spin" />
@@ -137,6 +156,28 @@ function AqiliShell() {
     <div className={`min-h-screen flex flex-col bg-[#F2F2F4] dark:bg-[#000000] text-[#141414] dark:text-[#FFFFFF] ${audio.publication ? 'pb-24' : ''}`}>
       <Navbar />
       <main className="flex-1">
+        {bootstrapError && !loading && (
+          <div className="mx-auto max-w-[1440px] px-6 md:px-12 pt-6">
+            <div
+              role="alert"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#CF432E]/40 dark:border-[#F4B49C]/40 bg-[#FFF2EC] dark:bg-[#1A0D0A] px-5 py-4 text-[13.5px]"
+            >
+              <div>
+                <div className="font-bold text-[#9E2F1E] dark:text-[#F4B49C]">
+                  Unable to reach AQILI API service
+                </div>
+                <p className="text-[#5C3A30] dark:text-[#E5CFC7] mt-0.5">{bootstrapError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshBootstrap()}
+                className="h-9 px-4 rounded-xl bg-[#141414] dark:bg-[#F4B49C] text-white dark:text-[#000000] text-[12px] font-bold shrink-0 cursor-pointer hover:opacity-90"
+              >
+                Retry connection
+              </button>
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="mx-auto max-w-[1440px] px-6 md:px-12 py-24">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-pulse">
@@ -147,6 +188,11 @@ function AqiliShell() {
           </div>
         ) : (
           page
+        )}
+        {!loading && bootstrapError && publications.length === 0 && clean === '/' && (
+          <div className="mx-auto max-w-[1440px] px-6 md:px-12 pb-16 text-center text-[13px] text-[#626268] dark:text-[#A19D97]">
+            Live catalog data will appear here once the backend API is connected.
+          </div>
         )}
       </main>
       <Footer />

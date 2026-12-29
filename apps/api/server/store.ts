@@ -82,21 +82,20 @@ const DATA_DIR = path.resolve(
 );
 const DATA_FILE = path.join(DATA_DIR, 'aqili-store.json');
 
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-}
+import {
+  hashPassword,
+  makeInitials,
+  newUuid,
+  verifyPassword,
+} from './crypto-utils.ts';
+import { isPostgresConfigured } from '../database/index.ts';
+import {
+  getLastPgLoadedAt,
+  loadDbFromPostgres,
+  syncDbToPostgres,
+} from './pg-store.ts';
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, keyHex] = parts;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const storedBuf = Buffer.from(keyHex, 'hex');
-  if (derived.length !== storedBuf.length) return false;
-  return crypto.timingSafeEqual(derived, storedBuf);
-}
+export { hashPassword, makeInitials, newUuid, verifyPassword };
 
 export function toPublicUser(u: StoredUser): PublicUser {
   const { passwordHash: _ignored, ...rest } = u;
@@ -111,13 +110,6 @@ export function slugify(input: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 80);
-}
-
-export function makeInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'AQ';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
 }
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
@@ -308,7 +300,7 @@ export function createSeedDatabase(): AqiliDatabase {
       publishedAt: daysAgo(62),
       pages: 268,
       totalDurationSec: 5400,
-      coverUrl: '/src/assets/images/cover_savannah_echoes_1798389409787.jpg',
+      coverUrl: '/images/cover_savannah_echoes_1798389409787.jpg',
       coverTheme: { bg: '#374247', fg: '#F4F5F6', accent: '#F4B49C', style: 'minimal' },
       priceUsdCents: 1199,
       priceKesCents: 155000,
@@ -380,7 +372,7 @@ export function createSeedDatabase(): AqiliDatabase {
       publishedAt: daysAgo(28),
       pages: 342,
       totalDurationSec: 7380,
-      coverUrl: '/src/assets/images/cover_crimson_horizon_1798389408897.jpg',
+      coverUrl: '/images/cover_crimson_horizon_1798389408897.jpg',
       coverTheme: { bg: '#7A0B18', fg: '#FFFFFF', accent: '#F4B49C', style: 'editorial' },
       priceUsdCents: 1499,
       priceKesCents: 193500,
@@ -452,7 +444,7 @@ export function createSeedDatabase(): AqiliDatabase {
       publishedAt: daysAgo(90),
       pages: 294,
       totalDurationSec: 0,
-      coverUrl: '/src/assets/images/cover_olive_wisdom_1798389409928.jpg',
+      coverUrl: '/images/cover_olive_wisdom_1798389409928.jpg',
       coverTheme: { bg: '#475234', fg: '#F4F1E8', accent: '#C8AE6B', style: 'serif' },
       priceUsdCents: 999,
       priceKesCents: 129000,
@@ -510,7 +502,7 @@ export function createSeedDatabase(): AqiliDatabase {
       edition: 'Studio Binaural Edition',
       publishedAt: daysAgo(18),
       totalDurationSec: 4620,
-      coverUrl: '/src/assets/images/cover_teal_pulse_1798389409679.jpg',
+      coverUrl: '/images/cover_teal_pulse_1798389409679.jpg',
       coverTheme: { bg: '#73B9B3', fg: '#14201F', accent: '#E07A5F', style: 'arch' },
       priceUsdCents: 899,
       priceKesCents: 116000,
@@ -581,7 +573,7 @@ export function createSeedDatabase(): AqiliDatabase {
       publishedAt: daysAgo(40),
       pages: 214,
       totalDurationSec: 4980,
-      coverUrl: '/src/assets/images/cover_nairobi_midnight_1798389411252.jpg',
+      coverUrl: '/images/cover_nairobi_midnight_1798389411252.jpg',
       coverTheme: { bg: '#1D2940', fg: '#F7EDE2', accent: '#F4B49C', style: 'editorial' },
       priceUsdCents: 1099,
       priceKesCents: 142000,
@@ -639,7 +631,7 @@ export function createSeedDatabase(): AqiliDatabase {
       edition: 'Open AQILI Monograph',
       publishedAt: daysAgo(75),
       pages: 148,
-      coverUrl: '/src/assets/images/cover_quiet_craft_1798389410709.jpg',
+      coverUrl: '/images/cover_quiet_craft_1798389410709.jpg',
       coverTheme: { bg: '#E6DFD3', fg: '#1F1D1A', accent: '#B85134', style: 'minimal' },
       priceUsdCents: 0,
       priceKesCents: 0,
@@ -1570,6 +1562,64 @@ export function createSeedDatabase(): AqiliDatabase {
 }
 
 let dbCache: AqiliDatabase | null = null;
+let dbDirty = false;
+let loadPromise: Promise<AqiliDatabase> | null = null;
+let flushPromise: Promise<void> | null = null;
+
+export function isPostgresStoreMode(): boolean {
+  if (process.env.AQILI_STORE_DRIVER === 'json') return false;
+  if (process.env.AQILI_STORE_DRIVER === 'postgres') return true;
+  return isPostgresConfigured();
+}
+
+export async function ensureStoreReady(options: { forceRefresh?: boolean; maxAgeMs?: number } = {}): Promise<AqiliDatabase> {
+  if (!isPostgresStoreMode()) {
+    return getDb();
+  }
+  if (flushPromise) {
+    await flushPromise;
+  }
+  const maxAgeMs = options.maxAgeMs ?? 5000;
+  const stale = !dbCache || Date.now() - getLastPgLoadedAt() > maxAgeMs;
+  if (!options.forceRefresh && !stale && dbCache) {
+    return dbCache;
+  }
+  if (loadPromise) return loadPromise;
+  loadPromise = loadDbFromPostgres()
+    .then((loaded) => {
+      dbCache = loaded;
+      dbDirty = false;
+      return loaded;
+    })
+    .finally(() => {
+      loadPromise = null;
+    });
+  return loadPromise;
+}
+
+export async function flushDb(): Promise<void> {
+  if (!isPostgresStoreMode()) return;
+  if (!dbDirty || !dbCache) return;
+  if (flushPromise) {
+    await flushPromise;
+    if (!dbDirty || !dbCache) return;
+  }
+  const snapshotDb = dbCache;
+  dbDirty = false;
+  flushPromise = syncDbToPostgres(snapshotDb)
+    .catch((err) => {
+      dbDirty = true;
+      throw err;
+    })
+    .finally(() => {
+      flushPromise = null;
+    });
+  await flushPromise;
+}
+
+export function hasPendingDbWrite(): boolean {
+  return dbDirty;
+}
 
 function hydrateDbDefaults(db: AqiliDatabase): AqiliDatabase {
   if (!Array.isArray(db.readerPremiumSubscriptions)) {
@@ -1810,7 +1860,7 @@ function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
   }
 
   db.users.unshift({
-    id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+    id: newUuid(),
     email,
     name,
     initials: makeInitials(name),
@@ -1827,6 +1877,12 @@ function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
 
 export function getDb(): AqiliDatabase {
   if (dbCache) return dbCache;
+  if (isPostgresStoreMode()) {
+    throw new Error('[store] PostgreSQL store is not initialized yet. Await ensureStoreReady() before handling requests.');
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.AQILI_STORE_DRIVER !== 'json') {
+    throw new Error('DATABASE_URL must be configured in production.');
+  }
   let storeExists = fs.existsSync(DATA_FILE);
   try {
     if (storeExists) {
@@ -1919,6 +1975,10 @@ export function buildAwardsWithResults(userId?: string): AwardWithResults[] {
 
 export function saveDb(): void {
   if (!dbCache) return;
+  if (isPostgresStoreMode()) {
+    dbDirty = true;
+    return;
+  }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = `${DATA_FILE}.tmp`;
@@ -1939,7 +1999,7 @@ export function addAuditLog(
 ): void {
   const db = getDb();
   db.auditLogs.unshift({
-    id: `aud_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.roles.includes('super_admin') ? 'super_admin' : actor.roles[0],
@@ -1960,7 +2020,7 @@ export function pushNotification(
 ): void {
   const db = getDb();
   db.notifications.unshift({
-    id: `not_${crypto.randomBytes(5).toString('hex')}`,
+    id: newUuid(),
     userId,
     title,
     body,

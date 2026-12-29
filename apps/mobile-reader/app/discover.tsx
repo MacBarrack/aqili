@@ -105,9 +105,23 @@ export default function DiscoverScreen() {
   }
 
   useEffect(() => {
-    if (!requestedPublicationId || !publications.length || selected?.id === requestedPublicationId) return;
-    const publication = publications.find((item) => item.id === requestedPublicationId);
-    if (publication) void openPublication(publication);
+    if (!requestedPublicationId || selected?.id === requestedPublicationId) return;
+    const match = publications.find((item) => item.id === requestedPublicationId);
+    if (match) {
+      void openPublication(match);
+      return;
+    }
+    let cancelled = false;
+    apiRequest<{ publications: Publication[] }>('/publications')
+      .then((res) => {
+        if (cancelled) return;
+        const found = res.publications.find((item) => item.id === requestedPublicationId);
+        if (found) void openPublication(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [requestedPublicationId, publications, selected?.id]);
 
   async function addFreePublication() {
@@ -201,7 +215,14 @@ export default function DiscoverScreen() {
           })}
         </ScrollView>
         {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
-        {loadError ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 14 }}>{loadError}</Text> : null}
+        {loadError ? (
+          <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text accessibilityRole="alert" style={{ color: '#F4B49C', flex: 1 }}>{loadError}</Text>
+            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setQuery((q) => q); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#F4B49C' }}>
+              <Text style={{ color: '#F4B49C', fontWeight: '700', fontSize: 12 }}>Dismiss</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {!loading && !loadError && publications.length === 0 ? <Text style={{ color: '#A19D97' }}>No publications match this search.</Text> : null}
         {publications.map((publication) => (
           <View key={publication.id} style={{ minHeight: 98, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
