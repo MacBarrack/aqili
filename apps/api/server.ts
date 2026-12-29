@@ -672,6 +672,16 @@ api.use(async (req, res, next) => {
     res.status(503).json({ error: `The API service is misconfigured: ${TOKEN_SECRET_ERROR}` });
     return;
   }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !isPostgresStoreMode() &&
+    process.env.AQILI_STORE_DRIVER !== 'json'
+  ) {
+    res.status(503).json({
+      error: 'The API service is misconfigured: DATABASE_URL must be configured in production.',
+    });
+    return;
+  }
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
   try {
     await ensureStoreReady({ forceRefresh: isMutation, maxAgeMs: 5000 });
@@ -709,7 +719,9 @@ api.use(async (req, res, next) => {
 async function handleHealth(_req: Request, res: Response) {
   const postgres = await checkPostgresConnection();
   const pgMode = isPostgresStoreMode();
-  const healthy = (!pgMode || postgres.ok) && !TOKEN_SECRET_ERROR;
+  const dbMissingInProd =
+    process.env.NODE_ENV === 'production' && !pgMode && process.env.AQILI_STORE_DRIVER !== 'json';
+  const healthy = (!pgMode || postgres.ok) && !TOKEN_SECRET_ERROR && !dbMissingInProd;
   res.status(healthy ? 200 : 503).json({
     ok: healthy,
     storeMode: pgMode ? 'postgres' : 'json',
