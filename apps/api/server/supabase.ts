@@ -9,8 +9,9 @@ export function isDatabaseConfigured(): boolean {
   const value = process.env.DATABASE_URL?.trim();
   return Boolean(
     value &&
-      value.startsWith('postgresql://') &&
-      !value.includes('PASSWORD') &&
-      !value.includes('HOST')
+      (value.startsWith('postgresql://') || value.startsWith('postgres://')) &&
+      !value.includes('[YOUR-PASSWORD]') &&
+      !value.includes('PASSWORD@') &&
+      !value.includes('@HOST')
   );
 }

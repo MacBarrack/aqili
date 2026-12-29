@@ -47,7 +47,7 @@ export function ensureUuid(value: string): string {
 export function getSql(): Sql {
   if (sqlClient) return sqlClient;
   const url = process.env.DATABASE_URL?.trim();
-  if (!url || !url.startsWith('postgresql://')) {
+  if (!url || (!url.startsWith('postgresql://') && !url.startsWith('postgres://'))) {
     throw new Error('DATABASE_URL must be configured with a PostgreSQL connection string.');
   }
   const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);

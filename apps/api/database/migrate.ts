@@ -39,7 +39,7 @@ if (migrationNames.length === 0) {
 }
 
 const connectionString = process.env.DATABASE_URL?.trim();
-if (!connectionString || !connectionString.startsWith('postgresql://')) {
+if (!connectionString || (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://'))) {
   throw new Error('DATABASE_URL must contain a PostgreSQL connection string.');
 }
 

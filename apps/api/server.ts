@@ -507,52 +507,68 @@ async function attachOptionalAuth(req: AuthedRequest, _res: Response, next: Next
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = await extractUser(req);
-  if (!user) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
+  try {
+    const user = await extractUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.user = user;
-  next();
 }
 
 async function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = await extractUser(req);
-  if (!user) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
+  try {
+    const user = await extractUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!isAdminRole(user.roles)) {
+      res.status(403).json({ error: 'Administrator access required.' });
+      return;
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (!isAdminRole(user.roles)) {
-    res.status(403).json({ error: 'Administrator access required.' });
-    return;
-  }
-  req.user = user;
-  next();
 }
 
 async function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = await extractUser(req);
-  if (!user) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
+  try {
+    const user = await extractUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!user.roles.includes('super_admin')) {
+      res.status(403).json({ error: 'Super Administrator role required for this action.' });
+      return;
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (!user.roles.includes('super_admin')) {
-    res.status(403).json({ error: 'Super Administrator role required for this action.' });
-    return;
-  }
-  req.user = user;
-  next();
 }
 
 function rateLimit(prefix: string, limit: number, windowSec: number) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const result = await checkRateLimit(`${prefix}:${ip}`, limit, windowSec);
-    if (!result.allowed) {
-      res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
-      return;
+    try {
+      const ip = req.ip || req.socket.remoteAddress || 'unknown';
+      const result = await checkRateLimit(`${prefix}:${ip}`, limit, windowSec);
+      if (!result.allowed) {
+        res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
     }
-    next();
   };
 }
 
@@ -716,6 +732,9 @@ async function handleHealth(_req: Request, res: Response) {
 
 app.get('/', (_req, res) => {
   res.json({ service: 'aqili-api', ok: true, health: '/api/v1/health' });
+});
+app.get('/favicon.ico', (_req, res) => {
+  res.status(204).end();
 });
 app.get('/health', handleHealth);
 api.get('/health', handleHealth);

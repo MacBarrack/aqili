@@ -4,7 +4,7 @@ import postgres from 'postgres';
 dotenv.config({ path: ['.env.local', '.env'] });
 
 const databaseUrl = process.env.DATABASE_URL?.trim();
-if (!databaseUrl || !databaseUrl.startsWith('postgresql://')) {
+if (!databaseUrl || (!databaseUrl.startsWith('postgresql://') && !databaseUrl.startsWith('postgres://'))) {
   console.error('Database inspection blocked: DATABASE_URL is not configured.');
   process.exitCode = 2;
 } else {

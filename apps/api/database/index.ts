@@ -4,13 +4,19 @@ import * as schema from './schema.ts';
 
 let pgDb: PostgresJsDatabase<typeof schema> | null = null;
 
+export function isPostgresUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  return value.startsWith('postgresql://') || value.startsWith('postgres://');
+}
+
 export function isPostgresConfigured(): boolean {
   const value = process.env.DATABASE_URL?.trim();
   return Boolean(
     value &&
-      !value.includes('PASSWORD') &&
-      !value.includes('HOST') &&
-      value.startsWith('postgresql://')
+      isPostgresUrl(value) &&
+      !value.includes('[YOUR-PASSWORD]') &&
+      !value.includes('PASSWORD@') &&
+      !value.includes('@HOST')
   );
 }
 
@@ -33,19 +39,23 @@ export function getPgDb(): PostgresJsDatabase<typeof schema> | null {
 
 export async function checkPostgresConnection(): Promise<{ ok: boolean; error?: string }> {
   if (!isPostgresConfigured()) return { ok: false, error: 'DATABASE_URL is not configured.' };
+  let sql: ReturnType<typeof postgres> | null = null;
   try {
-    const sql = postgres(process.env.DATABASE_URL!.trim(), {
+    sql = postgres(process.env.DATABASE_URL!.trim(), {
       max: 1,
       connect_timeout: 5,
       prepare: false,
     });
     await sql`select 1 as ok`;
-    await sql.end({ timeout: 5 });
     return { ok: true };
   } catch (error) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : 'Unable to connect to PostgreSQL.',
     };
+  } finally {
+    if (sql) {
+      await sql.end({ timeout: 3 }).catch(() => {});
+    }
   }
 }
