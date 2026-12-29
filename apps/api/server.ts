@@ -690,7 +690,7 @@ api.use(async (req, res, next) => {
 });
 
 // ---------- HEALTH / ENV READINESS (booleans only, never exposes secrets) ----------
-api.get('/health', async (_req, res) => {
+async function handleHealth(_req: Request, res: Response) {
   const postgres = await checkPostgresConnection();
   const pgMode = isPostgresStoreMode();
   const healthy = (!pgMode || postgres.ok) && !TOKEN_SECRET_ERROR;
@@ -712,7 +712,13 @@ api.get('/health', async (_req, res) => {
       sessionSecretConfigured: !TOKEN_SECRET_ERROR && isConfiguredEnvValue(process.env.SESSION_SECRET),
     },
   });
+}
+
+app.get('/', (_req, res) => {
+  res.json({ service: 'aqili-api', ok: true, health: '/api/v1/health' });
 });
+app.get('/health', handleHealth);
+api.get('/health', handleHealth);
 
 // ---------- BOOTSTRAP / PUBLIC MARKETPLACE (Redis-cached) ----------
 api.get('/bootstrap', async (_req, res, next) => {
