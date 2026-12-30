@@ -22,9 +22,11 @@ import {
   MessageSquare,
   Moon,
   Pencil,
+  PenTool,
   Plus,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -33,6 +35,7 @@ import {
   X,
 } from 'lucide-react';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
+import { PasswordInput } from '../components/PasswordInput.tsx';
 import {
   BOOK_CATEGORIES,
   formatMoney,
@@ -145,24 +148,53 @@ function formatPaymentLabel(method: string): string {
   }
 }
 
-function IsolatedWriterGate({
-  title,
-  body,
-  actionLabel,
-  onAction,
-}: {
-  title: string;
-  body: string;
-  actionLabel: string;
-  onAction: () => void;
-}) {
-  const { navigate, theme, toggleTheme } = useAqili();
+/**
+ * Dedicated Writer Studio sign-in & creator sign-up screen mirroring PrivateAdminSignIn style.
+ * Kept separate from Admin and public Reader auth pages.
+ */
+function PrivateWriterSignIn() {
+  const { login, register, navigate, theme, toggleTheme, toast } = useAqili();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        const signedIn = await login(email.trim(), password);
+        toast('Signed in to Writer Studio', 'success');
+        if (!signedIn.roles.includes('writer')) {
+          navigate('/writer');
+        }
+      } else {
+        await register({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          activateWriter: true,
+        });
+        toast('Writer Studio account created', 'success');
+        navigate('/writer');
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Authentication failed. Please check your details.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F4F5F8] dark:bg-[#0C0C10] text-[#18191D] dark:text-[#F4F3F0] p-5">
-      <div className="w-full max-w-[460px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
+      <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
         <div
           className="h-24 p-6 flex items-start justify-between"
-          style={{ background: 'linear-gradient(135deg, #2b3556 0%, #6b638f 55%, #f4b49c 100%)' }}
+          style={{ background: 'linear-gradient(135deg, #1b2845 0%, #4a4e7a 56%, #cf6a50 100%)' }}
         >
           <AqiliLogo variant="full" size="sm" />
           <button
@@ -174,26 +206,229 @@ function IsolatedWriterGate({
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
-        <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5 text-center">
-          <div className="space-y-2">
-            <h1 className="text-[24px] font-extrabold tracking-tight">{title}</h1>
-            <p className="text-[13.5px] text-[#6C707A] dark:text-[#9E9AA4]">{body}</p>
+
+        <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+              <PenTool className="h-3.5 w-3.5" />
+              <span>Writer Studio · Creator Auth</span>
+            </div>
+            <h1 className="text-[24px] font-extrabold tracking-tight">
+              {mode === 'login' ? 'Author Sign In' : 'Create Writer Account'}
+            </h1>
+            <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+              Publish ebooks and audiobooks, launch discount offers, track analytics, and receive Paystack payouts.
+            </p>
           </div>
+
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F4F5F8] dark:bg-[#1E1E26] border border-[#E6E8EF] dark:border-[#2A2A34]">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setErrorMsg('');
+              }}
+              className={`h-9 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                mode === 'login'
+                  ? 'bg-white dark:bg-[#141418] text-[#18191D] dark:text-white shadow-sm'
+                  : 'text-[#6C707A] dark:text-[#9E9AA4]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setErrorMsg('');
+              }}
+              className={`h-9 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                mode === 'register'
+                  ? 'bg-white dark:bg-[#141418] text-[#18191D] dark:text-white shadow-sm'
+                  : 'text-[#6C707A] dark:text-[#9E9AA4]'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {errorMsg && (
+            <div className="rounded-xl p-3.5 card-tint-rose text-[12.5px] font-medium text-[#8D3D4A] dark:text-[#F4B2BF]">
+              {errorMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'register' && (
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Author / Pen Name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your full name or pen name"
+                  className={inputCls}
+                />
+              </div>
+            )}
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Writer Email</label>
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="author@domain.com"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Password</label>
+              <PasswordInput
+                required
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'login' ? 'Enter password' : 'Minimum 8 characters'}
+                inputClassName={`${inputCls} pr-11`}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {busy
+                ? 'Please wait...'
+                : mode === 'login'
+                  ? 'Sign In to Writer Studio'
+                  : 'Create Writer Account'}
+            </button>
+          </form>
+
+          <div className="pt-4 border-t border-[#ECEEF3] dark:border-[#23232A] flex items-center justify-between text-[12px]">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white font-medium cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Visit Public Page</span>
+            </button>
+            <span className="text-[#9296A1] font-mono-num">RBAC &amp; Human-Authored</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Matching Admin-style opt-in card letting an authenticated Reader toggle "Become a Writer" by choice.
+ */
+function BecomeWriterToggleCard({
+  email,
+  trialDays,
+  onActivate,
+}: {
+  email: string;
+  trialDays: number;
+  onActivate: () => Promise<void>;
+}) {
+  const { navigate, theme, toggleTheme } = useAqili();
+  const [optedIn, setOptedIn] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const handleConfirm = async () => {
+    setBusy(true);
+    try {
+      await onActivate();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#F4F5F8] dark:bg-[#0C0C10] text-[#18191D] dark:text-[#F4F3F0] p-5">
+      <div className="w-full max-w-[460px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
+        <div
+          className="h-24 p-6 flex items-start justify-between"
+          style={{ background: 'linear-gradient(135deg, #1b2845 0%, #4a4e7a 56%, #cf6a50 100%)' }}
+        >
+          <AqiliLogo variant="full" size="sm" />
           <button
             type="button"
-            onClick={onAction}
-            className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold cursor-pointer"
+            onClick={toggleTheme}
+            className="h-8 w-8 rounded-xl bg-white/15 text-white hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            aria-label="Toggle theme"
           >
-            {actionLabel}
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
+        </div>
+
+        <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Optional Role Toggle</span>
+            </div>
+            <h1 className="text-[24px] font-extrabold tracking-tight">Become a Writer</h1>
+            <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+              You are signed in as <strong>{email}</strong>. Enable Writer Studio anytime—your existing Reader library and roles remain intact.
+            </p>
+          </div>
+
           <button
             type="button"
-            onClick={() => navigate('/')}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
+            onClick={() => setOptedIn((prev) => !prev)}
+            role="switch"
+            aria-checked={optedIn}
+            className="w-full p-4 rounded-2xl border border-[#E6E8EF] dark:border-[#2A2A34] bg-[#F8F9FB] dark:bg-[#1D1D24] flex items-center justify-between gap-4 text-left cursor-pointer"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>Go to Public Site</span>
+            <div>
+              <div className="text-[13.5px] font-bold">Enable Writer Studio ({trialDays}-day free trial)</div>
+              <div className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">Publish human-authored books &amp; audiobooks</div>
+            </div>
+            <span
+              className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                optedIn ? 'bg-[#CF432E] justify-end' : 'bg-[#C9CCD6] dark:bg-[#3A3A46] justify-start'
+              }`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow" />
+            </span>
           </button>
+
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={!optedIn || busy}
+              onClick={() => void handleConfirm()}
+              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {busy ? 'Activating Writer Studio...' : 'Activate Writer Studio'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/reader')}
+              className="w-full h-10 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] text-[12.5px] font-semibold cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#1E1E26]"
+            >
+              Stay in Reader Portal
+            </button>
+          </div>
+
+          <div className="pt-4 border-t border-[#ECEEF3] dark:border-[#23232A] flex items-center justify-between text-[12px]">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white font-medium cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Visit Public Page</span>
+            </button>
+            <span className="text-[#9296A1] font-mono-num">Same Email Supported</span>
+          </div>
         </div>
       </div>
     </div>
@@ -346,23 +581,18 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
   }, [selectedOfferPub, offerType, offerValue]);
 
   if (!user) {
-    return (
-      <IsolatedWriterGate
-        title="Sign in to Writer Studio"
-        body="Publish ebooks and audiobooks, launch promotions, track readership analytics, and manage Paystack payouts."
-        actionLabel="Sign In"
-        onAction={() => navigate('/login')}
-      />
-    );
+    return <PrivateWriterSignIn />;
   }
 
   if (!isWriter) {
     return (
-      <IsolatedWriterGate
-        title="Activate your Writer Studio"
-        body={`Keep using your existing AQILI account—no second login needed. Start with a ${settings.defaultTrialDays}-day free trial to publish ebooks and audiobooks.`}
-        actionLabel={`Start ${settings.defaultTrialDays}-Day Free Trial`}
-        onAction={() => void activateWriter().then(() => loadDashboard())}
+      <BecomeWriterToggleCard
+        email={user.email}
+        trialDays={settings.defaultTrialDays}
+        onActivate={async () => {
+          await activateWriter();
+          await loadDashboard();
+        }}
       />
     );
   }

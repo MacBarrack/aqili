@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ReaderLogin } from '../components/ReaderLogin';
+import { PasswordField } from '../components/PasswordField';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { useReaderAuth } from '../context/AuthContext';
 import { apiRequest, type ReaderUser } from '../lib/api';
 import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
@@ -46,6 +48,7 @@ const inputStyle = {
 };
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { user, ready, updateUser, logout } = useReaderAuth();
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
@@ -60,8 +63,6 @@ export default function ProfileScreen() {
   });
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -198,10 +199,31 @@ export default function ProfileScreen() {
         ) : null}
         {user ? (
           <>
-            <Text style={{ color: colors.textMuted, marginBottom: 18 }}>{user.email}</Text>
+            <Text style={{ color: colors.textMuted, marginBottom: 6 }}>{user.email}</Text>
+            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 16 }}>
+              Roles: {user.roles.map((r) => r.replace(/_/g, ' ')).join(' · ')}
+            </Text>
             {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} /> : null}
-            {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: 14 }}>{error}</Text> : null}
+            {error ? <ErrorBanner message={error} onRetry={() => void loadProfile()} /> : null}
             {notice ? <Text style={{ color: colors.success, marginBottom: 12, fontWeight: '600' }}>{notice}</Text> : null}
+
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
+              {[
+                { label: 'Awards', icon: 'trophy-outline' as const, route: '/awards' as const },
+                { label: 'Advertise', icon: 'megaphone-outline' as const, route: '/advertise' as const },
+                { label: 'Support', icon: 'help-buoy-outline' as const, route: '/support' as const },
+              ].map((item) => (
+                <Pressable
+                  key={item.label}
+                  accessibilityRole="button"
+                  onPress={() => router.push(item.route)}
+                  style={{ flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 3 }}
+                >
+                  <Ionicons name={item.icon} size={16} color={colors.accent} />
+                  <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '700' }}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
 
             <Text style={{ color: colors.text, fontWeight: '700' }}>Name</Text>
             <TextInput value={name} onChangeText={setName} maxLength={80} style={inputStyle} />
@@ -260,18 +282,8 @@ export default function ProfileScreen() {
             </Pressable>
 
             <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 8 }}>Security &amp; Password</Text>
-            <View style={{ height: 48, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-              <TextInput value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry={!showCurrentPw} placeholder="Current password" placeholderTextColor={colors.iconMuted} style={{ flex: 1, color: colors.text, paddingHorizontal: 12 }} />
-              <Pressable accessibilityRole="button" accessibilityLabel={showCurrentPw ? 'Hide password' : 'Show password'} onPress={() => setShowCurrentPw((p) => !p)} style={{ paddingHorizontal: 12 }}>
-                <Ionicons name={showCurrentPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-              </Pressable>
-            </View>
-            <View style={{ height: 48, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-              <TextInput value={newPassword} onChangeText={setNewPassword} secureTextEntry={!showNewPw} placeholder="New password (min 8 chars)" placeholderTextColor={colors.iconMuted} style={{ flex: 1, color: colors.text, paddingHorizontal: 12 }} />
-              <Pressable accessibilityRole="button" accessibilityLabel={showNewPw ? 'Hide password' : 'Show password'} onPress={() => setShowNewPw((p) => !p)} style={{ paddingHorizontal: 12 }}>
-                <Ionicons name={showNewPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
-              </Pressable>
-            </View>
+            <PasswordField value={currentPassword} onChangeText={setCurrentPassword} placeholder="Current password" containerStyle={{ marginBottom: 10 }} />
+            <PasswordField value={newPassword} onChangeText={setNewPassword} placeholder="New password (min 8 chars)" containerStyle={{ marginBottom: 12 }} />
             <Pressable accessibilityRole="button" disabled={savingPw} onPress={() => void updatePassword()} style={{ minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', opacity: savingPw ? 0.6 : 1 }}>
               {savingPw ? <ActivityIndicator color={colors.accent} /> : <Text style={{ color: colors.accent, fontWeight: '800' }}>Update Password</Text>}
             </Pressable>

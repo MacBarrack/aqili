@@ -28,6 +28,9 @@ export default function Layout() {
         <Tabs.Screen name="discover" options={{ title: "Discover", tabBarIcon: ({ color, size }) => <Ionicons name="compass" size={size} color={color} /> }} />
         <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: ({ color, size }) => <Ionicons name="library" size={size} color={color} /> }} />
         <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
+        <Tabs.Screen name="awards" options={{ href: null }} />
+        <Tabs.Screen name="advertise" options={{ href: null }} />
+        <Tabs.Screen name="support" options={{ href: null }} />
       </Tabs>
     </ReaderAuthProvider>
   );

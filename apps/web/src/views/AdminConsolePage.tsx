@@ -24,6 +24,7 @@ import {
   ExternalLink,
   FileText,
   Flag,
+  Handshake,
   LayoutDashboard,
   Lock,
   Megaphone,
@@ -52,6 +53,7 @@ import {
   type ModerationReport,
   type MonetizationApplication,
   type PackagePlan,
+  type PartnerApplication,
   type PayoutRequest,
   type PlatformSettings,
   type Publication,
@@ -78,6 +80,8 @@ import {
   type ChartConfig,
 } from '../components/ui/chart.tsx';
 import {
+  ConsoleDrawer,
+  ConsoleModal,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -134,6 +138,7 @@ interface AdminOverviewData {
     pendingMonetization?: number;
     activeAdCampaigns?: number;
     pendingAdCampaigns?: number;
+    pendingPartners?: number;
     flaggedAiCount?: number;
     copyrightStruckCount?: number;
   };
@@ -151,6 +156,7 @@ interface AdminOverviewData {
   adPlans: AdPricingPlan[];
   adCampaigns: AdCampaign[];
   monetizationApplications: MonetizationApplication[];
+  partnerApplications?: PartnerApplication[];
   newsletterSubscribers: { email: string; subscribedAt: string }[];
   auditLogs: AuditLog[];
   settings: PlatformSettings;
@@ -455,7 +461,7 @@ function PrivateAdminSignIn() {
               className="inline-flex items-center gap-1.5 text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white font-medium cursor-pointer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              <span>Go to Public Site</span>
+              <span>Visit Public Page</span>
             </button>
             <span className="text-[#9296A1] font-mono-num">RBAC Protected</span>
           </div>
@@ -519,6 +525,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [revokeReason, setRevokeReason] = useState('Repeated copyright violation or AI-generated content');
   const [revokeUnpublishAll, setRevokeUnpublishAll] = useState(true);
   const [revokingBusy, setRevokingBusy] = useState(false);
+
+  // Partner verification drawer & live awards popup
+  const [reviewingPartner, setReviewingPartner] = useState<PartnerApplication | null>(null);
+  const [partnerReviewNote, setPartnerReviewNote] = useState('');
+  const [partnerReviewBusy, setPartnerReviewBusy] = useState(false);
+  const [awardsPreviewOpen, setAwardsPreviewOpen] = useState(false);
 
   // Global settings
   const [platformName, setPlatformName] = useState('AQILI');
@@ -935,6 +947,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
     { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
     { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
+    { key: 'partners', label: 'Partners', icon: Handshake, to: '/admin/partners', badge: data?.metrics.pendingPartners || 0 },
     { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
     { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
     { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
@@ -1868,10 +1881,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/awards')}
+                  onClick={() => setAwardsPreviewOpen(true)}
                   className="h-9 px-4 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" /> View Public Awards Page
+                  <Trophy className="h-3.5 w-3.5" /> Live Standings Popup
                 </button>
               </div>
 
@@ -2630,6 +2643,93 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             />
           )}
 
+          {section === 'partners' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-[26px] font-bold tracking-tight">Partner Verification Applications</h1>
+                  <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                    Review multi-step partner submissions before granting official AQILI partner status.
+                  </p>
+                </div>
+                <span className="px-3 py-1.5 rounded-xl bg-[#FFF2EC] dark:bg-[#2A1914] text-[#CF432E] dark:text-[#F4B49C] text-[12px] font-bold">
+                  {data.metrics.pendingPartners || 0} pending review
+                </span>
+              </div>
+
+              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
+                      <th className="py-3 px-4">Organization</th>
+                      <th className="py-3 px-4">Type</th>
+                      <th className="py-3 px-4">Applicant</th>
+                      <th className="py-3 px-4">Country</th>
+                      <th className="py-3 px-4">Masked IDs</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
+                    {!(data.partnerApplications || []).length ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-[#6C707A]">
+                          No partner applications submitted yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      (data.partnerApplications || []).map((app) => (
+                        <tr key={app.id}>
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold">{app.organizationName}</div>
+                            <div className="text-[11.5px] text-[#6C707A] truncate max-w-[200px]">{app.websiteUrl}</div>
+                          </td>
+                          <td className="py-3.5 px-4 capitalize text-[12px]">{app.partnershipType.replace(/_/g, ' ')}</td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-medium">{app.applicantName}</div>
+                            <div className="text-[11.5px] text-[#6C707A]">{app.applicantEmail}</div>
+                          </td>
+                          <td className="py-3.5 px-4 text-[12.5px]">{app.country}</td>
+                          <td className="py-3.5 px-4 font-mono-num text-[11.5px] text-[#6C707A]">
+                            <div>Reg: {app.registrationIdLast4 ? `•••• ${app.registrationIdLast4}` : '—'}</div>
+                            <div>Tax: {app.taxIdLast4 ? `•••• ${app.taxIdLast4}` : '—'}</div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold capitalize ${
+                                app.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : app.status === 'rejected'
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : app.status === 'changes_requested'
+                                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                      : 'bg-[#F2F3F7] text-[#3F434D] dark:bg-[#22222A] dark:text-[#D4D4D8]'
+                              }`}
+                            >
+                              {app.status.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewingPartner(app);
+                                setPartnerReviewNote(app.reviewNote || '');
+                              }}
+                              className="h-8 px-3.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer"
+                            >
+                              Review
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {section === 'audit-logs' && (
             <div className="space-y-6">
               <h1 className="text-[26px] font-bold tracking-tight">Administrative Audit Trail ({filteredAudits.length})</h1>
@@ -2833,6 +2933,156 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           </form>
         </div>
       )}
+      {/* Partner Verification Drawer */}
+      <ConsoleDrawer
+        open={Boolean(reviewingPartner)}
+        onClose={() => setReviewingPartner(null)}
+        eyebrow="Partner Verification"
+        title={reviewingPartner?.organizationName || ''}
+        subtitle={reviewingPartner ? `${reviewingPartner.applicantName} · ${reviewingPartner.applicantEmail}` : undefined}
+        widthClass="max-w-lg"
+      >
+        {reviewingPartner && (
+          <div className="space-y-5 text-[13px]">
+            <div className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-4 space-y-2">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6C707A]">Partnership Type</span>
+                <span className="font-semibold capitalize">{reviewingPartner.partnershipType.replace(/_/g, ' ')}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6C707A]">Website</span>
+                <span className="font-mono-num text-[12px] truncate max-w-[240px]">{reviewingPartner.websiteUrl}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6C707A]">Country / Regions</span>
+                <span className="font-medium">{reviewingPartner.country} · {reviewingPartner.regionsServed}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6C707A]">Estimated Audience</span>
+                <span className="font-medium">{reviewingPartner.audienceSize || 'Not specified'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6C707A]">Reg. ID / Tax ID</span>
+                <span className="font-mono-num text-[12px]">
+                  {reviewingPartner.registrationIdLast4 ? `•••• ${reviewingPartner.registrationIdLast4}` : '—'} / {reviewingPartner.taxIdLast4 ? `•••• ${reviewingPartner.taxIdLast4}` : '—'}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#6C707A]">Proposal Summary</div>
+              <p className="rounded-xl bg-[#F6F7FA] dark:bg-[#1A1A22] p-3.5 leading-relaxed">
+                {reviewingPartner.proposalSummary}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-[11.5px]">
+              <span className={`px-2.5 py-1 rounded-md font-semibold ${reviewingPartner.authenticityDeclaration ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-800'}`}>
+                Human-Authored Policy {reviewingPartner.authenticityDeclaration ? 'Accepted' : 'Missing'}
+              </span>
+              <span className={`px-2.5 py-1 rounded-md font-semibold ${reviewingPartner.termsDeclaration ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-800'}`}>
+                Partner Terms {reviewingPartner.termsDeclaration ? 'Accepted' : 'Missing'}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold mb-1.5">Reviewer Note (sent to applicant)</label>
+              <textarea
+                rows={3}
+                value={partnerReviewNote}
+                onChange={(e) => setPartnerReviewNote(e.target.value)}
+                placeholder="Include verification feedback, onboarding next steps, or requested documents..."
+                className="w-full rounded-xl border border-[#DCE0E8] dark:border-[#26262F] bg-white dark:bg-[#0C0C10] p-3 text-[13px]"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2">
+              {(['approved', 'changes_requested', 'rejected'] as const).map((nextStatus) => (
+                <button
+                  key={nextStatus}
+                  type="button"
+                  disabled={partnerReviewBusy}
+                  onClick={async () => {
+                    setPartnerReviewBusy(true);
+                    try {
+                      await apiFetch(`/admin/partners/${reviewingPartner.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                          status: nextStatus,
+                          reviewNote: partnerReviewNote.trim(),
+                        }),
+                      });
+                      setReviewingPartner(null);
+                      await load();
+                      toast(`Partner application marked ${nextStatus.replace(/_/g, ' ')}`, 'success');
+                    } catch (err) {
+                      toast(err instanceof Error ? err.message : 'Unable to update application', 'error');
+                    } finally {
+                      setPartnerReviewBusy(false);
+                    }
+                  }}
+                  className={`h-10 rounded-xl text-[12px] font-bold cursor-pointer disabled:opacity-50 ${
+                    nextStatus === 'approved'
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : nextStatus === 'rejected'
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'border border-amber-400 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40'
+                  }`}
+                >
+                  {nextStatus === 'approved' ? 'Approve' : nextStatus === 'rejected' ? 'Reject' : 'Request Info'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </ConsoleDrawer>
+
+      {/* In-Console Live Award Standings Modal */}
+      <ConsoleModal
+        open={awardsPreviewOpen}
+        onClose={() => setAwardsPreviewOpen(false)}
+        eyebrow="Live Standings"
+        title="Awards Overview"
+        description="Snapshot of active categories and verified votes without leaving the Admin Console."
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+          {(data?.awards || []).length === 0 ? (
+            <div className="py-8 text-center text-[13px] text-[#6C707A]">No award categories created yet.</div>
+          ) : (
+            (data?.awards || []).map((a) => (
+              <div key={a.id} className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-[14px]">{a.title}</div>
+                  <span className="px-2 py-0.5 rounded bg-[#F2F3F7] dark:bg-[#22222A] text-[10.5px] font-bold uppercase">{a.status}</span>
+                </div>
+                <div className="text-[12px] font-mono-num text-[#CF432E] dark:text-[#F4B49C]">
+                  {a.totalVotes.toLocaleString()} votes · {a.nominees.length} nominees
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setAwardsPreviewOpen(false)}
+            className="h-9 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[12.5px] font-semibold cursor-pointer"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAwardsPreviewOpen(false);
+              navigate('/awards');
+            }}
+            className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
+          </button>
+        </div>
+      </ConsoleModal>
     </ConsoleShell>
   );
 }

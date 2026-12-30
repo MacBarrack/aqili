@@ -151,6 +151,129 @@ test('provisions a bootstrap administrator into an existing store with a usable 
         headers: { Authorization: `Bearer ${regData.token}` },
       });
       assert.equal(forbiddenRes.status, 403);
+
+      // Existing reader+writer sharing BOOTSTRAP_ADMIN_EMAIL gets promoted even with another super_admin present
+      const sharedEmail = 'shared-founder@example.test';
+      const sharedAuthorId = newUuid();
+      db.authors.push({
+        id: sharedAuthorId,
+        userId: 'shared-founder-user',
+        slug: 'shared-founder',
+        name: 'Shared Founder',
+        headline: 'Founder & Author',
+        bio: 'Publishes and administers AQILI.',
+        location: 'Nairobi, Kenya',
+        initials: 'SF',
+        avatarBg: '#B85134',
+        ratingAvg: 4.9,
+        ratingCount: 1,
+        followersCount: 10,
+        publicationsCount: 0,
+        verified: true,
+      });
+      db.users.push({
+        id: 'shared-founder-user',
+        email: sharedEmail,
+        name: 'Shared Founder',
+        initials: 'SF',
+        roles: ['reader', 'writer'],
+        status: 'active',
+        preferredCurrency: 'USD',
+        preferredLanguage: 'English',
+        authorId: sharedAuthorId,
+        passwordHash: store.hashPassword('ReaderPassword123!'),
+        createdAt: new Date().toISOString(),
+      });
+      process.env.BOOTSTRAP_ADMIN_EMAIL = sharedEmail;
+      process.env.BOOTSTRAP_ADMIN_PASSWORD = 'SharedBootstrapPassword!';
+
+      const wrongPassRes = await fetch(`${base}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: sharedEmail, password: 'WrongPassword!' }),
+      });
+      assert.equal(wrongPassRes.status, 401);
+
+      const sharedLoginRes = await fetch(`${base}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: sharedEmail, password: 'SharedBootstrapPassword!' }),
+      });
+      assert.equal(sharedLoginRes.status, 200);
+      const sharedLoginData = (await sharedLoginRes.json()) as {
+        token: string;
+        user: { name: string; roles: string[]; authorId?: string };
+      };
+      assert.equal(sharedLoginData.user.name, 'Shared Founder');
+      assert.equal(sharedLoginData.user.authorId, sharedAuthorId);
+      assert.ok(sharedLoginData.user.roles.includes('super_admin'));
+      assert.ok(sharedLoginData.user.roles.includes('admin'));
+      assert.ok(sharedLoginData.user.roles.includes('reader'));
+      assert.ok(sharedLoginData.user.roles.includes('writer'));
+
+      const sharedAdminRes = await fetch(`${base}/admin/overview`, {
+        headers: { Authorization: `Bearer ${sharedLoginData.token}` },
+      });
+      assert.equal(sharedAdminRes.status, 200);
+
+      // Unauthenticated advertising submission must return 401
+      const unauthAdRes = await fetch(`${base}/ads/campaigns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headline: 'Test', targetUrl: 'https://example.com' }),
+      });
+      assert.equal(unauthAdRes.status, 401);
+
+      // Partner verification application masks IDs to last 4 digits and requires admin approval
+      const partnerApplyRes = await fetch(`${base}/partners/apply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${regData.token}`,
+        },
+        body: JSON.stringify({
+          organizationName: 'Test Literary Partners',
+          partnershipType: 'publisher',
+          websiteUrl: 'https://partners.example.test',
+          country: 'Kenya',
+          regionsServed: 'East Africa',
+          audienceSize: '25,000 readers',
+          proposalSummary: 'Distributing verified human-authored titles across East Africa.',
+          registrationId: 'PVT-2026-998877',
+          taxId: 'A009876543Z',
+          authenticityDeclaration: true,
+          termsDeclaration: true,
+        }),
+      });
+      assert.equal(partnerApplyRes.status, 201);
+      const partnerApplyData = (await partnerApplyRes.json()) as {
+        application: { id: string; status: string; registrationIdLast4?: string; taxIdLast4?: string };
+      };
+      assert.equal(partnerApplyData.application.status, 'pending_review');
+      assert.equal(partnerApplyData.application.registrationIdLast4, '8877');
+      assert.equal(partnerApplyData.application.taxIdLast4, '543Z');
+
+      const readerApproveRes = await fetch(`${base}/admin/partners/${partnerApplyData.application.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${regData.token}`,
+        },
+        body: JSON.stringify({ status: 'approved' }),
+      });
+      assert.equal(readerApproveRes.status, 403);
+
+      const adminApproveRes = await fetch(`${base}/admin/partners/${partnerApplyData.application.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sharedLoginData.token}`,
+        },
+        body: JSON.stringify({ status: 'approved', reviewNote: 'Verified organization.' }),
+      });
+      assert.equal(adminApproveRes.status, 200);
+      const approvedData = (await adminApproveRes.json()) as { application: { status: string } };
+      assert.equal(approvedData.application.status, 'approved');
     } finally {
       server.closeAllConnections?.();
       server.close();

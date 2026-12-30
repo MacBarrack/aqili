@@ -13,19 +13,29 @@ import {
   PenTool,
   Receipt,
   Settings,
+  Sparkles,
   Sun,
   Trash2,
   Trophy,
   UserCheck,
   X,
 } from 'lucide-react';
-import { formatDuration, formatMoney, type PurchaseRecord } from '@shared/types';
+import {
+  formatDuration,
+  formatMoney,
+  type AwardWithResults,
+  type Publication,
+  type PurchaseRecord,
+} from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import { PasswordInput } from '../components/PasswordInput.tsx';
 import {
+  ConsoleDrawer,
+  ConsoleModal,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -69,12 +79,13 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
     user,
     updateUser,
     isWriter,
+    activateWriter,
+    login,
     navigate,
     publications,
     authors,
     library,
     currency,
-    setCurrency,
     theme,
     toggleTheme,
     toggleWishlist,
@@ -93,6 +104,25 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
   const [settingsBio, setSettingsBio] = useState(user?.bio || '');
   const [savingSettings, setSavingSettings] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PurchaseRecord | null>(null);
+
+  // Inline Reader sign-in state (keeps unauthenticated gate self-contained inside /reader)
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  // In-console drawers & popups (keeps Reader strictly inside console)
+  const [previewPub, setPreviewPub] = useState<Publication | null>(null);
+  const [browseDrawerOpen, setBrowseDrawerOpen] = useState(false);
+  const [browseFreeOnly, setBrowseFreeOnly] = useState(false);
+  const [browseSearch, setBrowseSearch] = useState('');
+  const [authorsDrawerOpen, setAuthorsDrawerOpen] = useState(false);
+  const [awardsDrawerOpen, setAwardsDrawerOpen] = useState(false);
+  const [awardsList, setAwardsList] = useState<AwardWithResults[]>([]);
+  const [loadingAwards, setLoadingAwards] = useState(false);
+  const [writerToggleOpen, setWriterToggleOpen] = useState(false);
+  const [activatingWriter, setActivatingWriter] = useState(false);
+  const [claimingPubId, setClaimingPubId] = useState<string | null>(null);
 
   // Support ticket form
   const [supportTopic, setSupportTopic] = useState('Playback & Reading');
@@ -146,6 +176,20 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
       .slice(0, 6);
   }, [publications, library.entitlements]);
 
+  const handleInlineReaderLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginBusy(true);
+    try {
+      await login(loginEmail.trim(), loginPassword);
+      toast('Signed in to Reader Portal', 'success');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Unable to sign in');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F5F8] dark:bg-[#0C0C10] text-[#18191D] dark:text-[#F4F3F0] p-5">
@@ -164,28 +208,71 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
           </div>
-          <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5 text-center">
-            <div className="space-y-2">
+          <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Reader Portal</span>
+              </div>
               <h1 className="text-[24px] font-extrabold tracking-tight">Sign in to Reader Portal</h1>
-              <p className="text-[13.5px] text-[#6C707A] dark:text-[#9E9AA4]">
+              <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
                 Access your purchased ebooks, synchronized audiobooks, bookmarks, and receipts.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate('/login')}
-              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer"
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Go to Public Site</span>
-            </button>
+            {loginError && (
+              <div className="rounded-xl p-3 card-tint-rose text-[12.5px] font-medium text-[#8D3D4A] dark:text-[#F4B2BF]">
+                {loginError}
+              </div>
+            )}
+            <form onSubmit={handleInlineReaderLogin} className="space-y-3.5">
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="reader@domain.com"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Password</label>
+                <PasswordInput
+                  required
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter password"
+                  inputClassName={`${inputCls} pr-11`}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginBusy}
+                className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {loginBusy ? 'Signing in...' : 'Sign In'}
+              </button>
+            </form>
+            <div className="pt-4 border-t border-[#ECEEF3] dark:border-[#23232A] flex items-center justify-between text-[12px]">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="inline-flex items-center gap-1.5 text-[#5A5E68] dark:text-[#A4A1AA] hover:text-[#18191D] dark:hover:text-white font-medium cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Visit Public Page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/register')}
+                className="font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer"
+              >
+                Create Account
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -278,6 +365,54 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
     }
   };
 
+  const openAwardsPreview = async () => {
+    setAwardsDrawerOpen(true);
+    setLoadingAwards(true);
+    try {
+      const res = await apiFetch<{ awards: AwardWithResults[] }>('/awards');
+      setAwardsList(res.awards || []);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to load awards', 'error');
+    } finally {
+      setLoadingAwards(false);
+    }
+  };
+
+  const handleClaimFreeInConsole = async (pub: Publication) => {
+    setClaimingPubId(pub.id);
+    try {
+      await apiFetch(`/publications/${pub.id}/claim-free`, { method: 'POST' });
+      await refreshLibrary();
+      toast(`"${pub.title}" added to your library`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not add title', 'error');
+    } finally {
+      setClaimingPubId(null);
+    }
+  };
+
+  const handleActivateWriterConfirm = async () => {
+    setActivatingWriter(true);
+    try {
+      await activateWriter();
+      setWriterToggleOpen(false);
+      navigate('/writer');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to activate Writer Studio', 'error');
+    } finally {
+      setActivatingWriter(false);
+    }
+  };
+
+  const ownedIdSet = new Set(library.entitlements.map((e) => e.publicationId));
+  const browseResults = publications.filter((p) => {
+    if (p.status !== 'published') return false;
+    if (browseFreeOnly && !p.isFree) return false;
+    const q = browseSearch.trim().toLowerCase();
+    if (q && !p.title.toLowerCase().includes(q) && !p.authorName.toLowerCase().includes(q) && !p.category.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
   const cardTints = ['card-tint-peach', 'card-tint-sky', 'card-tint-mint', 'card-tint-lavender', 'card-tint-amber', 'card-tint-rose'];
 
   return (
@@ -314,13 +449,44 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/awards')}
+                onClick={() => void openAwardsPreview()}
                 className="h-9 px-3.5 rounded-xl bg-[#CF432E] hover:bg-[#B83926] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Trophy className="h-3.5 w-3.5" /> Vote in Awards
+                <Trophy className="h-3.5 w-3.5" /> Awards Preview
               </button>
+              {!isWriter && (
+                <button
+                  type="button"
+                  onClick={() => setWriterToggleOpen(true)}
+                  className="h-9 px-3.5 rounded-xl border border-[#CF432E]/40 dark:border-[#F4B49C]/40 text-[#CF432E] dark:text-[#F4B49C] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#FFF2EC] dark:hover:bg-[#1E1411]"
+                >
+                  <PenTool className="h-3.5 w-3.5" /> Become a Writer
+                </button>
+              )}
             </div>
           </div>
+
+          {!isWriter && (
+            <div className="rounded-2xl border border-[#E6E8EF] dark:border-[#26262F] bg-[#FFFBF9] dark:bg-[#161110] p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1 max-w-xl">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Creator Opt-In</span>
+                </div>
+                <div className="text-[16px] font-bold">Ready to publish your own ebooks or audiobooks?</div>
+                <p className="text-[13px] text-[#626268] dark:text-[#A4A1AA]">
+                  Switch on Writer Studio anytime using your same AQILI account—your reader library stays untouched.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWriterToggleOpen(true)}
+                className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-2 cursor-pointer shrink-0"
+              >
+                <PenTool className="h-3.5 w-3.5" /> Toggle Writer Mode
+              </button>
+            </div>
+          )}
 
           {/* Signature Floe Pastel Folders Row */}
           <div className="space-y-3">
@@ -360,7 +526,14 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
             {ownedItems.length === 0 ? (
               <div className="rounded-2xl card-tint-sky p-10 text-center space-y-3">
                 <p className="text-[15px] font-semibold">Your shelf is waiting for its first title.</p>
-                <button type="button" onClick={() => navigate('/free-books')} className="h-10 px-5 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrowseFreeOnly(true);
+                    setBrowseDrawerOpen(true);
+                  }}
+                  className="h-10 px-5 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer"
+                >
                   Explore free books
                 </button>
               </div>
@@ -399,7 +572,14 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-[15px] font-bold">Recommended for You</h2>
-                <button type="button" onClick={() => navigate('/discover')} className="text-[12px] font-semibold text-[#6C707A] hover:text-[#18191D] dark:text-[#A4A1AA] dark:hover:text-white inline-flex items-center gap-1 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrowseFreeOnly(false);
+                    setBrowseDrawerOpen(true);
+                  }}
+                  className="text-[12px] font-semibold text-[#6C707A] hover:text-[#18191D] dark:text-[#A4A1AA] dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
                   Browse catalog <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -411,7 +591,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
                     bannerStyle={BANNER_GRADIENTS[(idx + 1) % BANNER_GRADIENTS.length]}
                     eyebrow={`${pub.format.toUpperCase()} · ${pub.category}`}
                     title={pub.title}
-                    onClick={() => navigate(`/books/${pub.slug}`)}
+                    onClick={() => setPreviewPub(pub)}
                     footerLeft={<span className="text-[#626670] dark:text-[#A4A1AA]">{pub.authorName}</span>}
                     footerRight={
                       <span className="font-mono-num font-semibold text-[#CF432E] dark:text-[#F4B49C]">
@@ -485,7 +665,14 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           {wishlistPubs.length === 0 ? (
             <div className="rounded-2xl card-tint-rose p-10 text-center space-y-3">
               <p className="text-[14px]">No saved titles yet.</p>
-              <button type="button" onClick={() => navigate('/discover')} className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  setBrowseFreeOnly(false);
+                  setBrowseDrawerOpen(true);
+                }}
+                className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer"
+              >
                 Discover books
               </button>
             </div>
@@ -501,8 +688,8 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
                   footerLeft={<span className="text-[#626670] dark:text-[#A4A1AA]">{p.authorName}</span>}
                   footerRight={
                     <div className="flex gap-1.5">
-                      <button type="button" onClick={() => navigate(`/books/${p.slug}`)} className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
-                        {p.isFree ? 'Open' : 'Buy'}
+                      <button type="button" onClick={() => setPreviewPub(p)} className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
+                        {p.isFree ? 'Open' : 'Details'}
                       </button>
                       <button type="button" onClick={() => void toggleWishlist(p.id)} className="h-7 px-2 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[#CF432E] dark:text-[#F4B49C] cursor-pointer" title="Remove">
                         <Trash2 className="h-3 w-3" />
@@ -522,7 +709,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           {followedAuthors.length === 0 ? (
             <div className="rounded-2xl card-tint-lavender p-10 text-center space-y-3">
               <p className="text-[14px]">You aren't following any authors yet.</p>
-              <button type="button" onClick={() => navigate('/authors')} className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+              <button type="button" onClick={() => setAuthorsDrawerOpen(true)} className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
                 Explore Authors
               </button>
             </div>
@@ -730,19 +917,277 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
         />
       )}
 
-      {/* Receipt Summary Modal */}
-      {activeReceipt && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setActiveReceipt(null)}>
-          <div className="w-full max-w-md rounded-2xl card-tint-peach p-6 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between border-b border-black/10 dark:border-white/10 pb-3">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C] font-semibold">AQILI Receipt</div>
-                <div className="text-[18px] font-bold mt-0.5">{activeReceipt.publicationTitle}</div>
+      {/* Publication Quick-View Drawer */}
+      <ConsoleDrawer
+        open={Boolean(previewPub)}
+        onClose={() => setPreviewPub(null)}
+        eyebrow={previewPub ? `${previewPub.format.toUpperCase()} · ${previewPub.category}` : undefined}
+        title={previewPub?.title || ''}
+        subtitle={previewPub ? `By ${previewPub.authorName}` : undefined}
+      >
+        {previewPub && (
+          <div className="space-y-5">
+            {previewPub.coverUrl && (
+              <div className="h-44 rounded-2xl overflow-hidden border border-[#E6E8EF] dark:border-[#26262F]">
+                <img src={previewPub.coverUrl} alt={previewPub.title} className="w-full h-full object-cover" />
               </div>
-              <button type="button" onClick={() => setActiveReceipt(null)} className="text-[#6C707A] hover:text-[#18191D] dark:hover:text-white cursor-pointer" aria-label="Close receipt">
-                <X className="h-5 w-5" />
+            )}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[20px] font-extrabold font-mono-num text-[#CF432E] dark:text-[#F4B49C]">
+                {previewPub.isFree ? 'Free Edition' : formatMoney(currency === 'KES' ? previewPub.priceKesCents : previewPub.priceUsdCents, currency)}
+              </span>
+              <span className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA]">
+                {previewPub.ratingAvg.toFixed(1)} ★ ({previewPub.ratingCount})
+              </span>
+            </div>
+            <p className="text-[13.5px] leading-relaxed text-[#454852] dark:text-[#C5C3CE]">
+              {previewPub.description}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {ownedIdSet.has(previewPub.id) ? (
+                <>
+                  {previewPub.format !== 'audiobook' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPub(null);
+                        openReader(previewPub);
+                      }}
+                      className="h-10 px-5 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <BookOpen className="h-4 w-4" /> Read Now
+                    </button>
+                  )}
+                  {previewPub.format !== 'ebook' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPub(null);
+                        playAudiobook(previewPub, 0, 0);
+                      }}
+                      className="h-10 px-5 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Headphones className="h-4 w-4" /> Listen
+                    </button>
+                  )}
+                </>
+              ) : previewPub.isFree ? (
+                <button
+                  type="button"
+                  disabled={claimingPubId === previewPub.id}
+                  onClick={() => void handleClaimFreeInConsole(previewPub)}
+                  className="h-10 px-5 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {claimingPubId === previewPub.id ? 'Adding...' : 'Add Free to Library'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const slug = previewPub.slug;
+                    setPreviewPub(null);
+                    navigate(`/books/${slug}`);
+                  }}
+                  className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page to Buy
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void toggleWishlist(previewPub.id)}
+                className="h-10 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Heart className={`h-4 w-4 ${library.wishlistIds.includes(previewPub.id) ? 'fill-[#CF432E] text-[#CF432E]' : ''}`} />
+                {library.wishlistIds.includes(previewPub.id) ? 'Saved' : 'Save'}
               </button>
             </div>
+          </div>
+        )}
+      </ConsoleDrawer>
+
+      {/* In-Console Catalog Browser Drawer */}
+      <ConsoleDrawer
+        open={browseDrawerOpen}
+        onClose={() => setBrowseDrawerOpen(false)}
+        eyebrow="Reader Catalog"
+        title={browseFreeOnly ? 'Free Editions' : 'Browse AQILI Catalog'}
+        subtitle="Preview editions or add free books without leaving your console"
+        widthClass="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={browseSearch}
+              onChange={(e) => setBrowseSearch(e.target.value)}
+              placeholder="Search titles, authors, or genres..."
+              className={`${inputCls} flex-1`}
+            />
+            <button
+              type="button"
+              onClick={() => setBrowseFreeOnly((prev) => !prev)}
+              className={`h-10 px-3.5 rounded-xl text-[12px] font-semibold border cursor-pointer shrink-0 ${
+                browseFreeOnly
+                  ? 'bg-[#CF432E] text-white border-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115]'
+                  : 'border-[#E0E2EA] dark:border-[#2C2C36]'
+              }`}
+            >
+              Free Only
+            </button>
+          </div>
+          <div className="space-y-2.5">
+            {browseResults.length === 0 ? (
+              <div className="py-10 text-center text-[13px] text-[#6C707A]">No matching editions found.</div>
+            ) : (
+              browseResults.slice(0, 20).map((pub) => (
+                <button
+                  key={pub.id}
+                  type="button"
+                  onClick={() => {
+                    setBrowseDrawerOpen(false);
+                    setPreviewPub(pub);
+                  }}
+                  className="w-full p-3.5 rounded-xl border border-[#E6E8EF] dark:border-[#26262F] hover:bg-[#F6F7FA] dark:hover:bg-[#1A1A22] flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-bold truncate">{pub.title}</div>
+                    <div className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA] truncate">
+                      {pub.authorName} · {pub.format} · {pub.category}
+                    </div>
+                  </div>
+                  <span className="font-mono-num text-[12px] font-bold text-[#CF432E] dark:text-[#F4B49C] shrink-0">
+                    {ownedIdSet.has(pub.id) ? 'Owned' : pub.isFree ? 'Free' : formatMoney(currency === 'KES' ? pub.priceKesCents : pub.priceUsdCents, currency)}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </ConsoleDrawer>
+
+      {/* In-Console Authors Directory Drawer */}
+      <ConsoleDrawer
+        open={authorsDrawerOpen}
+        onClose={() => setAuthorsDrawerOpen(false)}
+        eyebrow="Reader Portal"
+        title="Explore Authors"
+        subtitle="Follow your favorite writers inside your console"
+      >
+        <div className="space-y-3">
+          {authors.map((a) => {
+            const following = library.followingIds.includes(a.id);
+            return (
+              <div key={a.id} className="p-3.5 rounded-xl border border-[#E6E8EF] dark:border-[#26262F] flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthorsDrawerOpen(false);
+                    openAuthorProfile(a);
+                  }}
+                  className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                >
+                  <AuthorAvatar author={a} size="sm" ring />
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-bold truncate">{a.name}</div>
+                    <div className="text-[11.5px] text-[#6C707A] dark:text-[#A4A1AA] truncate">{a.publicationsCount} titles</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleFollow(a.id)}
+                  className={`h-8 px-3 rounded-lg text-[11.5px] font-semibold cursor-pointer shrink-0 ${
+                    following
+                      ? 'border border-[#DCDFE8] dark:border-[#32323E]'
+                      : 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                  }`}
+                >
+                  {following ? 'Following' : 'Follow'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </ConsoleDrawer>
+
+      {/* In-Console Awards Preview Drawer */}
+      <ConsoleDrawer
+        open={awardsDrawerOpen}
+        onClose={() => setAwardsDrawerOpen(false)}
+        eyebrow="Live Standings"
+        title="AQILI Literary Awards"
+        subtitle="View current categories and vote counts without leaving your console"
+      >
+        <div className="space-y-4">
+          {loadingAwards ? (
+            <div className="py-10 text-center text-[13px] text-[#6C707A]">Loading awards...</div>
+          ) : awardsList.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-[#6C707A]">No active award categories right now.</div>
+          ) : (
+            awardsList.map((award) => (
+              <div key={award.id} className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[14px] font-bold">{award.title}</div>
+                  <span className="px-2 py-0.5 rounded-md bg-[#F2F3F7] dark:bg-[#222228] text-[10.5px] font-bold uppercase">
+                    {award.status}
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA]">{award.description}</p>
+                <div className="text-[12px] font-mono-num font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+                  {award.totalVotes.toLocaleString()} total votes · {award.nominees.length} nominees
+                </div>
+              </div>
+            ))
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setAwardsDrawerOpen(false);
+              navigate('/awards');
+            }}
+            className="w-full h-10 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#1A1A22]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page to Vote
+          </button>
+        </div>
+      </ConsoleDrawer>
+
+      {/* Become a Writer Opt-In Popup */}
+      <ConsoleModal
+        open={writerToggleOpen}
+        onClose={() => setWriterToggleOpen(false)}
+        eyebrow="Creator Opt-In"
+        title="Activate Writer Studio?"
+        description="Your existing email and reader library stay intact. You can switch between Reader Portal and Writer Studio anytime."
+      >
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setWriterToggleOpen(false)}
+            className="h-10 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold cursor-pointer"
+          >
+            Stay a Reader
+          </button>
+          <button
+            type="button"
+            disabled={activatingWriter}
+            onClick={() => void handleActivateWriterConfirm()}
+            className="h-10 px-5 rounded-xl bg-[#CF432E] hover:bg-[#B83926] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {activatingWriter ? 'Activating...' : 'Become a Writer'}
+          </button>
+        </div>
+      </ConsoleModal>
+
+      {/* Receipt Summary Modal */}
+      <ConsoleModal
+        open={Boolean(activeReceipt)}
+        onClose={() => setActiveReceipt(null)}
+        eyebrow="AQILI Receipt"
+        title={activeReceipt?.publicationTitle || ''}
+      >
+        {activeReceipt && (
+          <div className="space-y-4">
             <dl className="space-y-2 text-[13px] tabular-nums">
               <div className="flex justify-between"><dt className="text-[#6C707A]">Reference</dt><dd className="font-mono-num">{activeReceipt.reference}</dd></div>
               <div className="flex justify-between"><dt className="text-[#6C707A]">Channel</dt><dd>{formatPaymentLabel(activeReceipt.paymentMethod)}</dd></div>
@@ -760,8 +1205,8 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
               Done
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </ConsoleModal>
     </ConsoleShell>
   );
 }

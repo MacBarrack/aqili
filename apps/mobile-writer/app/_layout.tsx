@@ -52,6 +52,10 @@ function WriterNavigator() {
       <Tabs.Screen name="analytics" options={{ title: 'Analytics', tabBarIcon: ({ color, size }) => <Ionicons name="bar-chart" size={size} color={color} /> }} />
       <Tabs.Screen name="earnings" options={{ title: 'Earnings', tabBarIcon: ({ color, size }) => <Ionicons name="cash" size={size} color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} /> }} />
+      <Tabs.Screen name="offers" options={{ href: null }} />
+      <Tabs.Screen name="reviews" options={{ href: null }} />
+      <Tabs.Screen name="monetization" options={{ href: null }} />
+      <Tabs.Screen name="subscription" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -77,7 +81,9 @@ function WriterActivationScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 24 }}>
       <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '800' }}>AQILI WRITER</Text>
       <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800', marginTop: 8 }}>Activate Writer Studio</Text>
-      <Text style={{ color: colors.textMuted, marginTop: 8 }}>Your account has Writer access but no author profile yet.</Text>
+      <Text style={{ color: colors.textMuted, marginTop: 8 }}>
+        Enable your author profile on this same account. Your existing reader and admin roles will stay intact.
+      </Text>
       {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginTop: 14 }}>{error}</Text> : null}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => void activate()} style={{ height: 50, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 22, opacity: busy ? 0.6 : 1 }}>
         {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Activate studio</Text>}

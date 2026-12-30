@@ -13,9 +13,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { apiRequest, resolveAssetUrl } from '../lib/api';
 import { useReaderAuth } from '../context/AuthContext';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
 
 const { colors } = aqiliNativeTheme;
@@ -66,6 +67,7 @@ function safeOpenUrl(raw: string | undefined) {
 
 export default function DiscoverScreen() {
   const { user } = useReaderAuth();
+  const router = useRouter();
   const { publicationId: requestedPublicationId, format: requestedFormat, price: requestedPrice } = useLocalSearchParams<{
     publicationId?: string;
     format?: string;
@@ -400,7 +402,9 @@ export default function DiscoverScreen() {
             </Text>
           </Pressable>
         ) : (
-          <View
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/advertise')}
             style={{
               padding: 14,
               borderRadius: 14,
@@ -410,26 +414,30 @@ export default function DiscoverScreen() {
               marginBottom: 16,
             }}
           >
-            <Text style={{ color: colors.accent, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>
-              PROMOTE HERE · FROM $21 / MONTH
-            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: colors.accent, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>
+                PROMOTE HERE · FROM $21 / MONTH
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={colors.accent} />
+            </View>
             <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginTop: 3 }}>
               Reach AQILI readers &amp; listeners on web and mobile
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 3 }}>
-              Book Starter Monthly Spotlight ($21/mo) and creative packages at aqili web /advertise.
+              Tap to view Starter Monthly Spotlight ($21/mo) and creative packages.
             </Text>
-          </View>
+          </Pressable>
         )}
 
         {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} /> : null}
         {loadError ? (
-          <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Text accessibilityRole="alert" style={{ color: colors.danger, flex: 1 }}>{loadError}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setReloadTick((t) => t + 1); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.accent }}>
-              <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 12 }}>Retry</Text>
-            </Pressable>
-          </View>
+          <ErrorBanner
+            message={loadError}
+            onRetry={() => {
+              setLoadError(null);
+              setReloadTick((t) => t + 1);
+            }}
+          />
         ) : null}
         {!loading && !loadError && publications.length === 0 ? (
           <View style={{ paddingVertical: 16, gap: 10 }}>

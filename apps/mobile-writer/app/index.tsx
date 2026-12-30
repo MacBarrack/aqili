@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { apiRequest } from "../lib/api";
 import { useWriterAuth } from "../context/AuthContext";
+import { ErrorBanner } from "../components/ErrorBanner";
 import { aqiliNativeTheme } from "../../../packages/shared/aqiliNativeTheme";
 
 const { colors } = aqiliNativeTheme;
@@ -74,14 +75,7 @@ export default function WriterDashboard() {
         <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "700" }}>WRITER STUDIO</Text>
         <Text style={{ color: colors.text, fontSize: 28, fontWeight: "800", marginBottom: 18 }}>Welcome, {dashboard?.author?.name || user?.name || 'Writer'}</Text>
         {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 28 }} /> : null}
-        {error ? (
-          <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 16 }}>
-            <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void loadDashboard()} style={{ paddingTop: 12 }}>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>Retry</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {error ? <ErrorBanner message={error} onRetry={() => void loadDashboard()} /> : null}
         {dashboard ? (
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 }}>
@@ -98,6 +92,10 @@ export default function WriterDashboard() {
                 { label: "Publications", route: "/publications", icon: "book-outline" },
                 { label: "Analytics", route: "/analytics", icon: "bar-chart-outline" },
                 { label: "Earnings", route: "/earnings", icon: "wallet-outline" },
+                { label: "Offers", route: "/offers", icon: "pricetag-outline" },
+                { label: "Reviews", route: "/reviews", icon: "chatbubbles-outline" },
+                { label: "Monetization", route: "/monetization", icon: "shield-checkmark-outline" },
+                { label: "Subscription", route: "/subscription", icon: "card-outline" },
                 { label: "Profile", route: "/profile", icon: "person-outline" },
               ] as const).map((item) => (
                 <Pressable

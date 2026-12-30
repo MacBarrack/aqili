@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { isApiConfigured } from '../lib/api';
 import { useWriterAuth } from '../context/AuthContext';
 import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+import { PasswordField } from './PasswordField';
+import { ErrorBanner } from './ErrorBanner';
 
 export function WriterLogin() {
   const { login, register } = useWriterAuth();
@@ -12,7 +13,6 @@ export function WriterLogin() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -113,50 +113,14 @@ export function WriterLogin() {
             marginBottom: 12,
           }}
         />
-        <View
-          style={{
-            height: 50,
-            backgroundColor: aqiliNativeTheme.colors.surface,
-            borderColor: aqiliNativeTheme.colors.border,
-            borderWidth: 1,
-            borderRadius: 10,
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}
-        >
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            autoComplete={creatingAccount ? 'new-password' : 'password'}
-            secureTextEntry={!showPassword}
-            placeholder="Password"
-            placeholderTextColor={aqiliNativeTheme.colors.iconMuted}
-            style={{
-              flex: 1,
-              height: '100%',
-              color: aqiliNativeTheme.colors.text,
-              paddingHorizontal: 14,
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            onPress={() => setShowPassword((prev) => !prev)}
-            hitSlop={10}
-            style={{ paddingHorizontal: 12, height: '100%', justifyContent: 'center' }}
-          >
-            <Ionicons
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
-              color={aqiliNativeTheme.colors.textMuted}
-            />
-          </Pressable>
-        </View>
-        {error ? (
-          <Text accessibilityRole="alert" style={{ color: aqiliNativeTheme.colors.danger, marginTop: 12 }}>
-            {error}
-          </Text>
-        ) : null}
+        <PasswordField
+          value={password}
+          onChangeText={setPassword}
+          autoComplete={creatingAccount ? 'new-password' : 'password'}
+          placeholder="Password"
+          containerStyle={{ marginBottom: error ? 12 : 0 }}
+        />
+        {error ? <ErrorBanner message={error} /> : null}
         <Pressable
           accessibilityRole="button"
           disabled={submitting || !isApiConfigured()}

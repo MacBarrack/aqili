@@ -77,6 +77,8 @@ function AqiliShell() {
     page = <AwardsPage />;
   } else if (clean === '/advertise') {
     page = <AdvertisePage />;
+  } else if (clean === '/partners') {
+    page = <AdvertisePage initialTab="partner" />;
   } else if (clean === '/pricing') {
     page = <PricingPage />;
   } else if (clean === '/mobile') {

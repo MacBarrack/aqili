@@ -11,6 +11,8 @@ import {
   type AdCampaign,
   type CurrencyCode,
   type MonetizationApplication,
+  type PartnerApplication,
+  type PartnershipType,
   type Publication,
   type PublicationFormat,
   type PublishingStatus,
@@ -30,7 +32,9 @@ import {
   isAdminRole,
   isPostgresStoreMode,
   makeInitials,
+  matchesBootstrapAdminCredentials,
   newUuid,
+  promoteOrCreateBootstrapAdmin,
   pushNotification,
   recomputeAuthorStats,
   recomputePublicationStats,
@@ -928,21 +932,40 @@ api.post('/auth/login', rateLimit('auth-login', 15, 60), (req, res) => {
   const db = getDb();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
-  const user = db.users.find((u) => u.email === email);
-  if (!user || !verifyPassword(password, user.passwordHash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
-    return;
-  }
-  if (user.status === 'revoked') {
+  const isBootstrapMatch = matchesBootstrapAdminCredentials(email, password);
+  let user = db.users.find((u) => u.email.toLowerCase() === email);
+
+  if (user && user.status === 'revoked') {
     res.status(403).json({
       error: `This account has been permanently revoked${user.revokedReason ? `: ${user.revokedReason}` : '. Contact lteaqili@gmail.com for appeals.'}`,
     });
     return;
   }
-  if (user.status === 'suspended') {
+  if (user && user.status === 'suspended') {
     res.status(403).json({ error: 'This account has been suspended. Contact support.' });
     return;
   }
+
+  if (!user && isBootstrapMatch) {
+    if (promoteOrCreateBootstrapAdmin(db, { syncPasswordAlways: true })) {
+      saveDb();
+    }
+    user = db.users.find((u) => u.email.toLowerCase() === email);
+  }
+
+  const passwordValid = Boolean(user && verifyPassword(password, user.passwordHash));
+  if (!user || (!passwordValid && !isBootstrapMatch)) {
+    res.status(401).json({ error: 'Invalid email or password.' });
+    return;
+  }
+
+  if (isBootstrapMatch) {
+    const promoted = promoteOrCreateBootstrapAdmin(db, { syncPasswordAlways: true });
+    if (promoted) {
+      saveDb();
+    }
+  }
+
   const token = signToken(user.id);
   res.json({ token, user: toPublicUser(user) });
 });
@@ -2535,8 +2558,9 @@ api.get('/ads/eligible/:placement', attachOptionalAuth, (req: AuthedRequest, res
   res.json({ adsEnabled: true, campaigns });
 });
 
-api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), (req, res) => {
+api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
+  const user = req.user!;
   if (db.settings.adsEnabled === false) {
     res.status(400).json({ error: 'Advertising bookings are currently paused by the administrator.' });
     return;
@@ -2547,8 +2571,8 @@ api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), (req, res) => {
     res.status(404).json({ error: 'Selected advertising package is unavailable.' });
     return;
   }
-  const advertiserName = String(req.body?.advertiserName || '').trim().slice(0, 120);
-  const advertiserEmail = String(req.body?.advertiserEmail || '').trim().toLowerCase().slice(0, 160);
+  const advertiserName = String(req.body?.advertiserName || user.name || '').trim().slice(0, 120);
+  const advertiserEmail = String(req.body?.advertiserEmail || user.email || '').trim().toLowerCase().slice(0, 160);
   const companyName = String(req.body?.companyName || '').trim().slice(0, 120);
   const headline = String(req.body?.headline || '').trim().slice(0, 120);
   const summary = String(req.body?.summary || '').trim().slice(0, 400);
@@ -2569,6 +2593,7 @@ api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), (req, res) => {
   const now = new Date().toISOString();
   const campaign: AdCampaign = {
     id: newUuid(),
+    ownerUserId: user.id,
     advertiserName,
     advertiserEmail,
     companyName,
@@ -2602,6 +2627,150 @@ api.post('/ads/campaigns', rateLimit('ad-campaign', 10, 60), (req, res) => {
   }
   saveDb();
   res.status(201).json({ campaign });
+});
+
+// ---------- PARTNERSHIP ONBOARDING & VERIFICATION ----------
+const VALID_PARTNERSHIP_TYPES = new Set<PartnershipType>([
+  'publisher',
+  'distributor',
+  'sponsor',
+  'literary_org',
+  'institution',
+  'media',
+]);
+
+api.get('/partners/me', requireAuth, (req: AuthedRequest, res) => {
+  const db = getDb();
+  const application = db.partnerApplications.find((p) => p.userId === req.user!.id) || null;
+  res.json({ application });
+});
+
+api.post('/partners/apply', rateLimit('partner-apply', 10, 60), requireAuth, (req: AuthedRequest, res) => {
+  const db = getDb();
+  const user = req.user!;
+  const organizationName = String(req.body?.organizationName || '').trim().slice(0, 140);
+  const rawType = String(req.body?.partnershipType || 'publisher') as PartnershipType;
+  const partnershipType: PartnershipType = VALID_PARTNERSHIP_TYPES.has(rawType) ? rawType : 'publisher';
+  const websiteUrl = String(req.body?.websiteUrl || '').trim();
+  const country = String(req.body?.country || '').trim().slice(0, 80);
+  const regionsServed = String(req.body?.regionsServed || '').trim().slice(0, 180);
+  const rawRegId = String(req.body?.registrationId || '').trim();
+  const rawTaxId = String(req.body?.taxId || '').trim();
+  const audienceSize = String(req.body?.audienceSize || '').trim().slice(0, 80);
+  const proposalSummary = String(req.body?.proposalSummary || '').trim().slice(0, 1200);
+  const authenticityDeclaration = Boolean(req.body?.authenticityDeclaration);
+  const termsDeclaration = Boolean(req.body?.termsDeclaration);
+
+  if (!organizationName || !country || !websiteUrl || !proposalSummary) {
+    res.status(400).json({ error: 'Complete organization name, country, website URL, and proposal summary.' });
+    return;
+  }
+  if (!isSafeHttpUrl(websiteUrl)) {
+    res.status(400).json({ error: 'Website URL must start with https:// or http://.' });
+    return;
+  }
+  if (!authenticityDeclaration || !termsDeclaration) {
+    res.status(400).json({ error: 'Confirm both the human-authenticity policy and partnership terms declarations.' });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const existing = db.partnerApplications.find((p) => p.userId === user.id);
+  const regLast4 = rawRegId ? rawRegId.replace(/\s+/g, '').slice(-4) : existing?.registrationIdLast4 || '';
+  const taxLast4 = rawTaxId ? rawTaxId.replace(/\s+/g, '').slice(-4) : existing?.taxIdLast4 || '';
+
+  const record: PartnerApplication = existing
+    ? {
+        ...existing,
+        applicantName: user.name,
+        applicantEmail: user.email,
+        organizationName,
+        partnershipType,
+        websiteUrl,
+        country,
+        regionsServed,
+        registrationIdLast4: regLast4,
+        taxIdLast4: taxLast4,
+        audienceSize,
+        proposalSummary,
+        authenticityDeclaration,
+        termsDeclaration,
+        status: 'pending_review',
+        updatedAt: now,
+      }
+    : {
+        id: newUuid(),
+        userId: user.id,
+        applicantName: user.name,
+        applicantEmail: user.email,
+        organizationName,
+        partnershipType,
+        websiteUrl,
+        country,
+        regionsServed,
+        registrationIdLast4: regLast4,
+        taxIdLast4: taxLast4,
+        audienceSize,
+        proposalSummary,
+        authenticityDeclaration,
+        termsDeclaration,
+        status: 'pending_review',
+        submittedAt: now,
+        updatedAt: now,
+      };
+
+  if (existing) Object.assign(existing, record);
+  else db.partnerApplications.unshift(record);
+
+  const adminUser = db.users.find((u) => isAdminRole(u.roles));
+  if (adminUser) {
+    pushNotification(
+      adminUser.id,
+      'New partner application submitted',
+      `${organizationName} (${partnershipType.replace(/_/g, ' ')}) is awaiting admin verification.`,
+      'system',
+      '/admin/partners'
+    );
+  }
+  addAuditLog(user, 'partner.applied', 'partner', record.id, `${organizationName} submitted a partner application.`);
+  saveDb();
+  res.status(existing ? 200 : 201).json({ application: record });
+});
+
+api.get('/admin/partners', requireAdmin, (_req, res) => {
+  res.json({ partnerApplications: getDb().partnerApplications });
+});
+
+api.patch('/admin/partners/:id', requireAdmin, (req: AuthedRequest, res) => {
+  const db = getDb();
+  const appRecord = db.partnerApplications.find((p) => p.id === req.params.id);
+  if (!appRecord) {
+    res.status(404).json({ error: 'Partner application not found.' });
+    return;
+  }
+  const allowed = ['pending_review', 'changes_requested', 'approved', 'rejected'] as const;
+  const nextStatus = String(req.body?.status || '') as PartnerApplication['status'];
+  if (!(allowed as readonly string[]).includes(nextStatus)) {
+    res.status(400).json({ error: 'Invalid partner status.' });
+    return;
+  }
+  const reviewNote = typeof req.body?.reviewNote === 'string' ? req.body.reviewNote.trim().slice(0, 600) : appRecord.reviewNote;
+  appRecord.status = nextStatus;
+  appRecord.reviewNote = reviewNote;
+  appRecord.reviewedBy = req.user!.name;
+  appRecord.reviewedAt = new Date().toISOString();
+  appRecord.updatedAt = appRecord.reviewedAt;
+
+  pushNotification(
+    appRecord.userId,
+    `Partner application ${nextStatus.replace(/_/g, ' ')}`,
+    reviewNote || `${appRecord.organizationName} status updated to ${nextStatus.replace(/_/g, ' ')}.`,
+    'system',
+    '/advertise'
+  );
+  addAuditLog(req.user!, `partner.${nextStatus}`, 'partner', appRecord.id, `${appRecord.organizationName} marked ${nextStatus}.`);
+  saveDb();
+  res.json({ application: appRecord });
 });
 
 // ---------- WRITER MONETIZATION VERIFICATION ----------
@@ -2760,6 +2929,7 @@ api.get('/admin/overview', requireAdmin, (_req, res) => {
       pendingMonetization: db.monetizationApplications.filter((m) => m.status === 'pending_review').length,
       activeAdCampaigns: db.adCampaigns.filter((c) => c.status === 'active').length,
       pendingAdCampaigns: db.adCampaigns.filter((c) => c.status === 'pending_review').length,
+      pendingPartners: db.partnerApplications.filter((p) => p.status === 'pending_review').length,
       flaggedAiCount: db.publications.filter((p) => p.humanAuthenticityStatus === 'flagged_ai' || p.humanAuthenticityStatus === 'rejected_ai').length,
       copyrightStruckCount: db.publications.filter((p) => p.copyrightStatus === 'struck').length,
     },
@@ -2777,6 +2947,7 @@ api.get('/admin/overview', requireAdmin, (_req, res) => {
     adPlans: db.adPlans,
     adCampaigns: db.adCampaigns,
     monetizationApplications: db.monetizationApplications,
+    partnerApplications: db.partnerApplications,
     newsletterSubscribers: db.newsletter,
     auditLogs: db.auditLogs,
     settings: db.settings,
@@ -3203,6 +3374,7 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
       { file: 'database/migrations/0011_harden_monetization_rls.sql', description: 'Restrict monetization dossier and ad mutations to owner/admin' },
       { file: 'database/migrations/0012_fix_backend_role_guards_and_profile_status.sql', description: 'Permit trusted backend DB writes in guard triggers, allow revoked profile status, add subscription payment_reference' },
       { file: 'database/migrations/0013_update_ad_packages_21_monthly.sql', description: 'Add profile preferences & billing contact JSONB columns and seed $21/month + creative ad packages' },
+      { file: 'database/migrations/0014_partner_applications.sql', description: 'Add multi-step partner verification workflow table and owner_user_id on ad_campaigns' },
     ],
     migrationCommand: 'npm run db:migrate',
   });

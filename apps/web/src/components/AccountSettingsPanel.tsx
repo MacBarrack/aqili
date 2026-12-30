@@ -21,8 +21,10 @@ import {
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
+import { ExternalLink } from 'lucide-react';
 import { PasswordInput } from './PasswordInput.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
+import { ConsoleModal } from './ConsoleShell.tsx';
 
 type SettingsTab = 'profile' | 'preferences' | 'security' | 'billing';
 
@@ -55,6 +57,7 @@ export function AccountSettingsPanel({
   } = useAqili();
 
   const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [infoModal, setInfoModal] = useState<'plans' | 'ads' | null>(null);
   const [name, setName] = useState(user?.name || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [preferredCurrency, setPreferredCurrency] = useState<CurrencyCode>(
@@ -638,14 +641,14 @@ export function AccountSettingsPanel({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate('/pricing')}
+                  onClick={() => setInfoModal('plans')}
                   className="px-3.5 py-2 rounded-xl border border-[#E2E2E6] dark:border-[#2A2A2E] text-[12.5px] font-semibold hover:bg-[#F6F6F8] dark:hover:bg-[#1E1E22] cursor-pointer"
                 >
                   View Plans
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/advertise')}
+                  onClick={() => setInfoModal('ads')}
                   className="px-3.5 py-2 rounded-xl border border-[#E2E2E6] dark:border-[#2A2A2E] text-[12.5px] font-semibold hover:bg-[#F6F6F8] dark:hover:bg-[#1E1E22] cursor-pointer"
                 >
                   Advertise from $21/mo
@@ -736,6 +739,72 @@ export function AccountSettingsPanel({
           </div>
         </div>
       )}
+
+      <ConsoleModal
+        open={infoModal !== null}
+        onClose={() => setInfoModal(null)}
+        eyebrow={infoModal === 'ads' ? 'AQILI Advertising' : 'AQILI Plans'}
+        title={infoModal === 'ads' ? 'Advertise from $21/month' : 'Plans & Creator Tiers'}
+        description={
+          infoModal === 'ads'
+            ? 'Reach readers and listeners across AQILI web and mobile. Advertising requires a verified AQILI account.'
+            : 'Keep reading for free, upgrade to Reader Premium, or activate Writer Studio with a free trial.'
+        }
+      >
+        {infoModal === 'ads' ? (
+          <div className="space-y-3 text-[13px]">
+            <div className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-3.5">
+              <div className="font-bold">Starter Monthly Spotlight · $21/mo</div>
+              <p className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA] mt-0.5">Web Discover & Mobile App editorial card placement for 30 days.</p>
+            </div>
+            <div className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-3.5">
+              <div className="font-bold">Newsletter, Audio Pre-Roll & Homepage</div>
+              <p className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA] mt-0.5">Expand into weekly digests, audiobook player slots, and annual partner passes.</p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setInfoModal(null)} className="h-9 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[12.5px] font-semibold cursor-pointer">
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInfoModal(null);
+                  navigate('/advertise');
+                }}
+                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 text-[13px]">
+            <div className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-3.5">
+              <div className="font-bold">Reader Account · Free</div>
+              <p className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA] mt-0.5">Browse catalog, save wishlists, claim free editions, and buy books anytime.</p>
+            </div>
+            <div className="rounded-xl border border-[#E6E8EF] dark:border-[#26262F] p-3.5">
+              <div className="font-bold">Writer Studio · Free Trial</div>
+              <p className="text-[12px] text-[#6C707A] dark:text-[#A4A1AA] mt-0.5">Publish ebooks & audiobooks, run discount offers, and withdraw via Paystack.</p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setInfoModal(null)} className="h-9 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[12.5px] font-semibold cursor-pointer">
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInfoModal(null);
+                  navigate('/pricing');
+                }}
+                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
+              </button>
+            </div>
+          </div>
+        )}
+      </ConsoleModal>
     </div>
   );
 }

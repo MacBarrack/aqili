@@ -430,6 +430,7 @@ export interface AdPricingPlan {
 
 export interface AdCampaign {
   id: string;
+  ownerUserId?: string;
   advertiserName: string;
   advertiserEmail: string;
   companyName: string;
@@ -477,6 +478,38 @@ export interface MonetizationApplication {
   payoutVerified: boolean;
   originalWorkVerified: boolean;
   complianceScore: number; // 0..100
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  submittedAt: string;
+  updatedAt: string;
+}
+
+export type PartnershipType =
+  | 'publisher'
+  | 'distributor'
+  | 'sponsor'
+  | 'literary_org'
+  | 'institution'
+  | 'media';
+
+export interface PartnerApplication {
+  id: string;
+  userId: string;
+  applicantName: string;
+  applicantEmail: string;
+  organizationName: string;
+  partnershipType: PartnershipType;
+  websiteUrl: string;
+  country: string;
+  regionsServed: string;
+  registrationIdLast4: string;
+  taxIdLast4: string;
+  audienceSize: string;
+  proposalSummary: string;
+  authenticityDeclaration: boolean;
+  termsDeclaration: boolean;
+  status: 'pending_review' | 'changes_requested' | 'approved' | 'rejected';
   reviewNote?: string;
   reviewedBy?: string;
   reviewedAt?: string;

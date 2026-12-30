@@ -19,6 +19,7 @@ import {
   type NotificationPrefs,
   type Offer,
   type PackagePlan,
+  type PartnerApplication,
   type PayoutRequest,
   type PlatformSettings,
   type Publication,
@@ -53,6 +54,24 @@ async function checkProfileExtendedCols(sql: Sql): Promise<boolean> {
     const names = new Set(rows.map((r) => String(r.column_name)));
     hasProfileExtendedCols = names.has('notification_prefs') && names.has('billing_contact');
     return hasProfileExtendedCols;
+  } catch {
+    return false;
+  }
+}
+
+let hasPartnerTable: boolean | null = null;
+
+async function checkPartnerTable(sql: Sql): Promise<boolean> {
+  if (hasPartnerTable === true) return true;
+  try {
+    const rows = await sql`
+      select table_name
+      from information_schema.tables
+      where table_schema = 'public'
+        and table_name = 'partner_applications'
+    `;
+    hasPartnerTable = rows.length > 0;
+    return hasPartnerTable;
   } catch {
     return false;
   }
@@ -167,6 +186,7 @@ function buildSnapshot(db: AqiliDatabase): Snapshot {
   put('adPlans', db.adPlans, (r) => r.id);
   put('adCampaigns', db.adCampaigns, (r) => r.id);
   put('monetizationApplications', db.monetizationApplications, (r) => r.id);
+  put('partnerApplications', db.partnerApplications, (r) => r.id);
   put('reports', db.reports, (r) => r.id);
   put('tickets', db.tickets, (r) => r.id);
   put('notifications', db.notifications, (r) => r.id);
@@ -246,6 +266,10 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
     sql`select * from public.newsletter_subscribers order by subscribed_at desc`,
     sql`select * from public.platform_settings where id = 'global' limit 1`,
   ]);
+  const partnerTableReady = await checkPartnerTable(sql);
+  const partnerRows = partnerTableReady
+    ? await sql`select * from public.partner_applications order by submitted_at desc`
+    : [];
 
   const authorByUserId = new Map<string, string>();
   const authors: AuthorProfile[] = authorRows.map((r) => {
@@ -689,6 +713,30 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
     };
   });
 
+  const partnerApplications: PartnerApplication[] = partnerRows.map((r) => ({
+    id: String(r.id),
+    userId: String(r.user_id),
+    applicantName: String(r.applicant_name),
+    applicantEmail: String(r.applicant_email),
+    organizationName: String(r.organization_name),
+    partnershipType: r.partnership_type as PartnerApplication['partnershipType'],
+    websiteUrl: String(r.website_url),
+    country: String(r.country),
+    regionsServed: String(r.regions_served || ''),
+    registrationIdLast4: String(r.registration_id_last4 || ''),
+    taxIdLast4: String(r.tax_id_last4 || ''),
+    audienceSize: String(r.audience_size || ''),
+    proposalSummary: String(r.proposal_summary || ''),
+    authenticityDeclaration: Boolean(r.authenticity_declaration),
+    termsDeclaration: Boolean(r.terms_declaration),
+    status: r.status as PartnerApplication['status'],
+    reviewNote: r.review_note ? String(r.review_note) : undefined,
+    reviewedBy: r.reviewed_by ? String(r.reviewed_by) : undefined,
+    reviewedAt: optIso(r.reviewed_at),
+    submittedAt: iso(r.submitted_at),
+    updatedAt: iso(r.updated_at),
+  }));
+
   const reports: ModerationReport[] = reportRows.map((r) => ({
     id: String(r.id),
     type: r.type as ModerationReport['type'],
@@ -788,6 +836,7 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
     adPlans,
     adCampaigns,
     monetizationApplications,
+    partnerApplications,
     settings,
   };
 
@@ -820,6 +869,7 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
   const adPlanDiff = diffTable(snap, 'adPlans', db.adPlans, (r) => r.id);
   const adCampaignDiff = diffTable(snap, 'adCampaigns', db.adCampaigns, (r) => r.id);
   const monetDiff = diffTable(snap, 'monetizationApplications', db.monetizationApplications, (r) => r.id);
+  const partnerDiff = diffTable(snap, 'partnerApplications', db.partnerApplications, (r) => r.id);
   const reportDiff = diffTable(snap, 'reports', db.reports, (r) => r.id);
   const ticketDiff = diffTable(snap, 'tickets', db.tickets, (r) => r.id);
   const notifDiff = diffTable(snap, 'notifications', db.notifications, (r) => r.id);
@@ -1440,6 +1490,43 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
           reviewed_at = excluded.reviewed_at,
           updated_at = now()
       `;
+    }
+
+    if (partnerDiff.upserts.length > 0 && await checkPartnerTable(sql)) {
+      for (const p of partnerDiff.upserts) {
+        await tx`
+          insert into public.partner_applications (
+            id, user_id, applicant_name, applicant_email, organization_name, partnership_type,
+            website_url, country, regions_served, registration_id_last4, tax_id_last4,
+            audience_size, proposal_summary, authenticity_declaration, terms_declaration,
+            status, review_note, reviewed_by, reviewed_at, submitted_at, updated_at
+          ) values (
+            ${ensureUuid(p.id)}, ${ensureUuid(p.userId)}, ${p.applicantName}, ${p.applicantEmail},
+            ${p.organizationName}, ${p.partnershipType}, ${p.websiteUrl}, ${p.country},
+            ${p.regionsServed}, ${p.registrationIdLast4}, ${p.taxIdLast4}, ${p.audienceSize},
+            ${p.proposalSummary}, ${p.authenticityDeclaration}, ${p.termsDeclaration},
+            ${p.status}, ${p.reviewNote ?? null}, ${p.reviewedBy ?? null}, ${p.reviewedAt ?? null},
+            ${p.submittedAt}, ${p.updatedAt}
+          )
+          on conflict (id) do update set
+            organization_name = excluded.organization_name,
+            partnership_type = excluded.partnership_type,
+            website_url = excluded.website_url,
+            country = excluded.country,
+            regions_served = excluded.regions_served,
+            registration_id_last4 = excluded.registration_id_last4,
+            tax_id_last4 = excluded.tax_id_last4,
+            audience_size = excluded.audience_size,
+            proposal_summary = excluded.proposal_summary,
+            authenticity_declaration = excluded.authenticity_declaration,
+            terms_declaration = excluded.terms_declaration,
+            status = excluded.status,
+            review_note = excluded.review_note,
+            reviewed_by = excluded.reviewed_by,
+            reviewed_at = excluded.reviewed_at,
+            updated_at = now()
+        `;
+      }
     }
 
     for (const r of reportDiff.upserts) {

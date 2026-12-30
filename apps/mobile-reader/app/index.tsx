@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { apiRequest, resolveAssetUrl } from "../lib/api";
+import { ErrorBanner } from "../components/ErrorBanner";
 import { aqiliNativeTheme } from "../../../packages/shared/aqiliNativeTheme";
 
 type Publication = {
@@ -104,15 +105,26 @@ export default function ReaderHome() {
           ))}
         </View>
 
-        <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800", marginBottom: 12 }}>For you</Text>
-        {loadError ? (
-          <View style={{ marginBottom: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <Text accessibilityRole="alert" style={{ color: colors.danger, flex: 1 }}>{loadError}</Text>
-            <Pressable accessibilityRole="button" onPress={() => void loadPublications()} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.accent }}>
-              <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 12 }}>Retry</Text>
+        <View style={{ flexDirection: "row", gap: 8, marginBottom: 22 }}>
+          {[
+            { label: "Awards", icon: "trophy-outline" as const, route: "/awards" as const },
+            { label: "Ads $21/mo", icon: "megaphone-outline" as const, route: "/advertise" as const },
+            { label: "Support", icon: "help-buoy-outline" as const, route: "/support" as const },
+          ].map((tile) => (
+            <Pressable
+              key={tile.label}
+              accessibilityRole="button"
+              onPress={() => router.push(tile.route)}
+              style={{ flex: 1, minHeight: 54, borderRadius: 12, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, paddingHorizontal: 8 }}
+            >
+              <Ionicons name={tile.icon} size={15} color={colors.accent} />
+              <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12, fontWeight: "700" }}>{tile.label}</Text>
             </Pressable>
-          </View>
-        ) : null}
+          ))}
+        </View>
+
+        <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800", marginBottom: 12 }}>For you</Text>
+        {loadError ? <ErrorBanner message={loadError} onRetry={() => void loadPublications()} /> : null}
         {loading ? <Text style={{ color: colors.textMuted, marginBottom: 12 }}>Loading publications...</Text> : null}
         {!loading && !loadError && publications.length === 0 ? <Text style={{ color: colors.textMuted, marginBottom: 12 }}>No published works are available yet.</Text> : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>

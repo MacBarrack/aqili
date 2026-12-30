@@ -18,6 +18,7 @@ import {
   type NotificationItem,
   type Offer,
   type PackagePlan,
+  type PartnerApplication,
   type PayoutRequest,
   type PlatformSettings,
   type Publication,
@@ -74,6 +75,7 @@ export interface AqiliDatabase {
   adPlans: AdPricingPlan[];
   adCampaigns: AdCampaign[];
   monetizationApplications: MonetizationApplication[];
+  partnerApplications: PartnerApplication[];
   settings: PlatformSettings;
 }
 
@@ -1557,6 +1559,7 @@ export function createSeedDatabase(): AqiliDatabase {
     adPlans: [],
     adCampaigns: [],
     monetizationApplications: [],
+    partnerApplications: [],
     settings,
   };
 }
@@ -1586,9 +1589,18 @@ export async function ensureStoreReady(options: { forceRefresh?: boolean; maxAge
   }
   if (loadPromise) return loadPromise;
   loadPromise = loadDbFromPostgres()
-    .then((loaded) => {
+    .then(async (loaded) => {
       dbCache = loaded;
       dbDirty = false;
+      try {
+        if (ensureBootstrapAdmin(loaded)) {
+          dbDirty = true;
+          await syncDbToPostgres(loaded);
+          dbDirty = false;
+        }
+      } catch (err) {
+        console.warn('[store] Bootstrap admin check skipped:', err instanceof Error ? err.message : err);
+      }
       return loaded;
     })
     .finally(() => {
@@ -1850,6 +1862,9 @@ function hydrateDbDefaults(db: AqiliDatabase): AqiliDatabase {
   if (!Array.isArray(db.monetizationApplications)) {
     db.monetizationApplications = [];
   }
+  if (!Array.isArray(db.partnerApplications)) {
+    db.partnerApplications = [];
+  }
   for (const pub of db.publications) {
     if (pub.humanAuthoredAttestation === undefined) {
       pub.humanAuthoredAttestation = true;
@@ -1865,7 +1880,28 @@ function hydrateDbDefaults(db: AqiliDatabase): AqiliDatabase {
   return db;
 }
 
-function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a).digest();
+  const digestB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+export function matchesBootstrapAdminCredentials(email: string, password: string): boolean {
+  const configuredEmail = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
+  const configuredPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  if (!configuredEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredEmail)) return false;
+  if (!configuredPassword || configuredPassword.length < 8) return false;
+  const normalizedEmail = email.trim().toLowerCase();
+  return (
+    timingSafeStringEqual(normalizedEmail, configuredEmail) &&
+    timingSafeStringEqual(password, configuredPassword)
+  );
+}
+
+export function promoteOrCreateBootstrapAdmin(
+  db: AqiliDatabase,
+  options: { syncPasswordAlways?: boolean } = {}
+): boolean {
   const configuredEmail = process.env.BOOTSTRAP_ADMIN_EMAIL;
   const configuredPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
   if (configuredEmail === undefined && configuredPassword === undefined) return false;
@@ -1878,29 +1914,40 @@ function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
     throw new Error('Set BOOTSTRAP_ADMIN_PASSWORD to a password with at least 8 characters.');
   }
 
-  if (db.users.some((user) => user.status === 'active' && user.roles.includes('super_admin'))) {
-    return false;
-  }
-
   const existingUser = db.users.find((user) => user.email.toLowerCase() === email);
   if (existingUser && existingUser.status !== 'active') {
     throw new Error('BOOTSTRAP_ADMIN_EMAIL belongs to an inactive account; restore or replace that account first.');
   }
 
-  const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Platform Administrator';
+  const fallbackName = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Platform Administrator';
   if (existingUser) {
-    existingUser.name = name;
-    existingUser.initials = makeInitials(name);
-    existingUser.roles = Array.from(new Set([...existingUser.roles, 'admin', 'super_admin', 'reader']));
-    existingUser.passwordHash = hashPassword(configuredPassword);
-    return true;
+    let changed = false;
+    const wasSuperAdmin = existingUser.roles.includes('super_admin');
+    const mergedRoles = Array.from(
+      new Set([...existingUser.roles, 'admin', 'super_admin', 'reader'])
+    ) as UserRole[];
+    if (mergedRoles.length !== existingUser.roles.length) {
+      existingUser.roles = mergedRoles;
+      changed = true;
+    }
+    if (!existingUser.name?.trim()) {
+      existingUser.name = fallbackName;
+      existingUser.initials = makeInitials(fallbackName);
+      changed = true;
+    }
+    const passwordMatches = verifyPassword(configuredPassword, existingUser.passwordHash);
+    if ((!wasSuperAdmin || options.syncPasswordAlways) && !passwordMatches) {
+      existingUser.passwordHash = hashPassword(configuredPassword);
+      changed = true;
+    }
+    return changed;
   }
 
   db.users.unshift({
     id: newUuid(),
     email,
-    name,
-    initials: makeInitials(name),
+    name: fallbackName,
+    initials: makeInitials(fallbackName),
     roles: ['admin', 'super_admin', 'reader'],
     status: 'active',
     preferredCurrency: 'USD',
@@ -1910,6 +1957,10 @@ function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
     createdAt: new Date().toISOString(),
   });
   return true;
+}
+
+function ensureBootstrapAdmin(db: AqiliDatabase): boolean {
+  return promoteOrCreateBootstrapAdmin(db);
 }
 
 export function getDb(): AqiliDatabase {

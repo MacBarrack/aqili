@@ -47,9 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (!result.user.roles.includes('writer')) {
-      throw new Error('This account does not have Writer access.');
-    }
     await setAuthToken(result.token);
     setUser(result.user);
   }

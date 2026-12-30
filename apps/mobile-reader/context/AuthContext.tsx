@@ -42,7 +42,10 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    if (!result.user.roles.includes('reader')) throw new Error('This account does not have Reader access.');
+    const allowed = result.user.roles.some((r) =>
+      ['reader', 'writer', 'admin', 'super_admin', 'finance_admin', 'content_moderator'].includes(r)
+    );
+    if (!allowed) throw new Error('This account does not have Reader access.');
     await setAuthToken(result.token);
     setUser(result.user);
   }
