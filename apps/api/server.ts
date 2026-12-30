@@ -607,7 +607,45 @@ function hasActiveReaderPremium(user: StoredUser | undefined): boolean {
   );
 }
 
+type RouteHandler = (req: Request, res: Response, next: NextFunction) => unknown;
+
+// Express 4 does not forward rejected async route handlers to the error
+// middleware, which leaves requests hanging until the function times out.
+function wrapAsyncHandler(handler: RouteHandler): RouteHandler {
+  if (handler.length === 4) return handler;
+  return (req, res, next) => {
+    try {
+      const result = handler(req, res, next);
+      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+        Promise.resolve(result).catch(next);
+      }
+      return result;
+    } catch (err) {
+      next(err);
+      return undefined;
+    }
+  };
+}
+
+function forwardAsyncErrors(target: express.Application | express.Router): void {
+  const methods = ['get', 'post', 'put', 'patch', 'delete', 'use', 'all'] as const;
+  const record = target as unknown as Record<string, (...args: unknown[]) => unknown>;
+  for (const method of methods) {
+    const original = record[method];
+    if (typeof original !== 'function') continue;
+    record[method] = (...args: unknown[]) => {
+      const wrapped = args.map((arg) => {
+        if (typeof arg !== 'function') return arg;
+        if (typeof (arg as { handle?: unknown }).handle === 'function') return arg;
+        return wrapAsyncHandler(arg as RouteHandler);
+      });
+      return original.apply(target, wrapped);
+    };
+  }
+}
+
 const app = express();
+forwardAsyncErrors(app);
 app.set('trust proxy', 1);
 app.use('/api/v1/payments/webhooks/paystack', express.raw({ type: 'application/json', limit: '5mb' }));
 app.use(express.json({ limit: '5mb' }));
@@ -661,6 +699,7 @@ app.use((req, res, next) => {
 });
 
 const api = express.Router();
+forwardAsyncErrors(api);
 
 // Ensure PostgreSQL store is loaded before routes and flushed before responding on writes.
 api.use(async (req, res, next) => {
