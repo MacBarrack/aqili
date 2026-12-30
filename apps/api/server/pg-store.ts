@@ -8,6 +8,7 @@ import {
   type AuditLog,
   type AuthorProfile,
   type AwardVote,
+  type BillingContact,
   type Bookmark,
   type Chapter,
   type CurrencyCode,
@@ -15,6 +16,7 @@ import {
   type ModerationReport,
   type MonetizationApplication,
   type NotificationItem,
+  type NotificationPrefs,
   type Offer,
   type PackagePlan,
   type PayoutRequest,
@@ -36,6 +38,25 @@ import { buildPostgresClientOptions, isValidPostgresUrl, normalizePostgresUrl } 
 let sqlClient: Sql | null = null;
 let lastSnapshot: Map<string, Map<string, string>> | null = null;
 let lastLoadedAt = 0;
+let hasProfileExtendedCols: boolean | null = null;
+
+async function checkProfileExtendedCols(sql: Sql): Promise<boolean> {
+  if (hasProfileExtendedCols === true) return true;
+  try {
+    const rows = await sql`
+      select column_name
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'profiles'
+        and column_name in ('notification_prefs', 'billing_contact')
+    `;
+    const names = new Set(rows.map((r) => String(r.column_name)));
+    hasProfileExtendedCols = names.has('notification_prefs') && names.has('billing_contact');
+    return hasProfileExtendedCols;
+  } catch {
+    return false;
+  }
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -182,6 +203,7 @@ function diffTable<T>(
 
 export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
   const sql = getSql();
+  await checkProfileExtendedCols(sql);
   // Run table reads in small batches so serverless/Supabase poolers never saturate.
   const [profileRows, authorRows, packageRows, pubRows] = await Promise.all([
     sql`select * from public.profiles order by created_at desc`,
@@ -267,6 +289,12 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
       preferredCurrency: r.preferred_currency === 'KES' ? 'KES' : 'USD',
       preferredLanguage: String(r.preferred_language || 'English'),
       bio: r.bio ? String(r.bio) : undefined,
+      notificationPrefs: r.notification_prefs && typeof r.notification_prefs === 'object'
+        ? (r.notification_prefs as NotificationPrefs)
+        : undefined,
+      billingContact: r.billing_contact && typeof r.billing_contact === 'object'
+        ? (r.billing_contact as BillingContact)
+        : undefined,
       authorId: authorByUserId.get(id),
       createdAt: iso(r.created_at),
     };
@@ -829,35 +857,74 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
 
   if (totalOps === 0) return;
 
+  const writeExtendedProfileCols = await checkProfileExtendedCols(sql);
   await sql.begin(async (tx) => {
     for (const u of userDiff.upserts) {
       const id = ensureUuid(u.id);
-      await tx`
-        insert into public.profiles (
-          id, email, name, initials, password_hash, roles, status,
-          preferred_currency, preferred_language, bio, revoked_reason,
-          revoked_at, revoked_by, created_at
-        ) values (
-          ${id}, ${u.email.toLowerCase()}, ${u.name}, ${u.initials}, ${u.passwordHash},
-          ${tx.json(u.roles)}, ${u.status}, ${u.preferredCurrency}, ${u.preferredLanguage},
-          ${u.bio ?? null}, ${u.revokedReason ?? null}, ${u.revokedAt ?? null},
-          ${u.revokedBy ?? null}, ${u.createdAt}
-        )
-        on conflict (id) do update set
-          email = excluded.email,
-          name = excluded.name,
-          initials = excluded.initials,
-          password_hash = excluded.password_hash,
-          roles = excluded.roles,
-          status = excluded.status,
-          preferred_currency = excluded.preferred_currency,
-          preferred_language = excluded.preferred_language,
-          bio = excluded.bio,
-          revoked_reason = excluded.revoked_reason,
-          revoked_at = excluded.revoked_at,
-          revoked_by = excluded.revoked_by,
-          updated_at = now()
-      `;
+      if (writeExtendedProfileCols) {
+        const notifPrefs = u.notificationPrefs ?? {
+          emailUpdates: true,
+          salesAlerts: true,
+          releaseAlerts: true,
+          marketing: false,
+        };
+        const billing = u.billingContact ?? {};
+        await tx`
+          insert into public.profiles (
+            id, email, name, initials, password_hash, roles, status,
+            preferred_currency, preferred_language, bio, revoked_reason,
+            revoked_at, revoked_by, notification_prefs, billing_contact, created_at
+          ) values (
+            ${id}, ${u.email.toLowerCase()}, ${u.name}, ${u.initials}, ${u.passwordHash},
+            ${tx.json(u.roles)}, ${u.status}, ${u.preferredCurrency}, ${u.preferredLanguage},
+            ${u.bio ?? null}, ${u.revokedReason ?? null}, ${u.revokedAt ?? null},
+            ${u.revokedBy ?? null}, ${tx.json(notifPrefs)}, ${tx.json(billing)}, ${u.createdAt}
+          )
+          on conflict (id) do update set
+            email = excluded.email,
+            name = excluded.name,
+            initials = excluded.initials,
+            password_hash = excluded.password_hash,
+            roles = excluded.roles,
+            status = excluded.status,
+            preferred_currency = excluded.preferred_currency,
+            preferred_language = excluded.preferred_language,
+            bio = excluded.bio,
+            revoked_reason = excluded.revoked_reason,
+            revoked_at = excluded.revoked_at,
+            revoked_by = excluded.revoked_by,
+            notification_prefs = excluded.notification_prefs,
+            billing_contact = excluded.billing_contact,
+            updated_at = now()
+        `;
+      } else {
+        await tx`
+          insert into public.profiles (
+            id, email, name, initials, password_hash, roles, status,
+            preferred_currency, preferred_language, bio, revoked_reason,
+            revoked_at, revoked_by, created_at
+          ) values (
+            ${id}, ${u.email.toLowerCase()}, ${u.name}, ${u.initials}, ${u.passwordHash},
+            ${tx.json(u.roles)}, ${u.status}, ${u.preferredCurrency}, ${u.preferredLanguage},
+            ${u.bio ?? null}, ${u.revokedReason ?? null}, ${u.revokedAt ?? null},
+            ${u.revokedBy ?? null}, ${u.createdAt}
+          )
+          on conflict (id) do update set
+            email = excluded.email,
+            name = excluded.name,
+            initials = excluded.initials,
+            password_hash = excluded.password_hash,
+            roles = excluded.roles,
+            status = excluded.status,
+            preferred_currency = excluded.preferred_currency,
+            preferred_language = excluded.preferred_language,
+            bio = excluded.bio,
+            revoked_reason = excluded.revoked_reason,
+            revoked_at = excluded.revoked_at,
+            revoked_by = excluded.revoked_by,
+            updated_at = now()
+        `;
+      }
     }
 
     for (const a of authorDiff.upserts) {

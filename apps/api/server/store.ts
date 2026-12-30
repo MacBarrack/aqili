@@ -1759,58 +1759,90 @@ function hydrateDbDefaults(db: AqiliDatabase): AqiliDatabase {
   if (!db.settings.minSubscribersForAds || db.settings.minSubscribersForAds < 0) {
     db.settings.minSubscribersForAds = 1000;
   }
+  const nowIso = new Date().toISOString();
+  const defaultAdPlans: AdPricingPlan[] = [
+    {
+      id: '00000000-0000-0000-0000-000000000105',
+      code: 'starter_monthly',
+      name: 'Starter Monthly Spotlight',
+      placement: 'Web + Mobile Discover Card',
+      description: 'Launch your book, brand, or event across AQILI web and mobile Discover shelves for just $21 per month.',
+      durationDays: 30,
+      priceUsdCents: 2100,
+      priceKesCents: 270900,
+      active: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000104',
+      code: 'newsletter_feature',
+      name: 'Reader Dispatch Spotlight',
+      placement: 'Weekly Email & In-App Digest',
+      description: 'Feature your story, launch, or brand inside the curated AQILI reader & writer dispatch sent weekly.',
+      durationDays: 30,
+      priceUsdCents: 3900,
+      priceKesCents: 503100,
+      active: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000102',
+      code: 'category_banner',
+      name: 'Discover & Mobile Banner',
+      placement: 'Web Catalog & Mobile Reader App',
+      description: 'High-intent editorial sponsor banner placed inside genre catalogs and the AQILI mobile Reader Discover feed.',
+      durationDays: 30,
+      priceUsdCents: 4900,
+      priceKesCents: 632100,
+      active: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000103',
+      code: 'audio_pre_roll',
+      name: 'Audiobook Companion Spot',
+      placement: 'Audiobook Player Pre-Roll Card',
+      description: 'Warm sponsor card displayed alongside audiobook previews for deeply engaged commuters and listeners.',
+      durationDays: 30,
+      priceUsdCents: 7900,
+      priceKesCents: 1019100,
+      active: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000101',
+      code: 'homepage_spotlight',
+      name: 'Homepage & App Takeover',
+      placement: 'Hero Showcase & Featured Rail',
+      description: 'Signature top-of-house placement across the AQILI homepage, web Discover shelf, and mobile featured rail.',
+      durationDays: 30,
+      priceUsdCents: 12900,
+      priceKesCents: 1664100,
+      active: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: '00000000-0000-0000-0000-000000000106',
+      code: 'annual_partner_pass',
+      name: 'Annual Brand Partner Pass',
+      placement: 'Year-Round Web, Mobile & Dispatch',
+      description: 'Always-on brand visibility across Discover, Audiobook previews, and quarterly newsletter spotlights for 365 days.',
+      durationDays: 365,
+      priceUsdCents: 19900,
+      priceKesCents: 2567100,
+      active: true,
+      updatedAt: nowIso,
+    },
+  ];
   if (!Array.isArray(db.adPlans) || db.adPlans.length === 0) {
-    const now = new Date().toISOString();
-    db.adPlans = [
-      {
-        id: 'adplan_home',
-        code: 'homepage_spotlight',
-        name: 'Homepage Spotlight',
-        placement: 'Hero Showcase & Featured Rail',
-        description: 'High-visibility sponsor slot displayed across desktop and mobile readers.',
-        durationDays: 14,
-        priceUsdCents: 15000,
-        priceKesCents: 1935000,
-        active: true,
-        updatedAt: now,
-      },
-      {
-        id: 'adplan_cat',
-        code: 'category_banner',
-        name: 'Category Banner',
-        placement: 'Discover & Genre Catalogs',
-        description: 'Clean editorial sponsor placement inside your selected book or audio genre.',
-        durationDays: 30,
-        priceUsdCents: 9500,
-        priceKesCents: 1225500,
-        active: true,
-        updatedAt: now,
-      },
-      {
-        id: 'adplan_audio',
-        code: 'audio_pre_roll',
-        name: 'Audio Companion Spot',
-        placement: 'Audiobook Pre-Roll Card',
-        description: 'Brief sponsor card paired with audiobook previews for listening audiences.',
-        durationDays: 14,
-        priceUsdCents: 12000,
-        priceKesCents: 1548000,
-        active: true,
-        updatedAt: now,
-      },
-      {
-        id: 'adplan_news',
-        code: 'newsletter_feature',
-        name: 'Newsletter Feature',
-        placement: 'Weekly Reader Dispatch',
-        description: 'Featured sponsorship inside the AQILI reader & writer email dispatch.',
-        durationDays: 7,
-        priceUsdCents: 7500,
-        priceKesCents: 967500,
-        active: true,
-        updatedAt: now,
-      },
-    ];
+    db.adPlans = defaultAdPlans;
+  } else {
+    for (const def of defaultAdPlans) {
+      if (!db.adPlans.some((p) => p.code === def.code)) {
+        db.adPlans.push(def);
+      }
+    }
+    db.adPlans.sort((a, b) => a.priceUsdCents - b.priceUsdCents);
   }
   if (!Array.isArray(db.adCampaigns)) {
     db.adCampaigns = [];

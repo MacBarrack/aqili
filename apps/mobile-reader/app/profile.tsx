@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { ReaderLogin } from '../components/ReaderLogin';
 import { useReaderAuth } from '../context/AuthContext';
 import { apiRequest, type ReaderUser } from '../lib/api';
+import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+
+const { colors } = aqiliNativeTheme;
 
 type Purchase = {
   id: string;
@@ -15,10 +19,24 @@ type Purchase = {
   createdAt: string;
 };
 
+type BillingSummary = {
+  readerPremium: { status: string; currentPeriodEnd: string } | null;
+  adCampaigns: Array<{ id: string; headline: string; status: string }>;
+  totals: { spentUsdCents: number; spentKesCents: number };
+};
+
+type NotifPrefs = {
+  emailUpdates: boolean;
+  salesAlerts: boolean;
+  releaseAlerts: boolean;
+  marketing: boolean;
+};
+
 const inputStyle = {
   minHeight: 48,
-  color: 'white',
-  borderColor: '#35353B',
+  backgroundColor: colors.surface,
+  color: colors.text,
+  borderColor: colors.border,
   borderWidth: 1,
   borderRadius: 10,
   paddingHorizontal: 12,
@@ -32,10 +50,24 @@ export default function ProfileScreen() {
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [preferredCurrency, setPreferredCurrency] = useState<'USD' | 'KES'>('USD');
+  const [billingEmail, setBillingEmail] = useState('');
+  const [payoutMask, setPayoutMask] = useState('');
+  const [notifPrefs, setNotifPrefs] = useState<NotifPrefs>({
+    emailUpdates: true,
+    salesAlerts: true,
+    releaseAlerts: true,
+    marketing: false,
+  });
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [billing, setBilling] = useState<BillingSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -46,14 +78,19 @@ export default function ProfileScreen() {
     else setLoading(true);
     setError(null);
     try {
-      const [profileResult, libraryResult] = await Promise.all([
-        apiRequest<{ user: ReaderUser }>('/auth/me'),
+      const [profileResult, libraryResult, billingResult] = await Promise.all([
+        apiRequest<{ user: ReaderUser & { notificationPrefs?: NotifPrefs; billingContact?: { billingEmail?: string; payoutMask?: string } } }>('/auth/me'),
         apiRequest<{ purchases: Purchase[] }>('/library'),
+        apiRequest<BillingSummary>('/account/billing').catch(() => null),
       ]);
       setName(profileResult.user.name);
       setBio(profileResult.user.bio || '');
       setPreferredCurrency(profileResult.user.preferredCurrency === 'KES' ? 'KES' : 'USD');
+      if (profileResult.user.notificationPrefs) setNotifPrefs(profileResult.user.notificationPrefs);
+      setBillingEmail(profileResult.user.billingContact?.billingEmail || profileResult.user.email || '');
+      setPayoutMask(profileResult.user.billingContact?.payoutMask || '');
       setPurchases(libraryResult.purchases);
+      setBilling(billingResult);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to load account details.');
     } finally {
@@ -65,6 +102,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!user) {
       setPurchases([]);
+      setBilling(null);
       setName('');
       setBio('');
       setPreferredCurrency('USD');
@@ -89,16 +127,48 @@ export default function ProfileScreen() {
     setError(null);
     setNotice(null);
     try {
-      const result = await apiRequest<{ user: ReaderUser }>('/auth/profile', {
+      const result = await apiRequest<{ user: ReaderUser & { billingContact?: { payoutMask?: string } } }>('/auth/profile', {
         method: 'PATCH',
-        body: JSON.stringify({ name: name.trim(), bio, preferredCurrency }),
+        body: JSON.stringify({
+          name: name.trim(),
+          bio,
+          preferredCurrency,
+          notificationPrefs: notifPrefs,
+          billingContact: { billingEmail: billingEmail.trim(), payoutMask: payoutMask.trim() },
+        }),
       });
-      if (result.user) updateUser({ ...result.user, roles: result.user.roles || [] });
-      setNotice('Account profile saved.');
+      if (result.user) {
+        updateUser({ ...result.user, roles: result.user.roles || [] });
+        setPayoutMask(result.user.billingContact?.payoutMask || '');
+      }
+      setNotice('Profile, preferences, and billing contact saved.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save profile.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function updatePassword() {
+    if (!currentPassword || newPassword.length < 8) {
+      setError('Enter your current password and a new password of at least 8 characters.');
+      return;
+    }
+    setSavingPw(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest('/auth/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setNotice('Password updated successfully.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to update password.');
+    } finally {
+      setSavingPw(false);
     }
   }
 
@@ -112,30 +182,32 @@ export default function ProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadProfile(true)} tintColor="#F4B49C" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadProfile(true)} tintColor={colors.accent} />}
       >
-        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 6 }}>Profile</Text>
-        {!ready ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
+        <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 6 }}>Profile &amp; Settings</Text>
+        {!ready ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} /> : null}
         {ready && !user ? (
           <>
-            <Text style={{ color: '#A19D97' }}>Sign in to sync your account, library, and reading progress across devices.</Text>
+            <Text style={{ color: colors.textMuted }}>Sign in to sync your account, library, and reading progress across devices.</Text>
             <ReaderLogin />
           </>
         ) : null}
         {user ? (
           <>
-            <Text style={{ color: '#A19D97', marginBottom: 18 }}>{user.email}</Text>
-            {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 16 }} /> : null}
-            {error ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 14 }}>{error}</Text> : null}
-            <Text style={{ color: 'white', fontWeight: '700' }}>Name</Text>
+            <Text style={{ color: colors.textMuted, marginBottom: 18 }}>{user.email}</Text>
+            {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} /> : null}
+            {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: 14 }}>{error}</Text> : null}
+            {notice ? <Text style={{ color: colors.success, marginBottom: 12, fontWeight: '600' }}>{notice}</Text> : null}
+
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Name</Text>
             <TextInput value={name} onChangeText={setName} maxLength={80} style={inputStyle} />
-            <Text style={{ color: 'white', fontWeight: '700' }}>About you</Text>
-            <TextInput value={bio} onChangeText={setBio} multiline textAlignVertical="top" maxLength={500} style={{ ...inputStyle, minHeight: 120 }} />
-            <Text style={{ color: 'white', fontWeight: '700', marginBottom: 8 }}>Preferred currency</Text>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>About you</Text>
+            <TextInput value={bio} onChangeText={setBio} multiline textAlignVertical="top" maxLength={500} style={{ ...inputStyle, minHeight: 96 }} />
+            <Text style={{ color: colors.text, fontWeight: '700', marginBottom: 8 }}>Preferred currency</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
               {(['USD', 'KES'] as const).map((code) => (
                 <Pressable
@@ -143,29 +215,81 @@ export default function ProfileScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: preferredCurrency === code }}
                   onPress={() => setPreferredCurrency(code)}
-                  style={{ flex: 1, minHeight: 42, borderRadius: 10, backgroundColor: preferredCurrency === code ? '#F4B49C' : '#1C1C20', borderWidth: 1, borderColor: preferredCurrency === code ? '#F4B49C' : '#35353B', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ flex: 1, minHeight: 42, borderRadius: 10, backgroundColor: preferredCurrency === code ? colors.accent : colors.surface, borderWidth: 1, borderColor: preferredCurrency === code ? colors.accent : colors.border, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: preferredCurrency === code ? '#111113' : 'white', fontWeight: '800' }}>{code}</Text>
+                  <Text style={{ color: preferredCurrency === code ? colors.accentInk : colors.text, fontWeight: '800' }}>{code}</Text>
                 </Pressable>
               ))}
             </View>
-            {notice ? <Text style={{ color: '#8ED9B6', marginBottom: 12 }}>{notice}</Text> : null}
-            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProfile()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}>
-              {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Save profile</Text>}
-            </Pressable>
-            <Text style={{ color: 'white', fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 8 }}>Purchases</Text>
-            {purchases.slice(0, 10).map((purchase) => (
-              <View key={purchase.id} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center' }}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text numberOfLines={1} style={{ color: 'white', fontWeight: '700' }}>{purchase.publicationTitle}</Text>
-                  <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 3 }}>{new Date(purchase.createdAt).toLocaleDateString()} · {purchase.status}</Text>
-                </View>
-                <Text style={{ color: '#F4B49C', fontWeight: '800' }}>{purchase.currency} {(purchase.netPaidCents / 100).toFixed(2)}</Text>
+
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 8, marginBottom: 8 }}>Billing &amp; Accounts</Text>
+            <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 14, gap: 4 }}>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>
+                Plan: {billing?.readerPremium?.status || 'Free Reader'}
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>
+                Total spend: {preferredCurrency === 'KES'
+                  ? `KES ${Math.round((billing?.totals.spentKesCents || 0) / 100)}`
+                  : `$${((billing?.totals.spentUsdCents || 0) / 100).toFixed(2)}`}
+                {billing?.adCampaigns.length ? ` · ${billing.adCampaigns.length} ad booking(s)` : ''}
+              </Text>
+            </View>
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Billing receipt email</Text>
+            <TextInput value={billingEmail} onChangeText={setBillingEmail} keyboardType="email-address" autoCapitalize="none" style={inputStyle} />
+            <Text style={{ color: colors.text, fontWeight: '700' }}>Masked payment label (last 4 digits only)</Text>
+            <TextInput value={payoutMask} onChangeText={setPayoutMask} placeholder="e.g. M-Pesa •••• 7890" placeholderTextColor={colors.iconMuted} style={inputStyle} />
+
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 8, marginBottom: 8 }}>Notifications</Text>
+            {([
+              ['emailUpdates', 'Account & security emails'],
+              ['releaseAlerts', 'New releases & awards'],
+              ['marketing', 'Editorial highlights'],
+            ] as const).map(([key, label]) => (
+              <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <Text style={{ color: colors.text }}>{label}</Text>
+                <Switch
+                  value={notifPrefs[key]}
+                  onValueChange={(val) => setNotifPrefs((prev) => ({ ...prev, [key]: val }))}
+                  trackColor={{ true: colors.accent, false: colors.border }}
+                />
               </View>
             ))}
-            {!loading && purchases.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 10 }}>No purchases recorded.</Text> : null}
-            <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={{ minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#5E3A30', alignItems: 'center', justifyContent: 'center', marginTop: 24, opacity: signingOut ? 0.6 : 1 }}>
-              {signingOut ? <ActivityIndicator color="#F4B49C" /> : <Text style={{ color: '#F4B49C', fontWeight: '800' }}>Sign out</Text>}
+
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProfile()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 18, opacity: saving ? 0.6 : 1 }}>
+              {saving ? <ActivityIndicator color={colors.accentInk} /> : <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Save Profile &amp; Settings</Text>}
+            </Pressable>
+
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 8 }}>Security &amp; Password</Text>
+            <View style={{ height: 48, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+              <TextInput value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry={!showCurrentPw} placeholder="Current password" placeholderTextColor={colors.iconMuted} style={{ flex: 1, color: colors.text, paddingHorizontal: 12 }} />
+              <Pressable accessibilityRole="button" accessibilityLabel={showCurrentPw ? 'Hide password' : 'Show password'} onPress={() => setShowCurrentPw((p) => !p)} style={{ paddingHorizontal: 12 }}>
+                <Ionicons name={showCurrentPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+            <View style={{ height: 48, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+              <TextInput value={newPassword} onChangeText={setNewPassword} secureTextEntry={!showNewPw} placeholder="New password (min 8 chars)" placeholderTextColor={colors.iconMuted} style={{ flex: 1, color: colors.text, paddingHorizontal: 12 }} />
+              <Pressable accessibilityRole="button" accessibilityLabel={showNewPw ? 'Hide password' : 'Show password'} onPress={() => setShowNewPw((p) => !p)} style={{ paddingHorizontal: 12 }}>
+                <Ionicons name={showNewPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" disabled={savingPw} onPress={() => void updatePassword()} style={{ minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', opacity: savingPw ? 0.6 : 1 }}>
+              {savingPw ? <ActivityIndicator color={colors.accent} /> : <Text style={{ color: colors.accent, fontWeight: '800' }}>Update Password</Text>}
+            </Pressable>
+
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 8 }}>Recent Purchases</Text>
+            {purchases.slice(0, 10).map((purchase) => (
+              <View key={purchase.id} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '700' }}>{purchase.publicationTitle}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 3 }}>{new Date(purchase.createdAt).toLocaleDateString()} · {purchase.status}</Text>
+                </View>
+                <Text style={{ color: colors.accent, fontWeight: '800' }}>{purchase.currency} {(purchase.netPaidCents / 100).toFixed(2)}</Text>
+              </View>
+            ))}
+            {!loading && purchases.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 10 }}>No purchases recorded.</Text> : null}
+
+            <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={{ minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center', marginTop: 24, opacity: signingOut ? 0.6 : 1 }}>
+              {signingOut ? <ActivityIndicator color={colors.danger} /> : <Text style={{ color: colors.danger, fontWeight: '800' }}>Sign out</Text>}
             </Pressable>
           </>
         ) : null}

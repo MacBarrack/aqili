@@ -67,6 +67,8 @@ import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import { PasswordInput } from '../components/PasswordInput.tsx';
+import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import {
   ChartContainer,
   ChartLegend,
@@ -428,14 +430,13 @@ function PrivateAdminSignIn() {
             </div>
             <div>
               <label className="block text-[12px] font-semibold mb-1.5">Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className={inputCls}
+                inputClassName={`${inputCls} pr-11`}
               />
             </div>
             <button
@@ -505,6 +506,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminPassword, setNewAdminPassword] = useState('');
   const [newAdminRoles, setNewAdminRoles] = useState<UserRole[]>(['admin']);
+  const [promoteExistingAdmin, setPromoteExistingAdmin] = useState(true);
   const [creatingAdmin, setCreatingAdmin] = useState(false);
 
   // Role edit modal
@@ -767,13 +769,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     e.preventDefault();
     setCreatingAdmin(true);
     try {
-      const resp = await apiFetch<{ user: PublicUser; provisionedVia: string }>('/admin/admins', {
+      const resp = await apiFetch<{ user: PublicUser; promoted?: boolean; provisionedVia: string }>('/admin/admins', {
         method: 'POST',
         body: JSON.stringify({
           name: newAdminName.trim(),
           email: newAdminEmail.trim(),
           password: newAdminPassword,
           roles: newAdminRoles,
+          promoteExisting: promoteExistingAdmin,
         }),
       });
       setNewAdminName('');
@@ -782,7 +785,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       setNewAdminRoles(['admin']);
       await load();
       toast(
-        `Admin created (${resp.provisionedVia === 'supabase' ? 'synced with Supabase Auth' : 'stored locally until Supabase keys are configured'})`,
+        resp.promoted
+          ? `Existing account ${resp.user.email} promoted to admin while keeping their existing roles.`
+          : `Admin account created and saved in the AQILI database.`,
         'success'
       );
     } catch (err) {
@@ -937,6 +942,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     { key: 'company', label: 'Company & Growth', icon: Building2, to: '/admin/company' },
     { key: 'system', label: 'System & Database', icon: Database, to: '/admin/system' },
     { key: 'settings', label: 'Global Settings', icon: Settings, to: '/admin/settings' },
+    { key: 'account', label: 'Account & Billing', icon: CreditCard, to: '/admin/account' },
     { key: 'audit-logs', label: 'Audit Logs', icon: FileText, to: '/admin/audit-logs' },
   ];
 
@@ -1294,18 +1300,36 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-[11.5px] font-semibold mb-1.5">Full Name</label>
-                      <input type="text" required minLength={2} value={newAdminName} onChange={(e) => setNewAdminName(e.target.value)} placeholder="e.g. Nadia Wanjiru" className={inputCls} />
+                      <label className="block text-[11.5px] font-semibold mb-1.5">Full Name {promoteExistingAdmin && <span className="font-normal text-[#626268]">(optional if promoting)</span>}</label>
+                      <input type="text" required={!promoteExistingAdmin} minLength={promoteExistingAdmin ? 0 : 2} value={newAdminName} onChange={(e) => setNewAdminName(e.target.value)} placeholder="e.g. Nadia Wanjiru" className={inputCls} />
                     </div>
                     <div>
                       <label className="block text-[11.5px] font-semibold mb-1.5">Work Email</label>
                       <input type="email" required value={newAdminEmail} onChange={(e) => setNewAdminEmail(e.target.value)} placeholder="nadia@company.com" className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-[11.5px] font-semibold mb-1.5">Temporary Password</label>
-                      <input type="password" required minLength={8} value={newAdminPassword} onChange={(e) => setNewAdminPassword(e.target.value)} placeholder="Min 8 characters" className={inputCls} />
+                      <label className="block text-[11.5px] font-semibold mb-1.5">{promoteExistingAdmin ? 'Password (leave blank to keep)' : 'Temporary Password'}</label>
+                      <PasswordInput
+                        required={!promoteExistingAdmin}
+                        minLength={newAdminPassword ? 8 : undefined}
+                        value={newAdminPassword}
+                        onChange={(e) => setNewAdminPassword(e.target.value)}
+                        placeholder={promoteExistingAdmin ? 'Keep existing or min 8 chars' : 'Min 8 characters'}
+                        inputClassName={`${inputCls} pr-11`}
+                      />
                     </div>
                   </div>
+                  <label className="flex items-start gap-2.5 text-[12.5px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={promoteExistingAdmin}
+                      onChange={(e) => setPromoteExistingAdmin(e.target.checked)}
+                      className="mt-0.5 accent-[#CF432E] dark:accent-[#F4B49C]"
+                    />
+                    <span>
+                      <strong>Promote existing account if email already exists</strong> — grants admin access while keeping their writer/reader account and password intact.
+                    </span>
+                  </label>
                   <div>
                     <label className="block text-[11.5px] font-semibold mb-2">Assign Admin Role(s)</label>
                     <AqiliRolePicker selected={newAdminRoles} onChange={setNewAdminRoles} allowedRoles={ADMIN_ROLE_LIST} />
@@ -1316,7 +1340,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <UserPlus className="h-4 w-4" />
-                    {creatingAdmin ? 'Creating Admin...' : 'Create Administrator'}
+                    {creatingAdmin ? 'Saving Admin...' : promoteExistingAdmin ? 'Create or Promote Admin' : 'Create Administrator'}
                   </button>
                 </form>
               ) : (
@@ -2580,6 +2604,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 Save Global Settings
               </button>
             </form>
+          )}
+
+          {section === 'account' && (
+            <AccountSettingsPanel portalLabel="Admin" initialTab="profile" />
           )}
 
           {section === 'monetization' && (

@@ -1,5 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, Landmark, Megaphone, Smartphone, Sparkles } from 'lucide-react';
+import {
+  CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  Headphones,
+  Landmark,
+  Mail,
+  Megaphone,
+  Smartphone,
+  Sparkles,
+  Star,
+} from 'lucide-react';
 import type { AdPricingPlan, CurrencyCode } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
@@ -7,6 +19,64 @@ import { apiFetch } from '../lib/api.ts';
 function formatPlanPrice(plan: AdPricingPlan, curr: CurrencyCode): string {
   if (curr === 'USD') return `$${(plan.priceUsdCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
   return `KES ${Math.round(plan.priceKesCents / 100).toLocaleString('en-US')}`;
+}
+
+function getPlanMeta(code: string): {
+  badge?: string;
+  channels: string[];
+  icon: React.ComponentType<{ className?: string }>;
+  cadence: string;
+} {
+  switch (code) {
+    case 'starter_monthly':
+      return {
+        badge: 'Best Value · $21/mo',
+        channels: ['Web Discover', 'Mobile App'],
+        icon: Star,
+        cadence: 'per month',
+      };
+    case 'newsletter_feature':
+      return {
+        badge: 'High Open Rate',
+        channels: ['Weekly Email', 'In-App Digest'],
+        icon: Mail,
+        cadence: 'per 30 days',
+      };
+    case 'category_banner':
+      return {
+        badge: 'Web + Mobile',
+        channels: ['Genre Catalogs', 'Mobile Reader'],
+        icon: Smartphone,
+        cadence: 'per 30 days',
+      };
+    case 'audio_pre_roll':
+      return {
+        badge: 'Listener Focus',
+        channels: ['Audiobook Player', 'Web & Mobile'],
+        icon: Headphones,
+        cadence: 'per 30 days',
+      };
+    case 'homepage_spotlight':
+      return {
+        badge: 'Top Visibility',
+        channels: ['Homepage Hero', 'App Rail'],
+        icon: Globe,
+        cadence: 'per 30 days',
+      };
+    case 'annual_partner_pass':
+      return {
+        badge: 'Save 40%+ Yearly',
+        channels: ['All Placements', 'Quarterly Dispatch'],
+        icon: Sparkles,
+        cadence: 'per year',
+      };
+    default:
+      return {
+        channels: ['Web & Mobile'],
+        icon: Megaphone,
+        cadence: 'per term',
+      };
+  }
 }
 
 export function AdvertisePage() {
@@ -18,7 +88,7 @@ export function AdvertisePage() {
 
   const [advertiserName, setAdvertiserName] = useState(user?.name || '');
   const [advertiserEmail, setAdvertiserEmail] = useState(user?.email || '');
-  const [companyName, setCompanyName] = useState('');
+  const [companyName, setCompanyName] = useState(user?.billingContact?.companyName || '');
   const [headline, setHeadline] = useState('');
   const [summary, setSummary] = useState('');
   const [targetUrl, setTargetUrl] = useState('https://');
@@ -30,14 +100,17 @@ export function AdvertisePage() {
     if (!user) return;
     setAdvertiserName((prev) => prev || user.name || '');
     setAdvertiserEmail((prev) => prev || user.email || '');
+    setCompanyName((prev) => prev || user.billingContact?.companyName || '');
   }, [user]);
 
   useEffect(() => {
     apiFetch<{ adsEnabled: boolean; plans: AdPricingPlan[] }>('/ads/plans')
       .then((res) => {
         setAdsEnabled(res.adsEnabled);
-        setPlans(res.plans);
-        if (res.plans.length > 0) setSelectedPlanId(res.plans[0].id);
+        const sorted = [...res.plans].sort((a, b) => a.priceUsdCents - b.priceUsdCents);
+        setPlans(sorted);
+        const starter = sorted.find((p) => p.code === 'starter_monthly') || sorted[0];
+        if (starter) setSelectedPlanId(starter.id);
       })
       .catch(() => {
         toast('Unable to load advertising packages', 'error');
@@ -77,17 +150,18 @@ export function AdvertisePage() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-6 md:px-12 py-12 md:py-16 space-y-12">
+      {/* Hero Banner */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E2E2E6] dark:border-[#262626]">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#CF432E] dark:text-[#F4B49C] mb-3">
             <Megaphone className="h-4 w-4" />
-            <span>Advertise with AQILI</span>
+            <span>Advertise on AQILI Web &amp; Mobile</span>
           </div>
-          <h1 className="text-[36px] md:text-[46px] font-extrabold tracking-[-0.035em] leading-[1.05]">
-            Reach engaged readers, listeners &amp; independent authors.
+          <h1 className="text-[36px] md:text-[48px] font-extrabold tracking-[-0.035em] leading-[1.04]">
+            Start reaching readers from <span className="text-[#CF432E] dark:text-[#F4B49C]">$21/month</span>.
           </h1>
           <p className="mt-3 text-[15px] text-[#5C5C63] dark:text-[#B5B5B5] leading-relaxed">
-            Book clean, human-reviewed sponsorships across the AQILI homepage, genre catalogs, audiobook previews, and reader newsletter at transparent rates set by our editorial team.
+            Promote books, podcasts, learning platforms, events, and thoughtful brands inside clean, editorial placements across AQILI web, mobile Reader, audiobook previews, and our weekly dispatch.
           </p>
         </div>
 
@@ -123,47 +197,84 @@ export function AdvertisePage() {
         </div>
       )}
 
-      {/* Pricing Plans Grid */}
+      {/* Creative Packages Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-52 rounded-[24px] bg-[#E8E8ED] dark:bg-[#0A0A0A] animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-60 rounded-[24px] bg-[#E8E8ED] dark:bg-[#0A0A0A] animate-pulse" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {plans.map((plan) => {
             const active = selectedPlan?.id === plan.id;
+            const meta = getPlanMeta(plan.code);
+            const Icon = meta.icon;
+            const isStarter = plan.code === 'starter_monthly';
             return (
               <button
                 key={plan.id}
                 type="button"
                 onClick={() => setSelectedPlanId(plan.id)}
-                className={`text-left rounded-[24px] p-6 border transition-all card-depth-shadow cursor-pointer flex flex-col justify-between ${
+                className={`text-left rounded-[26px] p-6 border transition-all card-depth-shadow cursor-pointer flex flex-col justify-between relative ${
                   active
-                    ? 'bg-[#FFFFFF] dark:bg-[#160C08] border-[#CF432E] dark:border-[#F4B49C]'
+                    ? 'bg-[#FFFFFF] dark:bg-[#1A120E] border-[#CF432E] dark:border-[#F4B49C] ring-1 ring-[#CF432E]/20'
+                    : isStarter
+                    ? 'bg-[#FFFBF9] dark:bg-[#14100E] border-[#F0B8A8] dark:border-[#6A3B2F] hover:border-[#CF432E]'
                     : 'bg-[#FFFFFF] dark:bg-[#0A0A0A] border-[#E2E2E6] dark:border-[#262626] hover:border-[#CF432E] dark:hover:border-[#F4B49C]'
                 }`}
               >
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
-                    {plan.durationDays} Days
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#CF432E] dark:text-[#F4B49C] flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    {meta.badge && (
+                      <span
+                        className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wide ${
+                          isStarter
+                            ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111113]'
+                            : 'bg-[#F2F3F7] text-[#3F434D] dark:bg-[#222226] dark:text-[#D4D4D8]'
+                        }`}
+                      >
+                        {meta.badge}
+                      </span>
+                    )}
                   </div>
-                  <h2 className="text-[18px] font-extrabold mt-1">{plan.name}</h2>
+                  <h2 className="text-[19px] font-extrabold tracking-[-0.02em]">{plan.name}</h2>
                   <p className="text-[12px] font-semibold text-[#626268] dark:text-[#B5B5B5] mt-0.5">
-                    {plan.placement}
+                    {plan.placement} · {plan.durationDays} days
                   </p>
                   <p className="text-[13px] text-[#52525B] dark:text-[#D4D4D4] mt-3 leading-relaxed">
                     {plan.description}
                   </p>
+                  <div className="flex flex-wrap gap-1.5 mt-4">
+                    {meta.channels.map((ch) => (
+                      <span
+                        key={ch}
+                        className="px-2 py-0.5 rounded-md border border-[#E6E8EF] dark:border-[#262629] text-[11px] font-medium text-[#52525B] dark:text-[#A1A1AA]"
+                      >
+                        {ch}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-6 pt-4 border-t border-[#E6E6EA] dark:border-[#262626]">
-                  <div className="text-[24px] font-extrabold tabular-nums">
-                    {formatPlanPrice(plan, currency)}
+                <div className="mt-6 pt-4 border-t border-[#ECEEF3] dark:border-[#262626] flex items-end justify-between">
+                  <div>
+                    <div className="text-[26px] font-extrabold tabular-nums leading-none">
+                      {formatPlanPrice(plan, currency)}
+                    </div>
+                    <div className="text-[11px] text-[#6E6E74] dark:text-[#B5B5B5] mt-1">
+                      {meta.cadence}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[#6E6E74] dark:text-[#B5B5B5]">
-                    {active ? 'Selected package' : 'Click to select'}
-                  </div>
+                  <span
+                    className={`text-[12px] font-bold ${
+                      active ? 'text-[#CF432E] dark:text-[#F4B49C]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
+                    }`}
+                  >
+                    {active ? 'Selected' : 'Select →'}
+                  </span>
                 </div>
               </button>
             );
@@ -171,7 +282,7 @@ export function AdvertisePage() {
         </div>
       )}
 
-      {/* Campaign Booking Form */}
+      {/* Campaign Booking Form + Live Preview */}
       {adsEnabled && selectedPlan && (
         submittedRef ? (
           <div className="rounded-[28px] p-8 md:p-10 card-tint-mint space-y-3 card-depth-shadow">
@@ -180,134 +291,177 @@ export function AdvertisePage() {
               <span>Campaign Booking Received</span>
             </div>
             <p className="text-[14px] text-[#3D3D44] dark:text-[#E5E5E5]">
-              Reference <strong className="font-mono-num">{submittedRef}</strong> has been logged for <strong>{selectedPlan.name}</strong> ({formatPlanPrice(selectedPlan, currency)}). Our editorial review team checks every sponsor against our human-authenticity and brand standards before going live.
+              Reference <strong className="font-mono-num">{submittedRef}</strong> has been logged for <strong>{selectedPlan.name}</strong> ({formatPlanPrice(selectedPlan, currency)}). Track it anytime under <strong>Account &amp; Billing</strong>. Our editorial review team checks every sponsor before going live.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedRef(null);
+                setHeadline('');
+                setSummary('');
+              }}
+              className="mt-2 h-10 px-5 rounded-full bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111113] text-[12.5px] font-bold cursor-pointer"
+            >
+              Book another placement
+            </button>
           </div>
         ) : (
-          <form
-            onSubmit={handleSubmit}
-            className="rounded-[28px] bg-[#FFFFFF] dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-6 md:p-10 space-y-6 card-depth-shadow"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E6EA] dark:border-[#262626] pb-4">
-              <div>
-                <h2 className="text-[22px] font-extrabold">Book: {selectedPlan.name}</h2>
-                <p className="text-[13px] text-[#626268] dark:text-[#B5B5B5]">
-                  {selectedPlan.placement} · {selectedPlan.durationDays} days · All campaigns are reviewed by admin before launch.
-                </p>
-              </div>
-              <div className="text-[24px] font-extrabold text-[#CF432E] dark:text-[#F4B49C] tabular-nums">
-                {formatPlanPrice(selectedPlan, currency)}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Contact Name</label>
-                <input
-                  type="text"
-                  required
-                  value={advertiserName}
-                  onChange={(e) => setAdvertiserName(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Work Email</label>
-                <input
-                  type="email"
-                  required
-                  value={advertiserEmail}
-                  onChange={(e) => setAdvertiserEmail(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Brand / Publisher Name</label>
-                <input
-                  type="text"
-                  required
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Campaign Headline</label>
-                <input
-                  type="text"
-                  required
-                  value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
-                  placeholder="Short editorial sponsor title"
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Destination URL (https://)</label>
-                <input
-                  type="url"
-                  required
-                  value={targetUrl}
-                  onChange={(e) => setTargetUrl(e.target.value)}
-                  placeholder="https://yourbrand.com"
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[12px] font-semibold mb-1.5">Campaign Summary</label>
-              <textarea
-                rows={3}
-                required
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="Describe your product, book launch, or event..."
-                className="w-full p-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-[12px] font-semibold">Paystack Billing Method</span>
-              <div className="grid grid-cols-3 gap-2.5 max-w-md">
-                {[
-                  { id: 'paystack_card' as const, label: 'Card', icon: CreditCard },
-                  { id: 'paystack_mpesa' as const, label: 'M-Pesa', icon: Smartphone },
-                  { id: 'paystack_bank' as const, label: 'Bank', icon: Landmark },
-                ].map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => setPaymentMethod(ch.id)}
-                    className={`h-11 rounded-xl border text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                      paymentMethod === ch.id
-                        ? 'border-[#CF432E] bg-[#CF432E] text-[#FFFFFF] dark:border-[#F4B49C] dark:bg-[#F4B49C] dark:text-[#000000]'
-                        : 'border-[#E2E2E6] dark:border-[#262626]'
-                    }`}
-                  >
-                    <ch.icon className="h-3.5 w-3.5" />
-                    <span>{ch.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-12 px-8 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-[#FFFFFF] dark:text-[#000000] text-[13.5px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={handleSubmit}
+              className="lg:col-span-8 rounded-[28px] bg-[#FFFFFF] dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-6 md:p-10 space-y-6 card-depth-shadow"
             >
-              <Sparkles className="h-4 w-4" />
-              <span>
-                {submitting
-                  ? 'Submitting...'
-                  : `Submit Campaign · ${formatPlanPrice(selectedPlan, currency)}`}
-              </span>
-            </button>
-          </form>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E6EA] dark:border-[#262626] pb-4">
+                <div>
+                  <h2 className="text-[22px] font-extrabold">Book: {selectedPlan.name}</h2>
+                  <p className="text-[13px] text-[#626268] dark:text-[#B5B5B5]">
+                    {selectedPlan.placement} · {selectedPlan.durationDays} days · Human-reviewed before launch.
+                  </p>
+                </div>
+                <div className="text-[24px] font-extrabold text-[#CF432E] dark:text-[#F4B49C] tabular-nums">
+                  {formatPlanPrice(selectedPlan, currency)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Contact Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={advertiserName}
+                    onChange={(e) => setAdvertiserName(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Work Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={advertiserEmail}
+                    onChange={(e) => setAdvertiserEmail(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Brand / Publisher Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    placeholder="e.g. Savannah Press"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Campaign Headline</label>
+                  <input
+                    type="text"
+                    required
+                    value={headline}
+                    onChange={(e) => setHeadline(e.target.value)}
+                    placeholder="Short editorial sponsor title"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">Destination URL (https://)</label>
+                  <input
+                    type="url"
+                    required
+                    value={targetUrl}
+                    onChange={(e) => setTargetUrl(e.target.value)}
+                    placeholder="https://yourbrand.com"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold mb-1.5">Campaign Summary</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Describe your product, book launch, or event..."
+                  className="w-full p-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-[12px] font-semibold">Paystack Billing Method</span>
+                <div className="grid grid-cols-3 gap-2.5 max-w-md">
+                  {[
+                    { id: 'paystack_card' as const, label: 'Card', icon: CreditCard },
+                    { id: 'paystack_mpesa' as const, label: 'M-Pesa', icon: Smartphone },
+                    { id: 'paystack_bank' as const, label: 'Bank', icon: Landmark },
+                  ].map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => setPaymentMethod(ch.id)}
+                      className={`h-11 rounded-xl border text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        paymentMethod === ch.id
+                          ? 'border-[#CF432E] bg-[#CF432E] text-[#FFFFFF] dark:border-[#F4B49C] dark:bg-[#F4B49C] dark:text-[#000000]'
+                          : 'border-[#E2E2E6] dark:border-[#262626]'
+                      }`}
+                    >
+                      <ch.icon className="h-3.5 w-3.5" />
+                      <span>{ch.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-12 px-8 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-[#FFFFFF] dark:text-[#000000] text-[13.5px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>
+                  {submitting
+                    ? 'Submitting...'
+                    : `Submit Campaign · ${formatPlanPrice(selectedPlan, currency)}`}
+                </span>
+              </button>
+            </form>
+
+            {/* Live Sponsor Card Preview */}
+            <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+              <div className="rounded-[26px] bg-[#FFFFFF] dark:bg-[#141416] border border-[#E6E8EF] dark:border-[#262629] p-6 space-y-4 card-depth-shadow">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6E6E74] dark:text-[#A1A1AA]">
+                  Live Placement Preview
+                </div>
+                <div className="rounded-2xl bg-[#FFFBF9] dark:bg-[#1E1715] border border-[#F0B8A8]/70 dark:border-[#5D362A] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#CF432E] dark:text-[#F4B49C]">
+                    <span>Sponsored · {companyName || 'Your Brand'}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </div>
+                  <div className="text-[16px] font-extrabold leading-snug text-[#141416] dark:text-white">
+                    {headline || 'Your book, launch, or story featured here'}
+                  </div>
+                  <p className="text-[12.5px] leading-relaxed text-[#5C5C63] dark:text-[#C5C3C9]">
+                    {summary || 'Clean editorial placements appear smoothly inside Discover feeds on both web and mobile Reader apps without interrupting playback.'}
+                  </p>
+                  <div className="pt-1 text-[11.5px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+                    Visit sponsor →
+                  </div>
+                </div>
+                <div className="text-[12px] text-[#6E6E74] dark:text-[#A1A1AA] space-y-1 pt-2 border-t border-[#ECEEF3] dark:border-[#262629]">
+                  <div><strong>Package:</strong> {selectedPlan.name}</div>
+                  <div><strong>Duration:</strong> {selectedPlan.durationDays} days</div>
+                  <div><strong>Server-verified price:</strong> {formatPlanPrice(selectedPlan, currency)}</div>
+                </div>
+              </div>
+            </aside>
+          </div>
         )
       )}
     </div>

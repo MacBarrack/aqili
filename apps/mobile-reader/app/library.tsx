@@ -6,6 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { ReaderLogin } from '../components/ReaderLogin';
 import { useReaderAuth } from '../context/AuthContext';
 import { apiRequest, resolveAssetUrl } from '../lib/api';
+import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+
+const { colors } = aqiliNativeTheme;
 
 type Publication = {
   id: string;
@@ -44,7 +47,8 @@ type ReadingNoteItem = {
 type NotificationItem = {
   id: string;
   title: string;
-  message: string;
+  body?: string;
+  message?: string;
   read: boolean;
   createdAt: string;
 };
@@ -152,16 +156,16 @@ export default function LibraryScreen() {
         .filter((item): item is { publication: Publication; entitlement: undefined } => Boolean(item.publication));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadLibrary(true)} tintColor="#F4B49C" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadLibrary(true)} tintColor={colors.accent} />}
       >
-        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 16 }}>My library</Text>
-        {!ready ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
+        <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 16 }}>My library</Text>
+        {!ready ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} /> : null}
         {ready && !user ? (
           <>
-            <Text style={{ color: '#A19D97' }}>Sign in to sync your library, wishlist, and reading progress.</Text>
+            <Text style={{ color: colors.textMuted }}>Sign in to sync your library, wishlist, and reading progress.</Text>
             <ReaderLogin />
           </>
         ) : null}
@@ -175,26 +179,26 @@ export default function LibraryScreen() {
                 { key: 'notes', label: `Notes (${notes.length})` },
                 { key: 'alerts', label: unreadCount > 0 ? `Alerts (${unreadCount})` : 'Alerts' },
               ] as const).map((option) => (
-                <Pressable key={option.key} accessibilityRole="button" accessibilityState={{ selected: view === option.key }} onPress={() => setView(option.key)} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 8, backgroundColor: view === option.key ? '#F4B49C' : '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: view === option.key ? '#111113' : 'white', fontWeight: '800', fontSize: 13 }}>{option.label}</Text>
+                <Pressable key={option.key} accessibilityRole="button" accessibilityState={{ selected: view === option.key }} onPress={() => setView(option.key)} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 8, backgroundColor: view === option.key ? colors.accent : colors.surface, borderWidth: 1, borderColor: view === option.key ? colors.accent : colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: view === option.key ? colors.accentInk : colors.text, fontWeight: '800', fontSize: 13 }}>{option.label}</Text>
                 </Pressable>
               ))}
-              <Pressable accessibilityRole="button" accessibilityLabel="Browse publications" onPress={() => router.push('/discover')} style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="search" size={19} color="#F4B49C" />
+              <Pressable accessibilityRole="button" accessibilityLabel="Browse publications" onPress={() => router.push('/discover')} style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="search" size={19} color={colors.accent} />
               </Pressable>
             </ScrollView>
-            {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
-            {error ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginBottom: 14 }}>{error}</Text> : null}
+            {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} /> : null}
+            {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginBottom: 14 }}>{error}</Text> : null}
 
             {(view === 'library' || view === 'wishlist') ? (
               <>
                 {!loading && !error && visiblePublications.length === 0 ? (
-                  <Text style={{ color: '#A19D97', paddingVertical: 14 }}>{view === 'library' ? 'Your library is empty.' : 'Your wishlist is empty.'}</Text>
+                  <Text style={{ color: colors.textMuted, paddingVertical: 14 }}>{view === 'library' ? 'Your library is empty.' : 'Your wishlist is empty.'}</Text>
                 ) : null}
                 {visiblePublications.map(({ publication, entitlement }) => {
                   const coverUri = resolveAssetUrl(publication.coverUrl);
                   return (
-                    <View key={publication.id} style={{ minHeight: 82, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }}>
+                    <View key={publication.id} style={{ minHeight: 82, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }}>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Open ${publication.title}`}
@@ -202,17 +206,17 @@ export default function LibraryScreen() {
                         style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
                       >
                         {coverUri ? (
-                          <Image source={{ uri: coverUri }} style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: '#29292F' }} />
+                          <Image source={{ uri: coverUri }} style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: colors.surfaceRaised }} />
                         ) : (
-                          <View style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                            <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={22} color="#F4B49C" />
+                          <View style={{ width: 48, height: 60, borderRadius: 6, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+                            <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={22} color={colors.accent} />
                           </View>
                         )}
                         <View style={{ flex: 1, marginLeft: 12 }}>
-                          <Text numberOfLines={1} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
-                          <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
+                          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>{publication.title}</Text>
+                          <Text numberOfLines={1} style={{ color: colors.textMuted, marginTop: 4 }}>{publication.authorName}</Text>
                           {entitlement ? (
-                            <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>
+                            <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
                               {entitlement.completedReading ? 'Completed' : `${entitlement.readingProgress}% read`} · {new Date(entitlement.lastActivityAt).toLocaleDateString()}
                             </Text>
                           ) : null}
@@ -220,10 +224,10 @@ export default function LibraryScreen() {
                       </Pressable>
                       {view === 'wishlist' ? (
                         <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${publication.title} from wishlist`} onPress={() => void toggleWishlist(publication.id)} style={{ padding: 10 }}>
-                          <Ionicons name="bookmark" size={20} color="#F4B49C" />
+                          <Ionicons name="bookmark" size={20} color={colors.accent} />
                         </Pressable>
                       ) : (
-                        <Ionicons name="chevron-forward" size={18} color="#777780" />
+                        <Ionicons name="chevron-forward" size={18} color={colors.iconMuted} />
                       )}
                     </View>
                   );
@@ -233,18 +237,18 @@ export default function LibraryScreen() {
 
             {view === 'bookmarks' ? (
               <>
-                {!loading && bookmarks.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 14 }}>No saved bookmarks yet.</Text> : null}
+                {!loading && bookmarks.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 14 }}>No saved bookmarks yet.</Text> : null}
                 {bookmarks.map((bm) => {
                   const pub = publications.find((item) => item.id === bm.publicationId);
                   return (
-                    <View key={bm.id} style={{ borderBottomWidth: 1, borderBottomColor: '#29292F', paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View key={bm.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/discover', params: { publicationId: bm.publicationId } })} style={{ flex: 1 }}>
-                        <Text numberOfLines={1} style={{ color: 'white', fontWeight: '800' }}>{pub?.title || 'Publication'}</Text>
-                        <Text style={{ color: '#F4B49C', fontSize: 12, marginTop: 3 }}>{bm.positionLabel}</Text>
-                        <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 2 }}>{new Date(bm.createdAt).toLocaleDateString()}</Text>
+                        <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>{pub?.title || 'Publication'}</Text>
+                        <Text style={{ color: colors.accent, fontSize: 12, marginTop: 3 }}>{bm.positionLabel}</Text>
+                        <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>{new Date(bm.createdAt).toLocaleDateString()}</Text>
                       </Pressable>
                       <Pressable accessibilityRole="button" accessibilityLabel="Delete bookmark" onPress={() => void deleteBookmark(bm.id)} style={{ padding: 8 }}>
-                        <Ionicons name="trash-outline" size={18} color="#A19D97" />
+                        <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
                       </Pressable>
                     </View>
                   );
@@ -254,19 +258,19 @@ export default function LibraryScreen() {
 
             {view === 'notes' ? (
               <>
-                {!loading && notes.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 14 }}>No reading notes yet.</Text> : null}
+                {!loading && notes.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 14 }}>No reading notes yet.</Text> : null}
                 {notes.map((item) => {
                   const pub = publications.find((p) => p.id === item.publicationId);
                   return (
-                    <View key={item.id} style={{ borderBottomWidth: 1, borderBottomColor: '#29292F', paddingVertical: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                    <View key={item.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                       <View style={{ flex: 1 }}>
-                        <Text numberOfLines={1} style={{ color: 'white', fontWeight: '800' }}>{pub?.title || 'Publication'} · Ch. {item.chapterIndex + 1}</Text>
-                        {item.excerpt ? <Text style={{ color: '#F4B49C', fontSize: 12, marginTop: 3 }}>{item.excerpt}</Text> : null}
-                        <Text style={{ color: '#D4D0CA', marginTop: 6, lineHeight: 20 }}>{item.note}</Text>
-                        <Text style={{ color: '#A19D97', fontSize: 11, marginTop: 4 }}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                        <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>{pub?.title || 'Publication'} · Ch. {item.chapterIndex + 1}</Text>
+                        {item.excerpt ? <Text style={{ color: colors.accent, fontSize: 12, marginTop: 3 }}>{item.excerpt}</Text> : null}
+                        <Text style={{ color: colors.text, marginTop: 6, lineHeight: 20 }}>{item.note}</Text>
+                        <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                       </View>
                       <Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => void deleteNote(item.id)} style={{ padding: 8 }}>
-                        <Ionicons name="trash-outline" size={18} color="#A19D97" />
+                        <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
                       </Pressable>
                     </View>
                   );
@@ -277,19 +281,19 @@ export default function LibraryScreen() {
             {view === 'alerts' ? (
               <>
                 {unreadCount > 0 ? (
-                  <Pressable accessibilityRole="button" onPress={() => void markAllRead()} style={{ alignSelf: 'flex-end', marginBottom: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: '#29292F' }}>
-                    <Text style={{ color: '#F4B49C', fontWeight: '700', fontSize: 12 }}>Mark all read</Text>
+                  <Pressable accessibilityRole="button" onPress={() => void markAllRead()} style={{ alignSelf: 'flex-end', marginBottom: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: colors.accentSoft }}>
+                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 12 }}>Mark all read</Text>
                   </Pressable>
                 ) : null}
-                {!loading && notifications.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 14 }}>You are all caught up.</Text> : null}
+                {!loading && notifications.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 14 }}>You are all caught up.</Text> : null}
                 {notifications.map((alert) => (
-                  <View key={alert.id} style={{ borderBottomWidth: 1, borderBottomColor: '#29292F', paddingVertical: 12 }}>
+                  <View key={alert.id} style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 12 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={{ color: alert.read ? '#D4D0CA' : 'white', fontWeight: '800', flex: 1 }}>{alert.title}</Text>
-                      {!alert.read ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#F4B49C' }} /> : null}
+                      <Text style={{ color: alert.read ? colors.textMuted : colors.text, fontWeight: '800', flex: 1 }}>{alert.title}</Text>
+                      {!alert.read ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
                     </View>
-                    <Text style={{ color: '#A19D97', marginTop: 4, lineHeight: 20 }}>{alert.message}</Text>
-                    <Text style={{ color: '#777780', fontSize: 11, marginTop: 4 }}>{new Date(alert.createdAt).toLocaleDateString()}</Text>
+                    <Text style={{ color: colors.textMuted, marginTop: 4, lineHeight: 20 }}>{alert.body || alert.message || ''}</Text>
+                    <Text style={{ color: colors.iconMuted, fontSize: 11, marginTop: 4 }}>{new Date(alert.createdAt).toLocaleDateString()}</Text>
                   </View>
                 ))}
               </>

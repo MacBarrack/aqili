@@ -4,6 +4,9 @@ import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AqiliSelect } from '../components/StyledPickers.tsx';
+import { PasswordInput } from '../components/PasswordInput.tsx';
+
+const ADMIN_ROLES = new Set(['super_admin', 'admin', 'finance_admin', 'content_moderator']);
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { login, register, navigate } = useAqili();
@@ -21,7 +24,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     try {
       if (mode === 'login') {
         const u = await login(email, password);
-        if (u.roles.includes('writer')) navigate('/writer');
+        if (u.roles.some((r) => ADMIN_ROLES.has(r))) navigate('/admin');
+        else if (u.roles.includes('writer')) navigate('/writer');
         else navigate('/reader');
       } else {
         await register({ name, email, password, activateWriter });
@@ -106,15 +110,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
           <div>
             <label className="block text-[12px] font-semibold mb-1.5">Password</label>
-            <input
-              type="password"
+            <PasswordInput
               required
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               minLength={mode === 'register' ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === 'register' ? 'Minimum 8 characters' : 'Your password'}
-              className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
             />
           </div>
 

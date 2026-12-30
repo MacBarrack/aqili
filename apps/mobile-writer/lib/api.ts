@@ -18,9 +18,11 @@ function getApiBaseUrl(): string | null {
   try {
     const url = new URL(configuredUrl);
     const localHost = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+    const normalizedPath = url.pathname.replace(/\/+$/, '');
+    const allowedPath = normalizedPath === '' || normalizedPath === '/api' || normalizedPath === '/api/v1';
     if (
       !['http:', 'https:'].includes(url.protocol) ||
-      url.pathname !== '/' ||
+      !allowedPath ||
       url.search ||
       url.hash ||
       url.username ||

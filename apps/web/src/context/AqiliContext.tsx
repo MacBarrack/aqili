@@ -146,7 +146,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
   // Deterministic SSR initial state prevents React hydration mismatch (#418).
   // Client location and persisted preferences are synced inside mount effects.
   const [path, setPath] = useState<string>('/');
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
   const prefsHydratedRef = useRef(false);
 

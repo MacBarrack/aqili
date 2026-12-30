@@ -970,14 +970,162 @@ api.patch('/auth/profile', requireAuth, (req: AuthedRequest, res) => {
   const currency = req.body?.preferredCurrency === 'KES' || req.body?.preferredCurrency === 'USD'
     ? req.body.preferredCurrency
     : undefined;
+  const preferredLanguage = typeof req.body?.preferredLanguage === 'string'
+    ? req.body.preferredLanguage.trim().slice(0, 40)
+    : undefined;
   if (name && name.length >= 2) {
     user.name = name.slice(0, 80);
     user.initials = makeInitials(user.name);
   }
   if (bio !== undefined) user.bio = bio;
   if (currency) user.preferredCurrency = currency;
+  if (preferredLanguage && preferredLanguage.length >= 2) {
+    user.preferredLanguage = preferredLanguage;
+  }
+  if (req.body?.notificationPrefs && typeof req.body.notificationPrefs === 'object') {
+    const raw = req.body.notificationPrefs as Record<string, unknown>;
+    const current = user.notificationPrefs ?? {
+      emailUpdates: true,
+      salesAlerts: true,
+      releaseAlerts: true,
+      marketing: false,
+    };
+    user.notificationPrefs = {
+      emailUpdates: typeof raw.emailUpdates === 'boolean' ? raw.emailUpdates : current.emailUpdates,
+      salesAlerts: typeof raw.salesAlerts === 'boolean' ? raw.salesAlerts : current.salesAlerts,
+      releaseAlerts: typeof raw.releaseAlerts === 'boolean' ? raw.releaseAlerts : current.releaseAlerts,
+      marketing: typeof raw.marketing === 'boolean' ? raw.marketing : current.marketing,
+    };
+  }
+  if (req.body?.billingContact && typeof req.body.billingContact === 'object') {
+    const raw = req.body.billingContact as Record<string, unknown>;
+    const current = user.billingContact ?? {};
+    const pref = raw.payoutPreference === 'mpesa' || raw.payoutPreference === 'bank' || raw.payoutPreference === 'card'
+      ? raw.payoutPreference
+      : current.payoutPreference;
+    let safeMask = current.payoutMask;
+    if (typeof raw.payoutMask === 'string') {
+      const cleaned = raw.payoutMask.trim().slice(0, 64);
+      if (!cleaned) {
+        safeMask = undefined;
+      } else {
+        // Never persist full card/account numbers; keep only masked hint + last 4 digits when long digit sequences appear.
+        const digitsOnly = cleaned.replace(/\D/g, '');
+        if (digitsOnly.length >= 10) {
+          safeMask = `•••• ${digitsOnly.slice(-4)}`;
+        } else {
+          safeMask = cleaned;
+        }
+      }
+    }
+    const billingEmail = typeof raw.billingEmail === 'string'
+      ? raw.billingEmail.trim().toLowerCase().slice(0, 120)
+      : current.billingEmail;
+    user.billingContact = {
+      companyName: typeof raw.companyName === 'string' ? raw.companyName.trim().slice(0, 100) : current.companyName,
+      billingEmail: billingEmail && billingEmail.includes('@') ? billingEmail : billingEmail === '' ? undefined : current.billingEmail,
+      country: typeof raw.country === 'string' ? raw.country.trim().slice(0, 60) : current.country,
+      payoutPreference: pref,
+      payoutMask: safeMask,
+    };
+  }
   saveDb();
   res.json({ user: toPublicUser(user) });
+});
+
+api.post('/auth/password', requireAuth, rateLimit('auth-password', 10, 60), (req: AuthedRequest, res) => {
+  const user = req.user!;
+  const currentPassword = String(req.body?.currentPassword || '');
+  const newPassword = String(req.body?.newPassword || '');
+  if (!currentPassword || !verifyPassword(currentPassword, user.passwordHash)) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+  if (newPassword.length < 8) {
+    res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    return;
+  }
+  if (newPassword === currentPassword) {
+    res.status(400).json({ error: 'New password must be different from your current password.' });
+    return;
+  }
+  user.passwordHash = hashPassword(newPassword);
+  addAuditLog(user, 'auth.password_changed', 'user', user.id, `Updated password for ${user.email}.`);
+  saveDb();
+  res.json({ ok: true, message: 'Password updated successfully.' });
+});
+
+api.get('/account/billing', requireAuth, (req: AuthedRequest, res) => {
+  const db = getDb();
+  const user = req.user!;
+  const readerSub = db.readerPremiumSubscriptions.find((item) => item.userId === user.id) || null;
+  const writerSub = user.authorId
+    ? db.subscriptions.find((s) => s.writerId === user.authorId) || null
+    : null;
+  const purchases = db.purchases
+    .filter((p) => p.userId === user.id)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const awardVotes = db.awardVotes
+    .filter((v) => v.userId === user.id)
+    .map((v) => {
+      const award = db.awards.find((a) => a.id === v.awardId);
+      const author = db.authors.find((a) => a.id === v.authorId);
+      return {
+        ...v,
+        awardTitle: award?.title,
+        authorName: author?.name,
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const adCampaigns = db.adCampaigns
+    .filter((c) => c.advertiserEmail.toLowerCase() === user.email.toLowerCase())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const payouts = user.authorId
+    ? db.payouts
+        .filter((p) => p.writerId === user.authorId)
+        .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
+    : [];
+
+  const spentUsdCents =
+    purchases.filter((p) => p.currency === 'USD' && p.status === 'completed').reduce((sum, p) => sum + p.netPaidCents, 0) +
+    awardVotes.filter((v) => v.paymentStatus === 'paid').reduce((sum, v) => sum + (v.amountUsdCents || 0), 0) +
+    adCampaigns.reduce((sum, c) => sum + c.amountUsdCents, 0);
+  const spentKesCents =
+    purchases.filter((p) => p.currency === 'KES' && p.status === 'completed').reduce((sum, p) => sum + p.netPaidCents, 0) +
+    awardVotes.filter((v) => v.paymentStatus === 'paid').reduce((sum, v) => sum + (v.amountKesCents || 0), 0) +
+    adCampaigns.reduce((sum, c) => sum + c.amountKesCents, 0);
+  const payoutsPaidUsdCents = payouts.filter((p) => p.status === 'paid').reduce((sum, p) => sum + p.amountUsdCents, 0);
+  const payoutsPendingUsdCents = payouts
+    .filter((p) => p.status === 'pending' || p.status === 'approved')
+    .reduce((sum, p) => sum + p.amountUsdCents, 0);
+
+  res.json({
+    currency: user.preferredCurrency,
+    billingContact: user.billingContact,
+    readerPremium: readerSub
+      ? {
+          id: readerSub.id,
+          status: readerSub.status,
+          amountUsdCents: readerSub.amountUsdCents,
+          amountKesCents: readerSub.amountKesCents,
+          currency: readerSub.currency,
+          currentPeriodEnd: readerSub.currentPeriodEnd,
+          trialEndsAt: readerSub.trialEndsAt,
+          paymentReference: readerSub.providerReference,
+        }
+      : null,
+    writerSubscription: writerSub,
+    purchases,
+    awardVotes,
+    adCampaigns,
+    payouts,
+    totals: {
+      spentUsdCents,
+      spentKesCents,
+      payoutsPaidUsdCents,
+      payoutsPendingUsdCents,
+    },
+  });
 });
 
 api.post('/auth/activate-writer', requireAuth, (req: AuthedRequest, res) => {
@@ -2789,17 +2937,14 @@ api.post('/admin/admins', requireSuperAdmin, asyncHandler(async (req: AuthedRequ
   const email = String(req.body?.email || '').trim().toLowerCase();
   const name = String(req.body?.name || '').trim();
   const password = String(req.body?.password || '');
+  const promoteExisting = Boolean(req.body?.promoteExisting);
   const validRoles: UserRole[] = ['super_admin', 'admin', 'finance_admin', 'content_moderator', 'writer', 'reader'];
   const rawRoles: unknown[] = Array.isArray(req.body?.roles) ? req.body.roles : ['admin'];
   const roles = Array.from(
     new Set(rawRoles.filter((r): r is UserRole => typeof r === 'string' && validRoles.includes(r as UserRole)))
   );
-  if (!email.includes('@') || name.length < 2) {
-    res.status(400).json({ error: 'Valid name and email address are required.' });
-    return;
-  }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Temporary password must be at least 8 characters.' });
+  if (!email.includes('@')) {
+    res.status(400).json({ error: 'A valid email address is required.' });
     return;
   }
   if (!roles.some((r) => ['super_admin', 'admin', 'finance_admin', 'content_moderator'].includes(r))) {
@@ -2809,7 +2954,46 @@ api.post('/admin/admins', requireSuperAdmin, asyncHandler(async (req: AuthedRequ
 
   const existing = db.users.find((u) => u.email.toLowerCase() === email);
   if (existing) {
-    res.status(409).json({ error: 'An account with that email already exists. Edit their roles from the list instead.' });
+    if (!promoteExisting) {
+      res.status(409).json({
+        error: 'An account with that email already exists. Enable "Promote existing account" to grant admin access while keeping their writer/reader roles.',
+      });
+      return;
+    }
+    const mergedRoles = Array.from(new Set([...existing.roles, ...roles])) as UserRole[];
+    existing.roles = mergedRoles;
+    if (name.length >= 2) {
+      existing.name = name.slice(0, 80);
+      existing.initials = makeInitials(existing.name);
+    }
+    if (password) {
+      if (password.length < 8) {
+        res.status(400).json({ error: 'New password must be at least 8 characters.' });
+        return;
+      }
+      existing.passwordHash = hashPassword(password);
+    }
+    if (existing.status === 'suspended') {
+      existing.status = 'active';
+    }
+    addAuditLog(
+      req.user!,
+      'admin.promoted',
+      'user',
+      existing.id,
+      `Promoted existing account ${existing.name} (${existing.email}) to roles [${mergedRoles.join(', ')}] via AQILI database.`
+    );
+    saveDb();
+    res.status(200).json({ user: toPublicUser(existing), promoted: true, provisionedVia: 'database' });
+    return;
+  }
+
+  if (name.length < 2) {
+    res.status(400).json({ error: 'Full name is required to create a new administrator.' });
+    return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ error: 'Temporary password must be at least 8 characters.' });
     return;
   }
 
@@ -2834,7 +3018,7 @@ api.post('/admin/admins', requireSuperAdmin, asyncHandler(async (req: AuthedRequ
     `Created admin ${newUser.name} (${newUser.email}) with roles [${roles.join(', ')}] via AQILI database.`
   );
   saveDb();
-  res.status(201).json({ user: toPublicUser(newUser), provisionedVia: 'database' });
+  res.status(201).json({ user: toPublicUser(newUser), promoted: false, provisionedVia: 'database' });
 }));
 
 api.patch('/admin/users/:id', requireAdmin, asyncHandler(async (req: AuthedRequest, res) => {
@@ -3018,6 +3202,7 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
       { file: 'database/migrations/0010_harden_profile_and_publication_rls.sql', description: 'Protect roles, publication moderation and metrics from owner updates' },
       { file: 'database/migrations/0011_harden_monetization_rls.sql', description: 'Restrict monetization dossier and ad mutations to owner/admin' },
       { file: 'database/migrations/0012_fix_backend_role_guards_and_profile_status.sql', description: 'Permit trusted backend DB writes in guard triggers, allow revoked profile status, add subscription payment_reference' },
+      { file: 'database/migrations/0013_update_ad_packages_21_monthly.sql', description: 'Add profile preferences & billing contact JSONB columns and seed $21/month + creative ad packages' },
     ],
     migrationCommand: 'npm run db:migrate',
   });
@@ -3253,13 +3438,17 @@ api.patch('/admin/ads/plans/:id', requireAdmin, (req: AuthedRequest, res) => {
   if (typeof req.body?.description === 'string') {
     plan.description = req.body.description.trim().slice(0, 260);
   }
-  if (typeof req.body?.durationDays === 'number') {
+  if (typeof req.body?.durationDays === 'number' && Number.isFinite(req.body.durationDays)) {
     plan.durationDays = Math.max(1, Math.min(365, Math.round(req.body.durationDays)));
   }
-  if (typeof req.body?.priceUsd === 'number') {
+  if (typeof req.body?.priceUsdCents === 'number' && Number.isFinite(req.body.priceUsdCents)) {
+    plan.priceUsdCents = Math.max(0, Math.round(req.body.priceUsdCents));
+  } else if (typeof req.body?.priceUsd === 'number' && Number.isFinite(req.body.priceUsd)) {
     plan.priceUsdCents = Math.max(0, Math.round(req.body.priceUsd * 100));
   }
-  if (typeof req.body?.priceKes === 'number') {
+  if (typeof req.body?.priceKesCents === 'number' && Number.isFinite(req.body.priceKesCents)) {
+    plan.priceKesCents = Math.max(0, Math.round(req.body.priceKesCents));
+  } else if (typeof req.body?.priceKes === 'number' && Number.isFinite(req.body.priceKes)) {
     plan.priceKesCents = Math.max(0, Math.round(req.body.priceKes * 100));
   }
   if (typeof req.body?.active === 'boolean') {

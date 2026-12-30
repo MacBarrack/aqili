@@ -417,7 +417,7 @@ export interface PlatformSettings {
 
 export interface AdPricingPlan {
   id: string;
-  code: 'homepage_spotlight' | 'category_banner' | 'audio_pre_roll' | 'newsletter_feature';
+  code: string;
   name: string;
   placement: string;
   description: string;
@@ -484,6 +484,47 @@ export interface MonetizationApplication {
   updatedAt: string;
 }
 
+export interface NotificationPrefs {
+  emailUpdates: boolean;
+  salesAlerts: boolean;
+  releaseAlerts: boolean;
+  marketing: boolean;
+}
+
+export interface BillingContact {
+  companyName?: string;
+  billingEmail?: string;
+  country?: string;
+  payoutPreference?: 'mpesa' | 'bank' | 'card';
+  payoutMask?: string;
+}
+
+export interface AccountBillingSummary {
+  currency: CurrencyCode;
+  billingContact?: BillingContact;
+  readerPremium: {
+    id: string;
+    status: string;
+    amountUsdCents: number;
+    amountKesCents: number;
+    currency: CurrencyCode;
+    currentPeriodEnd: string;
+    trialEndsAt?: string;
+    paymentReference?: string;
+  } | null;
+  writerSubscription: SubscriptionRecord | null;
+  purchases: PurchaseRecord[];
+  awardVotes: Array<AwardVote & { awardTitle?: string; authorName?: string }>;
+  adCampaigns: AdCampaign[];
+  payouts: PayoutRequest[];
+  totals: {
+    spentUsdCents: number;
+    spentKesCents: number;
+    payoutsPaidUsdCents: number;
+    payoutsPendingUsdCents: number;
+  };
+}
+
 export interface PublicUser {
   id: string;
   email: string;
@@ -497,6 +538,8 @@ export interface PublicUser {
   preferredCurrency: CurrencyCode;
   preferredLanguage: string;
   bio?: string;
+  notificationPrefs?: NotificationPrefs;
+  billingContact?: BillingContact;
   authorId?: string;
   premium?: boolean;
   premiumEndsAt?: string;

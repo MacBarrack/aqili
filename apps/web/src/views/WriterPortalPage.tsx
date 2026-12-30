@@ -23,6 +23,7 @@ import {
   Moon,
   Pencil,
   Plus,
+  Settings,
   ShieldCheck,
   Sun,
   Tag,
@@ -31,6 +32,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import {
   BOOK_CATEGORIES,
   formatMoney,
@@ -641,6 +643,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     { key: 'subscription', label: 'Subscription', icon: CreditCard, to: '/writer/subscription' },
     { key: 'reviews', label: 'Reviews', icon: MessageSquare, to: '/writer/reviews' },
     { key: 'profile', label: 'Author Profile', icon: UserCircle, to: '/writer/profile' },
+    { key: 'account', label: 'Account & Billing', icon: Settings, to: '/writer/account' },
   ];
 
   const favourites: ConsoleFavourite[] = topTitles.slice(0, 3).map((pub, idx) => ({
@@ -1551,6 +1554,10 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                 {savingProfile ? 'Saving...' : 'Save Author Profile'}
               </button>
             </form>
+          )}
+
+          {section === 'account' && (
+            <AccountSettingsPanel portalLabel="Writer" initialTab="billing" />
           )}
         </>
       ) : null}

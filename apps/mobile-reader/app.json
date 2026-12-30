@@ -4,9 +4,15 @@
     "slug": "aqili-reader",
     "owner": "mac_barrack",
     "scheme": "aqili-reader",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "version": "1.0.0",
     "orientation": "portrait",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/3ced46d3-3ffd-42f9-8714-ceef15fa8edb"
+    },
     "ios": {
       "bundleIdentifier": "press.aqili.reader",
       "supportsTablet": true,
@@ -17,7 +23,7 @@
     "android": {
       "package": "press.aqili.reader",
       "adaptiveIcon": {
-        "backgroundColor": "#111113"
+        "backgroundColor": "#FFFFFF"
       }
     },
     "plugins": ["expo-router", "expo-secure-store", "expo-av"],

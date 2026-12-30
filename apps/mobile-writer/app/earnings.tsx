@@ -14,6 +14,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { apiRequest } from '../lib/api';
+import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+
+const { colors } = aqiliNativeTheme;
 
 type EarningsData = {
   metrics: {
@@ -113,103 +116,103 @@ export default function EarningsScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadEarnings(true)} tintColor="#F4B49C" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadEarnings(true)} tintColor={colors.accent} />}
       >
-        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 18 }}>Earnings</Text>
-        {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 28 }} /> : null}
+        <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 18 }}>Earnings</Text>
+        {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 28 }} /> : null}
         {error ? (
-          <View style={{ padding: 14, borderRadius: 12, backgroundColor: '#1C1C20' }}>
-            <Text accessibilityRole="alert" style={{ color: '#F4B49C' }}>{error}</Text>
+          <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+            <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>
             <Pressable accessibilityRole="button" onPress={() => void loadEarnings()} style={{ paddingTop: 12 }}>
-              <Text style={{ color: 'white', fontWeight: '700' }}>Retry</Text>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>Retry</Text>
             </Pressable>
           </View>
         ) : null}
         {data ? (
           <>
-            <View style={{ borderRadius: 12, backgroundColor: '#F4B49C', padding: 18, marginBottom: 18 }}>
-              <Text style={{ color: '#5E3A30', fontWeight: '700' }}>Available balance</Text>
-              <Text style={{ color: '#111113', fontSize: 30, fontWeight: '900', marginTop: 6 }}>{formatUsd(data.metrics.availableUsdCents)}</Text>
+            <View style={{ borderRadius: 14, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.border, padding: 18, marginBottom: 18 }}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Available balance</Text>
+              <Text style={{ color: colors.text, fontSize: 30, fontWeight: '900', marginTop: 6 }}>{formatUsd(data.metrics.availableUsdCents)}</Text>
               <Pressable
                 accessibilityRole="button"
                 disabled={data.metrics.availableUsdCents < 100 || loading}
                 onPress={() => { setRequestError(null); setRequestOpen(true); }}
-                style={{ height: 46, borderRadius: 10, backgroundColor: '#111113', alignItems: 'center', justifyContent: 'center', marginTop: 16, opacity: data.metrics.availableUsdCents < 100 || loading ? 0.5 : 1 }}
+                style={{ height: 46, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 16, opacity: data.metrics.availableUsdCents < 100 || loading ? 0.5 : 1 }}
               >
-                <Text style={{ color: 'white', fontWeight: '800' }}>Request payout</Text>
+                <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Request payout</Text>
               </Pressable>
             </View>
-            {notice ? <Text style={{ color: '#8ED9B6', marginBottom: 14 }}>{notice}</Text> : null}
+            {notice ? <Text style={{ color: colors.success, marginBottom: 14 }}>{notice}</Text> : null}
             {[
               ['Lifetime earnings', formatUsd(data.metrics.netEarnedUsdCents)],
               ['Paid out', formatUsd(data.metrics.paidOutUsdCents)],
               ['Pending payouts', formatUsd(data.metrics.pendingPayoutUsdCents)],
             ].map(([label, value]) => (
-              <View key={label} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: 'white', flex: 1, fontWeight: '700' }}>{label}</Text>
-                <Text style={{ color: '#F4B49C', fontWeight: '800' }}>{value}</Text>
+              <View key={label} style={{ minHeight: 58, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ color: colors.text, flex: 1, fontWeight: '700' }}>{label}</Text>
+                <Text style={{ color: colors.accent, fontWeight: '800' }}>{value}</Text>
               </View>
             ))}
-            <Text style={{ color: 'white', fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 8 }}>Recent sales</Text>
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 8 }}>Recent sales</Text>
             {data.purchases.slice(0, 8).map((purchase) => (
-              <View key={purchase.id} style={{ minHeight: 60, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center' }}>
+              <View key={purchase.id} style={{ minHeight: 60, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text numberOfLines={1} style={{ color: 'white', fontWeight: '700' }}>{purchase.publicationTitle}</Text>
-                  <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>{new Date(purchase.createdAt).toLocaleDateString()} · {purchase.status}</Text>
+                  <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '700' }}>{purchase.publicationTitle}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>{new Date(purchase.createdAt).toLocaleDateString()} · {purchase.status}</Text>
                 </View>
-                <Text style={{ color: '#F4B49C', fontWeight: '800' }}>{purchase.currency} {(purchase.writerEarningsCents / 100).toFixed(2)}</Text>
+                <Text style={{ color: colors.accent, fontWeight: '800' }}>{purchase.currency} {(purchase.writerEarningsCents / 100).toFixed(2)}</Text>
               </View>
             ))}
-            {data.purchases.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 12 }}>No completed sales yet.</Text> : null}
-            <Text style={{ color: 'white', fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 8 }}>Payout requests</Text>
+            {data.purchases.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 12 }}>No completed sales yet.</Text> : null}
+            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 8 }}>Payout requests</Text>
             {data.payouts.slice(0, 8).map((payout) => (
-              <View key={payout.id} style={{ minHeight: 62, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+              <View key={payout.id} style={{ minHeight: 62, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ color: 'white', fontWeight: '700' }}>{new Date(payout.requestedAt).toLocaleDateString()} · {payout.currency}</Text>
-                  <Text numberOfLines={1} style={{ color: '#A19D97', fontSize: 12, marginTop: 3 }}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>{new Date(payout.requestedAt).toLocaleDateString()} · {payout.currency}</Text>
+                  <Text numberOfLines={1} style={{ color: colors.textMuted, fontSize: 12, marginTop: 3 }}>
                     {payout.destination ? `${payout.destination} · ` : ''}{payout.status}
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: '#F4B49C', fontWeight: '700' }}>{formatUsd(payout.amountUsdCents)}</Text>
+                  <Text style={{ color: colors.accent, fontWeight: '700' }}>{formatUsd(payout.amountUsdCents)}</Text>
                   {payout.currency === 'KES' && payout.amountKesCents ? (
-                    <Text style={{ color: '#A19D97', fontSize: 11, marginTop: 2 }}>KES {(payout.amountKesCents / 100).toFixed(0)}</Text>
+                    <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>KES {(payout.amountKesCents / 100).toFixed(0)}</Text>
                   ) : null}
                 </View>
               </View>
             ))}
-            {data.payouts.length === 0 ? <Text style={{ color: '#A19D97', paddingVertical: 12 }}>No payout requests.</Text> : null}
+            {data.payouts.length === 0 ? <Text style={{ color: colors.textMuted, paddingVertical: 12 }}>No payout requests.</Text> : null}
           </>
         ) : null}
       </ScrollView>
 
       <Modal visible={requestOpen} animationType="slide" onRequestClose={() => setRequestOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-              <Text style={{ color: 'white', fontSize: 23, fontWeight: '800', marginBottom: 8 }}>Payout request</Text>
-              <Text style={{ color: '#A19D97', marginBottom: 20 }}>Requests are reviewed before payment. Available: {formatUsd(data?.metrics.availableUsdCents ?? 0)}</Text>
-              <Text style={{ color: 'white', fontWeight: '700' }}>Amount in USD</Text>
-              <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#777780" style={{ minHeight: 48, color: 'white', borderColor: '#35353B', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginTop: 8 }} />
-              <Text style={{ color: 'white', fontWeight: '700', marginTop: 18 }}>Disbursement currency</Text>
+              <Text style={{ color: colors.text, fontSize: 23, fontWeight: '800', marginBottom: 8 }}>Payout request</Text>
+              <Text style={{ color: colors.textMuted, marginBottom: 20 }}>Requests are reviewed before payment. Available: {formatUsd(data?.metrics.availableUsdCents ?? 0)}</Text>
+              <Text style={{ color: colors.text, fontWeight: '700' }}>Amount in USD</Text>
+              <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={colors.iconMuted} style={{ minHeight: 48, backgroundColor: colors.surface, color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginTop: 8 }} />
+              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 18 }}>Disbursement currency</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
                 {(['USD', 'KES'] as const).map((option) => (
-                  <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: currency === option }} onPress={() => setCurrency(option)} style={{ minWidth: 80, padding: 12, borderRadius: 8, backgroundColor: currency === option ? '#F4B49C' : '#29292F', alignItems: 'center' }}>
-                    <Text style={{ color: currency === option ? '#111113' : 'white', fontWeight: '800' }}>{option}</Text>
+                  <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: currency === option }} onPress={() => setCurrency(option)} style={{ minWidth: 80, padding: 12, borderRadius: 8, backgroundColor: currency === option ? colors.accent : colors.surfaceRaised, alignItems: 'center' }}>
+                    <Text style={{ color: currency === option ? colors.accentInk : colors.text, fontWeight: '800' }}>{option}</Text>
                   </Pressable>
                 ))}
               </View>
-              <Text style={{ color: 'white', fontWeight: '700', marginTop: 18 }}>M-Pesa or bank destination</Text>
-              <TextInput value={destination} onChangeText={setDestination} autoCapitalize="none" placeholder="Account or mobile money destination" placeholderTextColor="#777780" style={{ minHeight: 48, color: 'white', borderColor: '#35353B', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginTop: 8 }} />
-              {requestError ? <Text accessibilityRole="alert" style={{ color: '#F4B49C', marginTop: 14 }}>{requestError}</Text> : null}
-              <Pressable accessibilityRole="button" disabled={submitting} onPress={() => void submitPayout()} style={{ height: 50, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 22, opacity: submitting ? 0.6 : 1 }}>
-                {submitting ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Submit request</Text>}
+              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 18 }}>M-Pesa or bank destination</Text>
+              <TextInput value={destination} onChangeText={setDestination} autoCapitalize="none" placeholder="Account or mobile money destination" placeholderTextColor={colors.iconMuted} style={{ minHeight: 48, backgroundColor: colors.surface, color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, marginTop: 8 }} />
+              {requestError ? <Text accessibilityRole="alert" style={{ color: colors.danger, marginTop: 14 }}>{requestError}</Text> : null}
+              <Pressable accessibilityRole="button" disabled={submitting} onPress={() => void submitPayout()} style={{ height: 50, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 22, opacity: submitting ? 0.6 : 1 }}>
+                {submitting ? <ActivityIndicator color={colors.accentInk} /> : <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Submit request</Text>}
               </Pressable>
               <Pressable accessibilityRole="button" disabled={submitting} onPress={() => setRequestOpen(false)} style={{ height: 46, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-                <Text style={{ color: 'white', fontWeight: '700' }}>Cancel</Text>
+                <Text style={{ color: colors.text, fontWeight: '700' }}>Cancel</Text>
               </Pressable>
             </ScrollView>
           </KeyboardAvoidingView>

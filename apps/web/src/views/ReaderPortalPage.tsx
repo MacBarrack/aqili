@@ -23,6 +23,7 @@ import { formatDuration, formatMoney, type PurchaseRecord } from '@shared/types'
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
+import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import {
   ConsoleShell,
@@ -201,7 +202,8 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
     { key: 'notes', label: 'Bookmarks & Notes', icon: Bookmark, to: '/reader/notes' },
     { key: 'purchases', label: 'Purchases', icon: Receipt, to: '/reader/purchases' },
     { key: 'support', label: 'Support', icon: HelpCircle, to: '/reader/support' },
-    { key: 'settings', label: 'Settings', icon: Settings, to: '/reader/settings' },
+    { key: 'billing', label: 'Billing & Accounts', icon: Receipt, to: '/reader/billing' },
+    { key: 'settings', label: 'Profile & Settings', icon: Settings, to: '/reader/settings' },
     { key: 'writer-switch', label: isWriter ? 'Writer Studio' : 'Become a Writer', icon: PenTool, to: '/writer' },
   ];
 
@@ -721,42 +723,11 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
         </form>
       )}
 
-      {section === 'settings' && (
-        <form onSubmit={saveSettings} className="max-w-lg rounded-2xl card-tint-mint p-6 md:p-8 space-y-5">
-          <h1 className="text-[22px] font-bold">Account Preferences</h1>
-          <div>
-            <label className="block text-[12px] font-semibold mb-1.5">Display Name</label>
-            <input type="text" required minLength={2} value={settingsName} onChange={(e) => setSettingsName(e.target.value)} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-[12px] font-semibold mb-1.5">Preferred Currency</label>
-            <AqiliSelect
-              value={currency}
-              onChange={(v) => setCurrency(v)}
-              options={[
-                { value: 'USD', label: 'US Dollar (USD $)' },
-                { value: 'KES', label: 'Kenyan Shilling (KES)' },
-              ]}
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-semibold mb-1.5">Reader Bio</label>
-            <textarea rows={3} value={settingsBio} onChange={(e) => setSettingsBio(e.target.value)} className="w-full p-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
-          </div>
-          <div className="pt-2 border-t border-black/10 dark:border-white/10 flex items-center justify-between">
-            <div>
-              <div className="text-[13px] font-semibold">Appearance</div>
-              <div className="text-[12px] text-[#4E695E] dark:text-[#9BB5A8]">Currently using {theme} mode</div>
-            </div>
-            <button type="button" onClick={toggleTheme} className="h-9 px-3.5 rounded-xl bg-white/85 dark:bg-black/30 border border-black/15 dark:border-white/15 text-[12px] font-semibold inline-flex items-center gap-2 cursor-pointer">
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              Switch to {theme === 'dark' ? 'Light' : 'Dark'}
-            </button>
-          </div>
-          <button type="submit" disabled={savingSettings} className="h-10 px-6 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50">
-            {savingSettings ? 'Saving...' : 'Save Changes'}
-          </button>
-        </form>
+      {(section === 'settings' || section === 'billing') && (
+        <AccountSettingsPanel
+          portalLabel="Reader"
+          initialTab={section === 'billing' ? 'billing' : 'profile'}
+        />
       )}
 
       {/* Receipt Summary Modal */}

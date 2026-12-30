@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -15,6 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { apiRequest, resolveAssetUrl } from '../lib/api';
 import { useReaderAuth } from '../context/AuthContext';
+import { aqiliNativeTheme } from '../../../packages/shared/aqiliNativeTheme';
+
+const { colors } = aqiliNativeTheme;
 
 type Publication = {
   id: string;
@@ -40,6 +44,26 @@ type PublicationContent = {
   chapters: Chapter[];
 };
 
+type SponsorCard = {
+  id: string;
+  companyName: string;
+  headline: string;
+  summary: string;
+  targetUrl: string;
+};
+
+function safeOpenUrl(raw: string | undefined) {
+  if (!raw) return;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      void Linking.openURL(parsed.toString());
+    }
+  } catch {
+    // Ignore malformed external URLs
+  }
+}
+
 export default function DiscoverScreen() {
   const { user } = useReaderAuth();
   const { publicationId: requestedPublicationId, format: requestedFormat, price: requestedPrice } = useLocalSearchParams<{
@@ -53,6 +77,7 @@ export default function DiscoverScreen() {
   const [reloadTick, setReloadTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [publications, setPublications] = useState<Publication[]>([]);
+  const [sponsor, setSponsor] = useState<SponsorCard | null>(null);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -74,6 +99,20 @@ export default function DiscoverScreen() {
   useEffect(() => {
     if (requestedPrice !== undefined) setPrice(requestedPrice || '');
   }, [requestedPrice]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{ ads?: SponsorCard[]; campaigns?: SponsorCard[]; eligible?: boolean }>('/ads/eligible/discover')
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.ads || res.campaigns || [];
+        setSponsor(list[0] || null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadTick]);
 
   useEffect(() => {
     if (!user) {
@@ -292,7 +331,7 @@ export default function DiscoverScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
@@ -303,14 +342,14 @@ export default function DiscoverScreen() {
               setRefreshing(true);
               setReloadTick((t) => t + 1);
             }}
-            tintColor="#F4B49C"
+            tintColor={colors.accent}
           />
         }
       >
-        <Text style={{ color: 'white', fontSize: 28, fontWeight: '800', marginBottom: 16 }}>Discover</Text>
-        <View style={{ minHeight: 50, borderRadius: 12, backgroundColor: '#1C1C20', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 18 }}>
-          <Ionicons name="search" size={20} color="#A19D97" />
-          <TextInput value={query} onChangeText={setQuery} returnKeyType="search" placeholder="Books, audiobooks, authors" placeholderTextColor="#777780" style={{ flex: 1, color: 'white', marginLeft: 10, paddingVertical: 12 }} />
+        <Text style={{ color: colors.text, fontSize: 28, fontWeight: '800', marginBottom: 16 }}>Discover</Text>
+        <View style={{ minHeight: 50, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 18 }}>
+          <Ionicons name="search" size={20} color={colors.textMuted} />
+          <TextInput value={query} onChangeText={setQuery} returnKeyType="search" placeholder="Books, audiobooks, authors" placeholderTextColor={colors.iconMuted} style={{ flex: 1, color: colors.text, marginLeft: 10, paddingVertical: 12 }} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
           {[
@@ -330,28 +369,74 @@ export default function DiscoverScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: selectedFilter }}
                 onPress={() => option.group === 'format' ? setFormat(option.value) : setPrice(option.value)}
-                style={{ minHeight: 38, paddingHorizontal: 12, borderRadius: 8, backgroundColor: selectedFilter ? '#F4B49C' : '#29292F', alignItems: 'center', justifyContent: 'center' }}
+                style={{ minHeight: 38, paddingHorizontal: 12, borderRadius: 8, backgroundColor: selectedFilter ? colors.accent : colors.surface, borderWidth: 1, borderColor: selectedFilter ? colors.accent : colors.border, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ color: selectedFilter ? '#111113' : 'white', fontSize: 12, fontWeight: '700' }}>{option.label}</Text>
+                <Text style={{ color: selectedFilter ? colors.accentInk : colors.text, fontSize: 12, fontWeight: '700' }}>{option.label}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
-        {loading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 20 }} /> : null}
+
+        {/* Active Sponsor or Starter $21/mo Promo Card */}
+        {sponsor ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => safeOpenUrl(sponsor.targetUrl)}
+            style={{
+              padding: 14,
+              borderRadius: 14,
+              backgroundColor: colors.accentSoft,
+              borderWidth: 1,
+              borderColor: colors.border,
+              marginBottom: 16,
+            }}
+          >
+            <Text style={{ color: colors.accent, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>
+              SPONSORED · {sponsor.companyName.toUpperCase()}
+            </Text>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 4 }}>{sponsor.headline}</Text>
+            <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>
+              {sponsor.summary}
+            </Text>
+          </Pressable>
+        ) : (
+          <View
+            style={{
+              padding: 14,
+              borderRadius: 14,
+              backgroundColor: colors.accentSoft,
+              borderWidth: 1,
+              borderColor: colors.border,
+              marginBottom: 16,
+            }}
+          >
+            <Text style={{ color: colors.accent, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>
+              PROMOTE HERE · FROM $21 / MONTH
+            </Text>
+            <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginTop: 3 }}>
+              Reach AQILI readers &amp; listeners on web and mobile
+            </Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 3 }}>
+              Book Starter Monthly Spotlight ($21/mo) and creative packages at aqili web /advertise.
+            </Text>
+          </View>
+        )}
+
+        {loading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 20 }} /> : null}
         {loadError ? (
           <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Text accessibilityRole="alert" style={{ color: '#F4B49C', flex: 1 }}>{loadError}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setReloadTick((t) => t + 1); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#F4B49C' }}>
-              <Text style={{ color: '#F4B49C', fontWeight: '700', fontSize: 12 }}>Retry</Text>
+            <Text accessibilityRole="alert" style={{ color: colors.danger, flex: 1 }}>{loadError}</Text>
+            <Pressable accessibilityRole="button" onPress={() => { setLoadError(null); setReloadTick((t) => t + 1); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.accent }}>
+              <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 12 }}>Retry</Text>
             </Pressable>
           </View>
         ) : null}
         {!loading && !loadError && publications.length === 0 ? (
           <View style={{ paddingVertical: 16, gap: 10 }}>
-            <Text style={{ color: '#A19D97' }}>No publications match this search.</Text>
+            <Text style={{ color: colors.textMuted }}>No publications match this search.</Text>
             {(query || format || price) ? (
-              <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setFormat(''); setPrice(''); }} style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#29292F' }}>
-                <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>Clear filters</Text>
+              <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setFormat(''); setPrice(''); }} style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.surfaceRaised }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Clear filters</Text>
               </Pressable>
             ) : null}
           </View>
@@ -359,23 +444,23 @@ export default function DiscoverScreen() {
         {publications.map((publication) => {
           const isSaved = wishlistIds.includes(publication.id);
           return (
-            <View key={publication.id} style={{ minHeight: 98, borderBottomWidth: 1, borderBottomColor: '#29292F', flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+            <View key={publication.id} style={{ minHeight: 98, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
               <Pressable accessibilityRole="button" onPress={() => void openPublication(publication)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                 {resolveAssetUrl(publication.coverUrl) ? (
-                  <Image source={{ uri: resolveAssetUrl(publication.coverUrl) }} style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F' }} />
+                  <Image source={{ uri: resolveAssetUrl(publication.coverUrl) }} style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: colors.surfaceRaised }} />
                 ) : (
-                  <View style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: '#29292F', alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={24} color="#F4B49C" />
+                  <View style={{ width: 56, height: 72, borderRadius: 6, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={publication.format === 'ebook' ? 'book-outline' : 'headset-outline'} size={24} color={colors.accent} />
                   </View>
                 )}
                 <View style={{ flex: 1, marginLeft: 12, paddingRight: 8 }}>
-                  <Text numberOfLines={2} style={{ color: 'white', fontWeight: '800' }}>{publication.title}</Text>
-                  <Text numberOfLines={1} style={{ color: '#A19D97', marginTop: 4 }}>{publication.authorName}</Text>
-                  <Text style={{ color: '#A19D97', fontSize: 12, marginTop: 4 }}>{publication.category} · {publication.format}{publication.isFree ? ' · Free' : ''}</Text>
+                  <Text numberOfLines={2} style={{ color: colors.text, fontWeight: '800' }}>{publication.title}</Text>
+                  <Text numberOfLines={1} style={{ color: colors.textMuted, marginTop: 4 }}>{publication.authorName}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>{publication.category} · {publication.format}{publication.isFree ? ' · Free' : ''}</Text>
                 </View>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={`${isSaved ? 'Remove' : 'Save'} ${publication.title} ${isSaved ? 'from' : 'to'} wishlist`} onPress={() => void toggleWishlist(publication)} style={{ padding: 10 }}>
-                <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={20} color="#F4B49C" />
+                <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={20} color={colors.accent} />
               </Pressable>
             </View>
           );
@@ -383,30 +468,30 @@ export default function DiscoverScreen() {
       </ScrollView>
 
       <Modal visible={Boolean(selected)} animationType="slide" onRequestClose={() => setSelected(null)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#111113' }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <View style={{ flex: 1, padding: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-              <Text numberOfLines={2} style={{ color: 'white', fontSize: 21, fontWeight: '800', flex: 1 }}>{selected?.title}</Text>
+              <Text numberOfLines={2} style={{ color: colors.text, fontSize: 21, fontWeight: '800', flex: 1 }}>{selected?.title}</Text>
               {selected ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="Toggle wishlist" onPress={() => void toggleWishlist(selected)} style={{ padding: 8 }}>
-                  <Ionicons name={wishlistIds.includes(selected.id) ? 'heart' : 'heart-outline'} size={22} color="#F4B49C" />
+                  <Ionicons name={wishlistIds.includes(selected.id) ? 'heart' : 'heart-outline'} size={22} color={colors.accent} />
                 </Pressable>
               ) : null}
               <Pressable accessibilityRole="button" accessibilityLabel="Close publication" onPress={() => setSelected(null)} style={{ padding: 8 }}>
-                <Ionicons name="close" size={24} color="white" />
+                <Ionicons name="close" size={24} color={colors.text} />
               </Pressable>
             </View>
-            <Text style={{ color: '#A19D97', marginBottom: 16 }}>{selected?.authorName} · {selected?.category}</Text>
-            {contentLoading ? <ActivityIndicator color="#F4B49C" style={{ marginVertical: 24 }} /> : null}
-            {contentError ? <Text accessibilityRole="alert" style={{ color: '#F4B49C' }}>{contentError}</Text> : null}
+            <Text style={{ color: colors.textMuted, marginBottom: 16 }}>{selected?.authorName} · {selected?.category}</Text>
+            {contentLoading ? <ActivityIndicator color={colors.accent} style={{ marginVertical: 24 }} /> : null}
+            {contentError ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>{contentError}</Text> : null}
             {content ? (
               <ScrollView style={{ flex: 1 }}>
                 {content.chapters[chapterIndex] ? (
                   <View style={{ marginBottom: 20 }}>
-                    <Text style={{ color: '#A19D97', fontSize: 12, marginBottom: 8 }}>Chapter {chapterIndex + 1} of {content.chapters.length}</Text>
-                    <Text style={{ color: '#F4B49C', fontWeight: '800', fontSize: 18, marginBottom: 12 }}>{content.chapters[chapterIndex].title}</Text>
-                    <Text style={{ color: content.chapters[chapterIndex].locked ? '#A19D97' : 'white', lineHeight: 24 }}>{content.chapters[chapterIndex].content}</Text>
-                    {content.chapters[chapterIndex].locked ? <Text style={{ color: '#A19D97', marginTop: 12 }}>Add this work to your library for full access.</Text> : null}
+                    <Text style={{ color: colors.textMuted, fontSize: 12, marginBottom: 8 }}>Chapter {chapterIndex + 1} of {content.chapters.length}</Text>
+                    <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 18, marginBottom: 12 }}>{content.chapters[chapterIndex].title}</Text>
+                    <Text style={{ color: content.chapters[chapterIndex].locked ? colors.textMuted : colors.text, lineHeight: 24 }}>{content.chapters[chapterIndex].content}</Text>
+                    {content.chapters[chapterIndex].locked ? <Text style={{ color: colors.textMuted, marginTop: 12 }}>Add this work to your library for full access.</Text> : null}
                   </View>
                 ) : null}
               </ScrollView>
@@ -414,52 +499,52 @@ export default function DiscoverScreen() {
             {content && content.chapters.length > 1 ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
                 <Pressable accessibilityRole="button" disabled={chapterIndex === 0} onPress={() => setChapterIndex((current) => Math.max(0, current - 1))} style={{ minHeight: 42, paddingHorizontal: 14, justifyContent: 'center', opacity: chapterIndex === 0 ? 0.4 : 1 }}>
-                  <Text style={{ color: 'white', fontWeight: '700' }}>Previous</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>Previous</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" disabled={chapterIndex >= content.chapters.length - 1} onPress={() => setChapterIndex((current) => Math.min(content.chapters.length - 1, current + 1))} style={{ minHeight: 42, paddingHorizontal: 14, justifyContent: 'center', opacity: chapterIndex >= content.chapters.length - 1 ? 0.4 : 1 }}>
-                  <Text style={{ color: 'white', fontWeight: '700' }}>Next</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>Next</Text>
                 </Pressable>
               </View>
             ) : null}
             {content && user ? (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveBookmark()} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                  <Ionicons name="bookmark-outline" size={16} color="#F4B49C" />
-                  <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>Bookmark</Text>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveBookmark()} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="bookmark-outline" size={16} color={colors.accent} />
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Bookmark</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowNoteComposer((open) => !open)} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                  <Ionicons name="create-outline" size={16} color="#F4B49C" />
-                  <Text style={{ color: 'white', fontWeight: '700', fontSize: 12 }}>{showNoteComposer ? 'Hide note' : 'Add note'}</Text>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => setShowNoteComposer((open) => !open)} style={{ flex: 1, minHeight: 40, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <Ionicons name="create-outline" size={16} color={colors.accent} />
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{showNoteComposer ? 'Hide note' : 'Add note'}</Text>
                 </Pressable>
               </View>
             ) : null}
             {showNoteComposer ? (
-              <View style={{ marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: '#1C1C20', borderWidth: 1, borderColor: '#2C2C32' }}>
+              <View style={{ marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
                 <TextInput
                   value={noteText}
                   onChangeText={setNoteText}
                   multiline
                   maxLength={500}
                   placeholder="Write a thought about this chapter..."
-                  placeholderTextColor="#777780"
-                  style={{ minHeight: 68, color: 'white', textAlignVertical: 'top', marginBottom: 8 }}
+                  placeholderTextColor={colors.iconMuted}
+                  style={{ minHeight: 68, color: colors.text, textAlignVertical: 'top', marginBottom: 8 }}
                 />
-                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveNote()} style={{ minHeight: 40, borderRadius: 8, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}>
-                  <Text style={{ color: '#111113', fontWeight: '800', fontSize: 13 }}>Save note</Text>
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveNote()} style={{ minHeight: 40, borderRadius: 8, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', opacity: saving ? 0.6 : 1 }}>
+                  <Text style={{ color: colors.accentInk, fontWeight: '800', fontSize: 13 }}>Save note</Text>
                 </Pressable>
               </View>
             ) : null}
-            {notice ? <Text style={{ color: '#8ED9B6', marginVertical: 10 }}>{notice}</Text> : null}
+            {notice ? <Text style={{ color: colors.success, marginVertical: 10 }}>{notice}</Text> : null}
             {content?.hasFullAccess && inLibrary ? (
-              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProgress()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 12, opacity: saving ? 0.6 : 1 }}>
-                {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Save reading progress</Text>}
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveProgress()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 12, opacity: saving ? 0.6 : 1 }}>
+                {saving ? <ActivityIndicator color={colors.accentInk} /> : <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Save reading progress</Text>}
               </Pressable>
             ) : selected?.isFree ? (
-              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void addFreePublication()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: '#F4B49C', alignItems: 'center', justifyContent: 'center', marginTop: 12, opacity: saving ? 0.6 : 1 }}>
-                {saving ? <ActivityIndicator color="#111113" /> : <Text style={{ color: '#111113', fontWeight: '800' }}>Add free work to library</Text>}
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void addFreePublication()} style={{ minHeight: 48, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginTop: 12, opacity: saving ? 0.6 : 1 }}>
+                {saving ? <ActivityIndicator color={colors.accentInk} /> : <Text style={{ color: colors.accentInk, fontWeight: '800' }}>Add free work to library</Text>}
               </Pressable>
             ) : (
-              <Text style={{ color: '#A19D97', marginTop: 12 }}>Paid checkout is completed on the AQILI web marketplace.</Text>
+              <Text style={{ color: colors.textMuted, marginTop: 12 }}>Paid checkout is completed on the AQILI web marketplace.</Text>
             )}
           </View>
         </SafeAreaView>

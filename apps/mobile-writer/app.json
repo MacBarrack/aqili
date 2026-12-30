@@ -4,15 +4,24 @@
     "slug": "aqili-writer",
     "owner": "mac_barrack",
     "scheme": "aqili-writer",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "version": "1.0.0",
     "orientation": "portrait",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/fb84b9cb-acfa-44f2-8bb5-f93c69af67b4"
+    },
     "ios": {
       "bundleIdentifier": "press.aqili.writer",
       "supportsTablet": true
     },
     "android": {
-      "package": "press.aqili.writer"
+      "package": "press.aqili.writer",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "plugins": ["expo-router", "expo-secure-store", "expo-document-picker"],
     "extra": {
