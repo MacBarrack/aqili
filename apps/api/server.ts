@@ -750,7 +750,7 @@ app.get('/favicon.ico', (_req, res) => {
 });
 app.get('/health', handleHealth);
 api.get('/health', handleHealth);
-app.get('/__diag', async (_req, res) => {
+app.get('/api/v1/__diag', async (_req, res) => {
   if (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV !== 'preview') {
     res.status(404).json({ error: 'Not found.' });
     return;
