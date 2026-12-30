@@ -56,6 +56,11 @@ export function getSql(): Sql {
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,
+    connection: {
+      application_name: 'aqili-api',
+      statement_timeout: 9000,
+      idle_in_transaction_session_timeout: 20000,
+    },
   });
   return sqlClient;
 }
@@ -177,7 +182,29 @@ function diffTable<T>(
 }
 
 export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
+  const loadStartedAt = Date.now();
   const sql = getSql();
+  const timed = <T>(name: string, query: PromiseLike<unknown>): Promise<T> => {
+    const start = Date.now();
+    return Promise.resolve(query).then(
+      (rows) => {
+        const ms = Date.now() - start;
+        if (ms > 500) {
+          console.warn(
+            `[pg-store] loaded ${name} rows=${(rows as unknown[]).length} in ${ms}ms (elapsed ${Date.now() - loadStartedAt}ms)`
+          );
+        }
+        return rows as T;
+      },
+      (err) => {
+        console.error(
+          `[pg-store] failed loading ${name} after ${Date.now() - start}ms:`,
+          err instanceof Error ? `${err.name}: ${err.message}` : err
+        );
+        throw err;
+      }
+    );
+  };
   const [
     profileRows,
     authorRows,
@@ -207,34 +234,35 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
     newsletterRows,
     settingsRows,
   ] = await Promise.all([
-    sql`select * from public.profiles order by created_at desc`,
-    sql`select * from public.author_profiles order by created_at desc`,
-    sql`select * from public.packages order by price_usd_cents asc`,
-    sql`select * from public.publications order by created_at desc`,
-    sql`select * from public.chapters order by sort_order asc`,
-    sql`select * from public.offers order by starts_at desc`,
-    sql`select * from public.subscriptions order by current_period_end desc`,
-    sql`select * from public.reader_premium_subscriptions order by created_at desc`,
-    sql`select * from public.entitlements order by last_activity_at desc`,
-    sql`select * from public.purchases order by created_at desc`,
-    sql`select * from public.payout_requests order by requested_at desc`,
-    sql`select * from public.wishlists order by created_at desc`,
-    sql`select * from public.author_follows order by created_at desc`,
-    sql`select * from public.bookmarks order by created_at desc`,
-    sql`select * from public.reading_notes order by created_at desc`,
-    sql`select * from public.reviews order by created_at desc`,
-    sql`select * from public.writer_awards order by created_at desc`,
-    sql`select * from public.award_votes order by created_at desc`,
-    sql`select * from public.ad_pricing_plans order by price_usd_cents asc`,
-    sql`select * from public.ad_campaigns order by created_at desc`,
-    sql`select * from public.monetization_applications order by submitted_at desc`,
-    sql`select * from public.moderation_reports order by created_at desc`,
-    sql`select * from public.support_tickets order by created_at desc`,
-    sql`select * from public.notifications order by created_at desc`,
-    sql`select * from public.audit_logs order by created_at desc`,
-    sql`select * from public.newsletter_subscribers order by subscribed_at desc`,
-    sql`select * from public.platform_settings where id = 'global' limit 1`,
+    timed<Record<string, unknown>[]>('profiles', sql`select * from public.profiles order by created_at desc`),
+    timed<Record<string, unknown>[]>('author_profiles', sql`select * from public.author_profiles order by created_at desc`),
+    timed<Record<string, unknown>[]>('packages', sql`select * from public.packages order by price_usd_cents asc`),
+    timed<Record<string, unknown>[]>('publications', sql`select * from public.publications order by created_at desc`),
+    timed<Record<string, unknown>[]>('chapters', sql`select * from public.chapters order by sort_order asc`),
+    timed<Record<string, unknown>[]>('offers', sql`select * from public.offers order by starts_at desc`),
+    timed<Record<string, unknown>[]>('subscriptions', sql`select * from public.subscriptions order by current_period_end desc`),
+    timed<Record<string, unknown>[]>('reader_premium_subscriptions', sql`select * from public.reader_premium_subscriptions order by created_at desc`),
+    timed<Record<string, unknown>[]>('entitlements', sql`select * from public.entitlements order by last_activity_at desc`),
+    timed<Record<string, unknown>[]>('purchases', sql`select * from public.purchases order by created_at desc`),
+    timed<Record<string, unknown>[]>('payout_requests', sql`select * from public.payout_requests order by requested_at desc`),
+    timed<Record<string, unknown>[]>('wishlists', sql`select * from public.wishlists order by created_at desc`),
+    timed<Record<string, unknown>[]>('author_follows', sql`select * from public.author_follows order by created_at desc`),
+    timed<Record<string, unknown>[]>('bookmarks', sql`select * from public.bookmarks order by created_at desc`),
+    timed<Record<string, unknown>[]>('reading_notes', sql`select * from public.reading_notes order by created_at desc`),
+    timed<Record<string, unknown>[]>('reviews', sql`select * from public.reviews order by created_at desc`),
+    timed<Record<string, unknown>[]>('writer_awards', sql`select * from public.writer_awards order by created_at desc`),
+    timed<Record<string, unknown>[]>('award_votes', sql`select * from public.award_votes order by created_at desc`),
+    timed<Record<string, unknown>[]>('ad_pricing_plans', sql`select * from public.ad_pricing_plans order by price_usd_cents asc`),
+    timed<Record<string, unknown>[]>('ad_campaigns', sql`select * from public.ad_campaigns order by created_at desc`),
+    timed<Record<string, unknown>[]>('monetization_applications', sql`select * from public.monetization_applications order by submitted_at desc`),
+    timed<Record<string, unknown>[]>('moderation_reports', sql`select * from public.moderation_reports order by created_at desc`),
+    timed<Record<string, unknown>[]>('support_tickets', sql`select * from public.support_tickets order by created_at desc`),
+    timed<Record<string, unknown>[]>('notifications', sql`select * from public.notifications order by created_at desc`),
+    timed<Record<string, unknown>[]>('audit_logs', sql`select * from public.audit_logs order by created_at desc`),
+    timed<Record<string, unknown>[]>('newsletter_subscribers', sql`select * from public.newsletter_subscribers order by subscribed_at desc`),
+    timed<Record<string, unknown>[]>('platform_settings', sql`select * from public.platform_settings where id = 'global' limit 1`),
   ]);
+  console.log(`[pg-store] loaded all tables in ${Date.now() - loadStartedAt}ms`);
 
   const authorByUserId = new Map<string, string>();
   const authors: AuthorProfile[] = authorRows.map((r) => {
