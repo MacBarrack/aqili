@@ -22,6 +22,7 @@ const sql = postgres(connectionString, {
   max: 1,
   connect_timeout: 10,
   prepare: false,
+  max_pipeline: 1,
 });
 
 try {

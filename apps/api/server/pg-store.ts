@@ -56,6 +56,8 @@ export function getSql(): Sql {
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,
+    // postgres.js 4.x pipelining stalls queries on the Vercel Node runtime.
+    max_pipeline: 1,
     connection: {
       application_name: 'aqili-api',
       statement_timeout: 9000,

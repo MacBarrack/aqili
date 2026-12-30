@@ -759,6 +759,15 @@ app.get('/api/v1/__diag', async (_req, res) => {
   const result = await runDbDiagnostics();
   res.json(result);
 });
+app.delete('/api/v1/__diag-test-user', async (req, res) => {
+  if (process.env.VERCEL_ENV === 'production') {
+    res.status(404).json({ error: 'Not found.' });
+    return;
+  }
+  const { deletePreviewTestUser } = await import('./server/db-diag.ts');
+  const result = await deletePreviewTestUser(String(req.query.email || ''));
+  res.json(result);
+});
 
 // ---------- BOOTSTRAP / PUBLIC MARKETPLACE (Redis-cached) ----------
 api.get('/bootstrap', async (_req, res, next) => {

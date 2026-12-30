@@ -8,7 +8,7 @@ if (!databaseUrl || (!databaseUrl.startsWith('postgresql://') && !databaseUrl.st
   console.error('Database inspection blocked: DATABASE_URL is not configured.');
   process.exitCode = 2;
 } else {
-  const sql = postgres(databaseUrl, { max: 1, connect_timeout: 8, prepare: false });
+  const sql = postgres(databaseUrl, { max: 1, connect_timeout: 8, prepare: false, max_pipeline: 1 });
   try {
     const [server] = await sql`
       select current_database() as database_name,

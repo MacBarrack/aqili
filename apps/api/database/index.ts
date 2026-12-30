@@ -32,6 +32,7 @@ export function getPgDb(): PostgresJsDatabase<typeof schema> | null {
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,
+    max_pipeline: 1,
   });
   pgDb = drizzle(sql, { schema });
   return pgDb;
@@ -45,6 +46,7 @@ export async function checkPostgresConnection(): Promise<{ ok: boolean; error?: 
       max: 1,
       connect_timeout: 5,
       prepare: false,
+      max_pipeline: 1,
     });
     await sql`select 1 as ok`;
     return { ok: true };
