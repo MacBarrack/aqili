@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import postgres from 'postgres';
+import { buildPostgresClientOptions, isValidPostgresUrl, normalizePostgresUrl } from './pg-options.ts';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -38,16 +39,16 @@ if (migrationNames.length === 0) {
   throw new Error(`No SQL migrations found in ${migrationsDirectory}.`);
 }
 
-const connectionString = process.env.DATABASE_URL?.trim();
-if (!connectionString || (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://'))) {
-  throw new Error('DATABASE_URL must contain a PostgreSQL connection string.');
+const rawConnectionString = process.env.DATABASE_URL;
+if (!isValidPostgresUrl(rawConnectionString)) {
+  throw new Error('DATABASE_URL must contain a valid PostgreSQL connection string.');
 }
+const connectionString = normalizePostgresUrl(rawConnectionString!);
 
-const sql = postgres(connectionString, {
-  max: 1,
-  connect_timeout: 10,
-  prepare: false,
-});
+const sql = postgres(
+  connectionString,
+  buildPostgresClientOptions(connectionString, { max: 1, connectTimeout: 10 })
+);
 
 try {
   const appliedMigrations: string[] = [];

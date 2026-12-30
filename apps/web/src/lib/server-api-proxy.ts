@@ -28,24 +28,35 @@ type EmbeddedGlobal = typeof globalThis & {
 };
 
 function parseConfiguredApiOrigin(): { status: 'unset' } | { status: 'valid'; origin: URL } | { status: 'invalid'; reason: string } {
-  const configuredOrigin = process.env.AQILI_API_ORIGIN?.trim();
+  const configuredOrigin =
+    process.env.AQILI_API_ORIGIN?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
   if (!configuredOrigin) return { status: 'unset' };
 
   try {
-    const parsedOrigin = new URL(configuredOrigin);
+    const unquoted =
+      (configuredOrigin.startsWith('"') && configuredOrigin.endsWith('"')) ||
+      (configuredOrigin.startsWith("'") && configuredOrigin.endsWith("'"))
+        ? configuredOrigin.slice(1, -1).trim()
+        : configuredOrigin;
+    const parsedOrigin = new URL(unquoted);
     if (!['http:', 'https:'].includes(parsedOrigin.protocol)) {
       return { status: 'invalid', reason: 'AQILI_API_ORIGIN must use http:// or https://.' };
-    }
-    if (parsedOrigin.pathname !== '/' || parsedOrigin.search || parsedOrigin.hash) {
-      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must be an origin without a path (such as /api/v1), query, or hash.' };
     }
     if (parsedOrigin.username || parsedOrigin.password) {
       return { status: 'invalid', reason: 'AQILI_API_ORIGIN must not contain credentials.' };
     }
-    if (process.env.NODE_ENV === 'production' && parsedOrigin.protocol !== 'https:') {
+    if (parsedOrigin.search || parsedOrigin.hash) {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must not include a query string or hash.' };
+    }
+    const normalizedPath = parsedOrigin.pathname.replace(/\/+$/, '');
+    if (normalizedPath && normalizedPath !== '/api' && normalizedPath !== '/api/v1') {
+      return { status: 'invalid', reason: 'AQILI_API_ORIGIN must be an origin without a custom path (such as https://api.example.com).' };
+    }
+    const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(parsedOrigin.hostname.toLowerCase());
+    if (process.env.NODE_ENV === 'production' && parsedOrigin.protocol !== 'https:' && !isLocalHost) {
       return { status: 'invalid', reason: 'AQILI_API_ORIGIN must use HTTPS in production.' };
     }
-    return { status: 'valid', origin: parsedOrigin };
+    return { status: 'valid', origin: new URL(parsedOrigin.origin) };
   } catch {
     return { status: 'invalid', reason: 'AQILI_API_ORIGIN is not a valid URL.' };
   }
@@ -321,7 +332,7 @@ export async function proxyApiRequest(
         return Response.json(
           {
             error:
-              'The backend API encountered a server error before responding. Check the API deployment logs and /api/v1/health.',
+              `The backend API returned HTTP ${upstream.status} before responding with JSON. Check /api/health and the API deployment logs.`,
           },
           { status: 502 }
         );

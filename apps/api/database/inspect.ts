@@ -1,14 +1,21 @@
 import dotenv from 'dotenv';
 import postgres from 'postgres';
+import {
+  buildPostgresClientOptions,
+  formatSafePostgresError,
+  isValidPostgresUrl,
+  normalizePostgresUrl,
+} from './pg-options.ts';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
-if (!databaseUrl || (!databaseUrl.startsWith('postgresql://') && !databaseUrl.startsWith('postgres://'))) {
+const rawDatabaseUrl = process.env.DATABASE_URL;
+if (!isValidPostgresUrl(rawDatabaseUrl)) {
   console.error('Database inspection blocked: DATABASE_URL is not configured.');
   process.exitCode = 2;
 } else {
-  const sql = postgres(databaseUrl, { max: 1, connect_timeout: 8, prepare: false });
+  const databaseUrl = normalizePostgresUrl(rawDatabaseUrl!);
+  const sql = postgres(databaseUrl, buildPostgresClientOptions(databaseUrl, { max: 1, connectTimeout: 8 }));
   try {
     const [server] = await sql`
       select current_database() as database_name,
@@ -69,8 +76,8 @@ if (!databaseUrl || (!databaseUrl.startsWith('postgresql://') && !databaseUrl.st
       storageBuckets,
     }, null, 2));
   } catch (error) {
-    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : 'unknown';
-    console.error(`Database inspection failed (error code: ${code}).`);
+    const safe = formatSafePostgresError(error);
+    console.error(`Database inspection failed (${safe.code}): ${safe.message}`);
     process.exitCode = 1;
   } finally {
     await sql.end({ timeout: 5 });

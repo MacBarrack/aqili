@@ -1,23 +1,23 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema.js';
+import {
+  buildPostgresClientOptions,
+  formatSafePostgresError,
+  isValidPostgresUrl,
+  normalizePostgresUrl,
+} from './pg-options.ts';
 
 let pgDb: PostgresJsDatabase<typeof schema> | null = null;
 
 export function isPostgresUrl(value: string | undefined): boolean {
   if (!value) return false;
-  return value.startsWith('postgresql://') || value.startsWith('postgres://');
+  const normalized = normalizePostgresUrl(value);
+  return normalized.startsWith('postgresql://') || normalized.startsWith('postgres://');
 }
 
 export function isPostgresConfigured(): boolean {
-  const value = process.env.DATABASE_URL?.trim();
-  return Boolean(
-    value &&
-      isPostgresUrl(value) &&
-      !value.includes('[YOUR-PASSWORD]') &&
-      !value.includes('PASSWORD@') &&
-      !value.includes('@HOST')
-  );
+  return isValidPostgresUrl(process.env.DATABASE_URL);
 }
 
 /**
@@ -27,31 +27,26 @@ export function isPostgresConfigured(): boolean {
 export function getPgDb(): PostgresJsDatabase<typeof schema> | null {
   if (!isPostgresConfigured()) return null;
   if (pgDb) return pgDb;
-  const sql = postgres(process.env.DATABASE_URL!.trim(), {
-    max: 10,
-    idle_timeout: 20,
-    connect_timeout: 10,
-    prepare: false,
-  });
+  const url = normalizePostgresUrl(process.env.DATABASE_URL!);
+  const sql = postgres(url, buildPostgresClientOptions(url, { max: 10, idleTimeout: 20, connectTimeout: 10 }));
   pgDb = drizzle(sql, { schema });
   return pgDb;
 }
 
-export async function checkPostgresConnection(): Promise<{ ok: boolean; error?: string }> {
-  if (!isPostgresConfigured()) return { ok: false, error: 'DATABASE_URL is not configured.' };
+export async function checkPostgresConnection(): Promise<{ ok: boolean; error?: string; errorCode?: string }> {
+  if (!isPostgresConfigured()) return { ok: false, error: 'DATABASE_URL is not configured.', errorCode: 'NOT_CONFIGURED' };
   let sql: ReturnType<typeof postgres> | null = null;
   try {
-    sql = postgres(process.env.DATABASE_URL!.trim(), {
-      max: 1,
-      connect_timeout: 5,
-      prepare: false,
-    });
+    const url = normalizePostgresUrl(process.env.DATABASE_URL!);
+    sql = postgres(url, buildPostgresClientOptions(url, { max: 1, connectTimeout: 6 }));
     await sql`select 1 as ok`;
     return { ok: true };
   } catch (error) {
+    const safe = formatSafePostgresError(error);
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'Unable to connect to PostgreSQL.',
+      error: safe.message,
+      errorCode: safe.code,
     };
   } finally {
     if (sql) {

@@ -1,13 +1,15 @@
 import dotenv from 'dotenv';
 import postgres from 'postgres';
 import { hashPassword, isScryptHash, makeInitials, newUuid } from '../server/crypto-utils.ts';
+import { buildPostgresClientOptions, isValidPostgresUrl, normalizePostgresUrl } from './pg-options.ts';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
-const connectionString = process.env.DATABASE_URL?.trim();
-if (!connectionString || (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://'))) {
-  throw new Error('DATABASE_URL must contain a PostgreSQL connection string.');
+const rawConnectionString = process.env.DATABASE_URL;
+if (!isValidPostgresUrl(rawConnectionString)) {
+  throw new Error('DATABASE_URL must contain a valid PostgreSQL connection string.');
 }
+const connectionString = normalizePostgresUrl(rawConnectionString!);
 
 const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -18,11 +20,10 @@ const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '';
 const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'Platform Administrator';
 const resetPassword = process.argv.includes('--reset-password');
 
-const sql = postgres(connectionString, {
-  max: 1,
-  connect_timeout: 10,
-  prepare: false,
-});
+const sql = postgres(
+  connectionString,
+  buildPostgresClientOptions(connectionString, { max: 1, connectTimeout: 10 })
+);
 
 try {
   const outcome = await sql.begin(async (tx) => {

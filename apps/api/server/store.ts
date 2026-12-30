@@ -1621,6 +1621,11 @@ export function hasPendingDbWrite(): boolean {
   return dbDirty;
 }
 
+export function invalidateDbCache(): void {
+  dbCache = null;
+  dbDirty = false;
+}
+
 function hydrateDbDefaults(db: AqiliDatabase): AqiliDatabase {
   if (!Array.isArray(db.readerPremiumSubscriptions)) {
     db.readerPremiumSubscriptions = [];

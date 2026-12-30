@@ -26,6 +26,7 @@ import {
   getWriterBalanceUsdCents,
   hasPendingDbWrite,
   hashPassword,
+  invalidateDbCache,
   isAdminRole,
   isPostgresStoreMode,
   makeInitials,
@@ -49,6 +50,7 @@ import {
   revokeTokenHash,
 } from './server/redis.ts';
 import { checkPostgresConnection, isPostgresConfigured } from './database/index.ts';
+import { formatSafePostgresError } from './database/pg-options.ts';
 import {
   isDatabaseConfigured,
 } from './server/supabase.ts';
@@ -57,13 +59,21 @@ dotenv.config({ path: ['.env.local', '.env'], override: false });
 
 const configuredTokenSecret = process.env.SESSION_SECRET?.trim();
 const TOKEN_SECRET_ERROR =
-  process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 64)
-    ? 'SESSION_SECRET must be configured with at least 64 characters in production.'
+  process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 32)
+    ? 'SESSION_SECRET must be configured with at least 32 characters in production.'
     : null;
 if (TOKEN_SECRET_ERROR) {
   console.error(`[api] Configuration error: ${TOKEN_SECRET_ERROR}`);
 }
 const TOKEN_SECRET = configuredTokenSecret || crypto.randomBytes(32).toString('hex');
+
+function asyncHandler(
+  handler: (req: AuthedRequest, res: Response, next: NextFunction) => Promise<void>
+) {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
 
 function isConfiguredEnvValue(value: string | undefined): boolean {
   const trimmed = value?.trim();
@@ -624,6 +634,7 @@ app.use('/uploads', express.static(UPLOADS_DIR));
 const allowedOrigins = new Set<string>(
   [
     process.env.APP_URL?.trim(),
+    process.env.VERCEL_URL?.trim() ? `https://${process.env.VERCEL_URL.trim()}` : undefined,
     ...(process.env.ALLOWED_ORIGINS?.split(',').map((s) => s.trim()) || []),
   ]
     .filter((v): v is string => Boolean(v))
@@ -683,11 +694,16 @@ api.use(async (req, res, next) => {
     return;
   }
   const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  const isViewCounter = req.method === 'POST' && /^\/publications\/[^/]+\/view$/.test(req.path);
   try {
-    await ensureStoreReady({ forceRefresh: isMutation, maxAgeMs: 5000 });
+    await ensureStoreReady({ forceRefresh: isMutation && !isViewCounter, maxAgeMs: 5000 });
   } catch (err) {
-    console.error('[api] Store initialization failed:', err instanceof Error ? err.message : err);
-    res.status(503).json({ error: 'Database service is temporarily unavailable.' });
+    const safe = formatSafePostgresError(err);
+    console.error(`[api] Store initialization failed (${safe.code}):`, err instanceof Error ? err.message : err);
+    res.status(503).json({
+      error: isPostgresStoreMode() ? safe.message : 'Database service is temporarily unavailable.',
+      code: safe.code,
+    });
     return;
   }
 
@@ -702,10 +718,12 @@ api.use(async (req, res, next) => {
       flushDb()
         .then(() => originalJson(body))
         .catch((err) => {
-          console.error('[api] Failed persisting database changes:', err instanceof Error ? err.message : err);
+          const safe = formatSafePostgresError(err);
+          invalidateDbCache();
+          console.error(`[api] Failed persisting database changes (${safe.code}):`, err instanceof Error ? err.message : err);
           if (!res.headersSent) {
             res.status(500);
-            originalJson({ error: 'Unable to persist changes to the database.' });
+            originalJson({ error: safe.message, code: safe.code });
           }
         });
       return res;
@@ -739,6 +757,17 @@ async function handleHealth(_req: Request, res: Response) {
         isConfiguredEnvValue(process.env.SMTP_PASS),
       sessionSecretConfigured: !TOKEN_SECRET_ERROR && isConfiguredEnvValue(process.env.SESSION_SECRET),
     },
+    ...(healthy
+      ? {}
+      : {
+          diagnostics: {
+            ...(TOKEN_SECRET_ERROR ? { sessionSecretError: TOKEN_SECRET_ERROR } : {}),
+            ...(dbMissingInProd ? { databaseError: 'DATABASE_URL must be configured in production.' } : {}),
+            ...(pgMode && !postgres.ok
+              ? { postgresErrorCode: postgres.errorCode, postgresError: postgres.error }
+              : {}),
+          },
+        }),
   });
 }
 
@@ -918,14 +947,14 @@ api.post('/auth/login', rateLimit('auth-login', 15, 60), (req, res) => {
   res.json({ token, user: toPublicUser(user) });
 });
 
-api.post('/auth/logout', async (req, res) => {
+api.post('/auth/logout', asyncHandler(async (req, res) => {
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) {
     const token = header.slice(7).trim();
     await revokeTokenHash(hashToken(token), 7 * 86_400);
   }
   res.json({ ok: true });
-});
+}));
 
 api.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
@@ -1467,7 +1496,7 @@ api.patch('/offers/:id', requireAuth, (req: AuthedRequest, res) => {
 });
 
 // ---------- PURCHASES & FREE ACQUISITIONS ----------
-api.post('/purchases', rateLimit('purchases', 20, 60), requireAuth, async (req: AuthedRequest, res) => {
+api.post('/purchases', rateLimit('purchases', 20, 60), requireAuth, asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const user = req.user!;
   const pubId = String(req.body?.publicationId || '');
@@ -1595,7 +1624,7 @@ api.post('/purchases', rateLimit('purchases', 20, 60), requireAuth, async (req: 
   await invalidateCatalogCache();
 
   res.status(201).json({ purchase: price.finalCents > 0 ? purchase : null, entitlement });
-});
+}));
 
 // ---------- READER LIBRARY, PROGRESS, BOOKMARKS, NOTES, WISHLIST ----------
 api.get('/library', requireAuth, (req: AuthedRequest, res) => {
@@ -1831,7 +1860,7 @@ api.get('/awards', attachOptionalAuth, (req: AuthedRequest, res, next) => {
   }
 });
 
-api.post('/awards/:id/vote', requireAuth, rateLimit('award-vote', 30, 60), async (req: AuthedRequest, res) => {
+api.post('/awards/:id/vote', requireAuth, rateLimit('award-vote', 30, 60), asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const award = db.awards.find((a) => a.id === req.params.id);
   if (!award) {
@@ -1925,7 +1954,7 @@ api.post('/awards/:id/vote', requireAuth, rateLimit('award-vote', 30, 60), async
     console.error('[paystack] Award vote initialization failed:', error);
     res.status(502).json({ error: 'Unable to initialize award vote checkout.' });
   }
-});
+}));
 
 api.post('/notifications/read-all', requireAuth, (req: AuthedRequest, res) => {
   const db = getDb();
@@ -2755,7 +2784,7 @@ api.delete('/admin/awards/:id', requireAdmin, (req: AuthedRequest, res) => {
   res.json({ awards: buildAwardsWithResults() });
 });
 
-api.post('/admin/admins', requireSuperAdmin, async (req: AuthedRequest, res) => {
+api.post('/admin/admins', requireSuperAdmin, asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const email = String(req.body?.email || '').trim().toLowerCase();
   const name = String(req.body?.name || '').trim();
@@ -2806,9 +2835,9 @@ api.post('/admin/admins', requireSuperAdmin, async (req: AuthedRequest, res) => 
   );
   saveDb();
   res.status(201).json({ user: toPublicUser(newUser), provisionedVia: 'database' });
-});
+}));
 
-api.patch('/admin/users/:id', requireAdmin, async (req: AuthedRequest, res) => {
+api.patch('/admin/users/:id', requireAdmin, asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const target = db.users.find((u) => u.id === req.params.id);
   if (!target) {
@@ -2891,7 +2920,7 @@ api.patch('/admin/users/:id', requireAdmin, async (req: AuthedRequest, res) => {
   }
   saveDb();
   res.json({ user: toPublicUser(target) });
-});
+}));
 
 api.patch('/admin/authors/:id', requireAdmin, (req: AuthedRequest, res) => {
   const db = getDb();
@@ -2988,6 +3017,7 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
       { file: 'database/migrations/0009_enable_rls_for_monetization_and_ads.sql', description: 'RLS for monetization and advertising tables' },
       { file: 'database/migrations/0010_harden_profile_and_publication_rls.sql', description: 'Protect roles, publication moderation and metrics from owner updates' },
       { file: 'database/migrations/0011_harden_monetization_rls.sql', description: 'Restrict monetization dossier and ad mutations to owner/admin' },
+      { file: 'database/migrations/0012_fix_backend_role_guards_and_profile_status.sql', description: 'Permit trusted backend DB writes in guard triggers, allow revoked profile status, add subscription payment_reference' },
     ],
     migrationCommand: 'npm run db:migrate',
   });
@@ -3119,7 +3149,14 @@ api.patch('/admin/publications/:id', requireAdmin, (req: AuthedRequest, res) => 
     }
   }
   if (typeof req.body?.featuredRank === 'number' || req.body?.featuredRank === null) {
-    pub.featuredRank = req.body.featuredRank || undefined;
+    if (req.body.featuredRank === null || req.body.featuredRank === 0) {
+      pub.featuredRank = undefined;
+    } else if (Number.isInteger(req.body.featuredRank) && req.body.featuredRank >= 1 && req.body.featuredRank <= 4) {
+      pub.featuredRank = req.body.featuredRank;
+    } else {
+      res.status(400).json({ error: 'Featured slot must be between 1 and 4.' });
+      return;
+    }
     addAuditLog(req.user!, 'publication.featured', 'publication', pub.id, `Updated showcase slot for ${pub.title}.`);
   }
   pub.updatedAt = new Date().toISOString();
@@ -3272,7 +3309,7 @@ api.patch('/admin/ads/campaigns/:id', requireAdmin, (req: AuthedRequest, res) =>
   res.json({ campaign, campaigns: db.adCampaigns });
 });
 
-api.patch('/admin/payouts/:id', requireAdmin, async (req: AuthedRequest, res) => {
+api.patch('/admin/payouts/:id', requireAdmin, asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const payout = db.payouts.find((p) => p.id === req.params.id);
   if (!payout) {
@@ -3377,7 +3414,7 @@ api.patch('/admin/payouts/:id', requireAdmin, async (req: AuthedRequest, res) =>
   }
   saveDb();
   res.json({ payout, paystackMode });
-});
+}));
 
 api.patch('/admin/packages/:id', requireAdmin, (req: AuthedRequest, res) => {
   const db = getDb();
@@ -3508,7 +3545,7 @@ api.patch('/admin/settings', requireAdmin, (req: AuthedRequest, res) => {
 });
 
 // ---------- PAYSTACK INITIALIZE & WEBHOOK ----------
-api.post('/payments/paystack/initialize', rateLimit('paystack-init', 20, 60), requireAuth, async (req: AuthedRequest, res) => {
+api.post('/payments/paystack/initialize', rateLimit('paystack-init', 20, 60), requireAuth, asyncHandler(async (req: AuthedRequest, res) => {
   const db = getDb();
   const user = req.user!;
   const purpose = String(req.body?.purpose || 'publication_purchase');
@@ -3659,9 +3696,9 @@ api.post('/payments/paystack/initialize', rateLimit('paystack-init', 20, 60), re
     console.error('[paystack] Publication purchase initialization failed:', error);
     res.status(502).json({ error: 'Unable to initialize publication checkout.' });
   }
-});
+}));
 
-api.get('/payments/paystack/return', rateLimit('paystack-return', 30, 60), async (req, res) => {
+api.get('/payments/paystack/return', rateLimit('paystack-return', 30, 60), asyncHandler(async (req, res) => {
   const reference = typeof req.query.reference === 'string' ? req.query.reference.trim() : '';
   const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim();
   if (!secretKey) {
@@ -3711,7 +3748,7 @@ api.get('/payments/paystack/return', rateLimit('paystack-return', 30, 60), async
     console.error('[paystack] Transaction verification failed:', error);
     res.status(502).json({ error: 'Unable to verify the Paystack transaction.' });
   }
-});
+}));
 
 api.post('/payments/webhooks/paystack', (req, res) => {
   const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim();

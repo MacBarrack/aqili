@@ -1,3 +1,5 @@
+import { isValidPostgresUrl } from '../database/pg-options.ts';
+
 /**
  * AQILI database configuration bridge.
  *
@@ -6,12 +8,5 @@
  * browser keys are accepted or required.
  */
 export function isDatabaseConfigured(): boolean {
-  const value = process.env.DATABASE_URL?.trim();
-  return Boolean(
-    value &&
-      (value.startsWith('postgresql://') || value.startsWith('postgres://')) &&
-      !value.includes('[YOUR-PASSWORD]') &&
-      !value.includes('PASSWORD@') &&
-      !value.includes('@HOST')
-  );
+  return isValidPostgresUrl(process.env.DATABASE_URL);
 }

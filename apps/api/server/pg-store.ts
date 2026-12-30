@@ -31,6 +31,7 @@ import {
   type WriterAward,
 } from '../../../packages/shared/types.ts';
 import type { AqiliDatabase, StoredUser } from './store.ts';
+import { buildPostgresClientOptions, isValidPostgresUrl, normalizePostgresUrl } from '../database/pg-options.ts';
 
 let sqlClient: Sql | null = null;
 let lastSnapshot: Map<string, Map<string, string>> | null = null;
@@ -46,17 +47,20 @@ export function ensureUuid(value: string): string {
 
 export function getSql(): Sql {
   if (sqlClient) return sqlClient;
-  const url = process.env.DATABASE_URL?.trim();
-  if (!url || (!url.startsWith('postgresql://') && !url.startsWith('postgres://'))) {
-    throw new Error('DATABASE_URL must be configured with a PostgreSQL connection string.');
+  const rawUrl = process.env.DATABASE_URL;
+  if (!isValidPostgresUrl(rawUrl)) {
+    throw new Error('DATABASE_URL must be configured with a valid PostgreSQL connection string.');
   }
+  const url = normalizePostgresUrl(rawUrl!);
   const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-  sqlClient = postgres(url, {
-    max: isServerless ? 3 : 10,
-    idle_timeout: 20,
-    connect_timeout: 10,
-    prepare: false,
-  });
+  sqlClient = postgres(
+    url,
+    buildPostgresClientOptions(url, {
+      max: isServerless ? 4 : 10,
+      idleTimeout: 20,
+      connectTimeout: 10,
+    })
+  );
   return sqlClient;
 }
 
@@ -178,59 +182,44 @@ function diffTable<T>(
 
 export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
   const sql = getSql();
-  const [
-    profileRows,
-    authorRows,
-    packageRows,
-    pubRows,
-    chapterRows,
-    offerRows,
-    subRows,
-    readerPremRows,
-    entRows,
-    purchaseRows,
-    payoutRows,
-    wishlistRows,
-    followRows,
-    bookmarkRows,
-    noteRows,
-    reviewRows,
-    awardRows,
-    awardVoteRows,
-    adPlanRows,
-    adCampaignRows,
-    monetRows,
-    reportRows,
-    ticketRows,
-    notifRows,
-    auditRows,
-    newsletterRows,
-    settingsRows,
-  ] = await Promise.all([
+  // Run table reads in small batches so serverless/Supabase poolers never saturate.
+  const [profileRows, authorRows, packageRows, pubRows] = await Promise.all([
     sql`select * from public.profiles order by created_at desc`,
     sql`select * from public.author_profiles order by created_at desc`,
     sql`select * from public.packages order by price_usd_cents asc`,
     sql`select * from public.publications order by created_at desc`,
+  ]);
+  const [chapterRows, offerRows, subRows, readerPremRows] = await Promise.all([
     sql`select * from public.chapters order by sort_order asc`,
     sql`select * from public.offers order by starts_at desc`,
     sql`select * from public.subscriptions order by current_period_end desc`,
     sql`select * from public.reader_premium_subscriptions order by created_at desc`,
+  ]);
+  const [entRows, purchaseRows, payoutRows, wishlistRows] = await Promise.all([
     sql`select * from public.entitlements order by last_activity_at desc`,
     sql`select * from public.purchases order by created_at desc`,
     sql`select * from public.payout_requests order by requested_at desc`,
     sql`select * from public.wishlists order by created_at desc`,
+  ]);
+  const [followRows, bookmarkRows, noteRows, reviewRows] = await Promise.all([
     sql`select * from public.author_follows order by created_at desc`,
     sql`select * from public.bookmarks order by created_at desc`,
     sql`select * from public.reading_notes order by created_at desc`,
     sql`select * from public.reviews order by created_at desc`,
+  ]);
+  const [awardRows, awardVoteRows, adPlanRows, adCampaignRows] = await Promise.all([
     sql`select * from public.writer_awards order by created_at desc`,
     sql`select * from public.award_votes order by created_at desc`,
     sql`select * from public.ad_pricing_plans order by price_usd_cents asc`,
     sql`select * from public.ad_campaigns order by created_at desc`,
+  ]);
+  const [monetRows, reportRows, ticketRows, notifRows] = await Promise.all([
     sql`select * from public.monetization_applications order by submitted_at desc`,
     sql`select * from public.moderation_reports order by created_at desc`,
     sql`select * from public.support_tickets order by created_at desc`,
     sql`select * from public.notifications order by created_at desc`,
+  ]);
+  const [auditRows, newsletterRows, settingsRows] = await Promise.all([
     sql`select * from public.audit_logs order by created_at desc`,
     sql`select * from public.newsletter_subscribers order by subscribed_at desc`,
     sql`select * from public.platform_settings where id = 'global' limit 1`,
@@ -950,7 +939,9 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
           ${tx.json(pub.audioFormats)}, ${pub.isbn ?? null}, ${pub.edition},
           ${pub.pages ?? null}, ${pub.totalDurationSec ?? 0}, ${pub.coverUrl ?? null},
           ${tx.json(pub.coverTheme)}, ${pub.priceUsdCents}, ${pub.priceKesCents},
-          ${pub.isFree}, ${pub.status}, ${pub.featuredRank ?? null}, ${Boolean(pub.isTrending)},
+          ${pub.isFree}, ${pub.status},
+          ${pub.featuredRank && pub.featuredRank >= 1 && pub.featuredRank <= 4 ? Math.round(pub.featuredRank) : null},
+          ${Boolean(pub.isTrending)},
           ${pub.moderationNote ?? null}, ${Boolean(pub.paymentConfirmed)},
           ${pub.paymentReference ?? null}, ${pub.paymentConfirmedAt ?? null},
           ${pub.reviewedBy ?? null}, ${pub.reviewedAt ?? null}, ${pub.ratingAvg},
@@ -1272,9 +1263,12 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
         ) values (
           ${ensureUuid(v.id)}, ${ensureUuid(v.awardId)}, ${ensureUuid(v.userId)},
           ${v.voterName ?? null}, ${ensureUuid(v.authorId)}, ${v.votesCount},
-          ${v.currency || 'USD'}, ${v.unitPriceKesCents}, ${v.amountKesCents},
-          ${v.unitPriceUsdCents ?? DEFAULT_VOTE_PRICE_USD_CENTS},
-          ${v.amountUsdCents ?? 0}, ${v.paymentMethod || 'paystack_card'},
+          ${v.currency || 'USD'},
+          ${Math.max(1, v.unitPriceKesCents || DEFAULT_VOTE_PRICE_KES_CENTS)},
+          ${Math.max(1, v.amountKesCents || (v.votesCount || 1) * (v.unitPriceKesCents || DEFAULT_VOTE_PRICE_KES_CENTS))},
+          ${Math.max(1, v.unitPriceUsdCents || DEFAULT_VOTE_PRICE_USD_CENTS)},
+          ${Math.max(1, v.amountUsdCents || (v.votesCount || 1) * (v.unitPriceUsdCents || DEFAULT_VOTE_PRICE_USD_CENTS))},
+          ${v.paymentMethod || 'paystack_card'},
           ${v.paymentReference ?? null}, ${v.paymentStatus || 'paid'}, ${v.createdAt}
         )
         on conflict (id) do nothing
