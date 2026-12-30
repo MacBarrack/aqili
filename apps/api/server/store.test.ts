@@ -36,6 +36,11 @@ test('provisions a bootstrap administrator into an existing store with a usable 
       'BOOTSTRAP_ADMIN_EMAIL',
       'BOOTSTRAP_ADMIN_PASSWORD',
       'BOOTSTRAP_ADMIN_NAME',
+      'REDIS_URL',
+      'UPSTASH_REDIS_REST_URL',
+      'UPSTASH_REDIS_REST_TOKEN',
+      'DATABASE_URL',
+      'SESSION_SECRET',
       'NODE_ENV',
     ].map((key) => [key, process.env[key]])
   );
@@ -44,9 +49,14 @@ test('provisions a bootstrap administrator into an existing store with a usable 
     process.env.AQILI_STORAGE_DIR = storageDir;
     process.env.AQILI_STORE_DRIVER = 'json';
     process.env.NODE_ENV = 'production';
+    process.env.SESSION_SECRET = 'a'.repeat(64);
     delete process.env.BOOTSTRAP_ADMIN_EMAIL;
     delete process.env.BOOTSTRAP_ADMIN_PASSWORD;
     delete process.env.BOOTSTRAP_ADMIN_NAME;
+    process.env.REDIS_URL = '';
+    process.env.UPSTASH_REDIS_REST_URL = '';
+    process.env.UPSTASH_REDIS_REST_TOKEN = '';
+    process.env.DATABASE_URL = '';
 
     const store = await import('./store.ts');
     writeFileSync(path.join(storageDir, 'aqili-store.json'), JSON.stringify(store.createSeedDatabase()));
@@ -142,6 +152,7 @@ test('provisions a bootstrap administrator into an existing store with a usable 
       });
       assert.equal(forbiddenRes.status, 403);
     } finally {
+      server.closeAllConnections?.();
       server.close();
     }
   } finally {

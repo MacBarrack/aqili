@@ -53,7 +53,7 @@ import {
   isDatabaseConfigured,
 } from './server/supabase.ts';
 
-dotenv.config({ path: ['.env.local', '.env'] });
+dotenv.config({ path: ['.env.local', '.env'], override: false });
 
 const configuredTokenSecret = process.env.SESSION_SECRET?.trim();
 const TOKEN_SECRET_ERROR =
