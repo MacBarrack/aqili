@@ -413,287 +413,383 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 /* ==========================================================================
-   Console Design System
-   - Light mode: Warm-cool stone canvas, floating charcoal pill rail, hairline
-     editorial cards, cornflower-periwinkle focal card, soft sand/blush accents.
-   - Dark mode: Pure BLACK & WHITE liquid glassmorphism ONLY (zero color hues).
-   - Performance: NO background-attachment: fixed and NO nested backdrop-filter
-     on scrolling cards/frames; blur is reserved strictly for floating chrome
-     (rail, popovers, drawers, modals) to guarantee smooth 60fps scrolling.
+   Console Design System — Strict 5-Color Palette
+   - Neutrals: White (#FFFFFF / #F7F6F4) & Black (#000000 / #141414)
+   - Brand Accent: Peach (#F4B49C / soft #FDF1EB)
+   - Verification / Success ONLY: Green (#15803D / #16A34A / dark #4ADE80)
+   - Error / Decline / Rejected ONLY: Red (#B91C1C / #DC2626 / dark #F87171)
+   - Performance: NO nested backdrop-filter on scrolling cards/frames; blur is
+     reserved strictly for floating chrome (rail, popovers, drawers, modals).
    ========================================================================== */
 
+@keyframes aqiliBellPop {
+  0% { transform: scale(1) rotate(0deg); }
+  20% { transform: scale(1.16) rotate(-14deg); }
+  45% { transform: scale(1.12) rotate(12deg); }
+  70% { transform: scale(1.06) rotate(-6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.aqili-bell-pop {
+  animation: aqiliBellPop 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes aqiliToastToBell {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) translateX(24px) scale(0.55);
+  }
+}
+
+.animate-toast-to-bell {
+  animation: aqiliToastToBell 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .console-canvas {
-  background-color: #e8e7e3;
+  background-color: #efeeeb;
   background-image:
-    radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 88% 92%, rgba(212, 210, 203, 0.45) 0%, transparent 45%);
+    radial-gradient(circle at 12% 8%, rgba(244, 180, 156, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(255, 255, 255, 0.72) 0%, transparent 45%);
 }
 
 .dark .console-canvas {
   background-color: #000000;
   background-image:
-    radial-gradient(ellipse 60% 45% at 14% 8%, rgba(255, 255, 255, 0.11) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 40% at 86% 14%, rgba(255, 255, 255, 0.07) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 45% at 50% 92%, rgba(255, 255, 255, 0.08) 0%, transparent 65%);
+    radial-gradient(ellipse 55% 42% at 14% 8%, rgba(244, 180, 156, 0.11) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 86% 12%, rgba(255, 255, 255, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 45% at 50% 94%, rgba(244, 180, 156, 0.06) 0%, transparent 65%);
 }
 
 .console-frame {
-  background-color: #f4f3ef;
-  border: 1px solid #dfddd6;
+  background-color: #faf9f7;
+  border: 1px solid #e5e3de;
   box-shadow:
-    0 24px 60px -24px rgba(24, 24, 26, 0.14),
-    0 4px 16px -6px rgba(24, 24, 26, 0.06);
+    0 24px 60px -24px rgba(0, 0, 0, 0.14),
+    0 4px 16px -6px rgba(0, 0, 0, 0.05);
 }
 
 .dark .console-frame {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(12, 12, 12, 0.94) 48%, rgba(255, 255, 255, 0.035) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 8, 8, 0.96) 50%, rgba(244, 180, 156, 0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 32px 80px -24px rgba(0, 0, 0, 0.9);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 32px 80px -24px rgba(0, 0, 0, 0.92);
 }
 
 .console-rail {
-  background-color: #222224;
-  color: #c5c5ca;
-  box-shadow: 0 14px 32px -12px rgba(24, 24, 26, 0.35);
+  background-color: #111111;
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid #222222;
+  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.42);
 }
 
 .dark .console-rail {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(20, 20, 20, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(14, 14, 14, 0.92) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #b3b3b3;
+  color: rgba(255, 255, 255, 0.76);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 20px 44px -16px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 20px 44px -16px rgba(0, 0, 0, 0.9);
 }
 
 .console-rail-active {
-  background-color: #ffffff;
-  color: #18181a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  background-color: #f4b49c;
+  color: #111111;
+  box-shadow: 0 4px 14px rgba(244, 180, 156, 0.35);
 }
 
 .dark .console-rail-active {
-  background-color: #ffffff;
+  background-color: #f4b49c;
   color: #000000;
-  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 20px rgba(244, 180, 156, 0.28);
 }
 
 .console-card {
-  background-color: #f7f6f3;
-  border: 1px solid #e2e1dc;
+  background-color: #ffffff;
+  border: 1px solid #e6e4df;
 }
 
 .dark .console-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.04) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 60%, rgba(244, 180, 156, 0.025) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.04),
-    0 12px 28px -18px rgba(0, 0, 0, 0.82);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px -18px rgba(0, 0, 0, 0.85);
 }
 
 .console-hero-card {
-  background: linear-gradient(135deg, #8ba6dc 0%, #6c86c2 100%);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 16px 36px -18px rgba(72, 99, 158, 0.45);
+  background: linear-gradient(135deg, #f4b49c 0%, #e79e82 100%);
+  color: #111111;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow: 0 16px 36px -18px rgba(231, 158, 130, 0.55);
 }
 
 .dark .console-hero-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 58%, rgba(255, 255, 255, 0.13) 100%);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, #f4b49c 0%, #d9957a 100%);
+  color: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 20px 44px -18px rgba(0, 0, 0, 0.9);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 20px 44px -18px rgba(244, 180, 156, 0.28);
 }
 
 .console-cta-card {
-  background-color: #222224;
+  background-color: #111111;
   color: #ffffff;
-  border: 1px solid #2e2e32;
+  border: 1px solid #222222;
 }
 
 .dark .console-cta-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.045) 100%);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .console-popover {
-  background-color: #222224;
-  color: #f4f3ef;
-  border: 1px solid #35353a;
-  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.42);
+  background-color: #111111;
+  color: #ffffff;
+  border: 1px solid #262626;
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.48);
 }
 
 .dark .console-popover {
-  background: rgba(16, 16, 16, 0.92);
+  background: rgba(12, 12, 12, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 24px 60px -12px rgba(0, 0, 0, 0.95);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 60px -12px rgba(0, 0, 0, 0.96);
 }
 
 .console-glass-modal {
-  background-color: #f7f6f3;
-  border: 1px solid #dfddd6;
+  background-color: #ffffff;
+  border: 1px solid #e5e3de;
 }
 
 .dark .console-glass-modal {
-  background: linear-gradient(160deg, rgba(26, 26, 26, 0.94) 0%, rgba(8, 8, 8, 0.96) 100%);
+  background: linear-gradient(160deg, rgba(20, 20, 20, 0.96) 0%, rgba(6, 6, 6, 0.98) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 30px 70px -16px rgba(0, 0, 0, 0.96);
 }
 
-/* Monochrome & stone status badges used across all console views */
+/* Strict 5-color badges inside consoles */
 .console-badge-solid {
-  background-color: #222224;
+  background-color: #111111;
   color: #ffffff;
-  border: 1px solid #222224;
+  border: 1px solid #111111;
 }
 .dark .console-badge-solid {
   background-color: #ffffff;
   color: #000000;
   border-color: #ffffff;
 }
+
 .console-badge-soft {
-  background-color: #eae9e3;
-  color: #3f3e3a;
-  border: 1px solid #d8d6cf;
+  background-color: #f4f2ee;
+  color: #262626;
+  border: 1px solid #e2dfd9;
 }
 .dark .console-badge-soft {
   background-color: rgba(255, 255, 255, 0.1);
   color: #f5f5f5;
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.18);
 }
+
 .console-badge-outline {
   background-color: transparent;
-  color: #5b5a55;
-  border: 1px solid #cfcdc6;
+  color: #3f3f46;
+  border: 1px solid #d4d2cc;
 }
 .dark .console-badge-outline {
   background-color: rgba(255, 255, 255, 0.04);
-  color: #d4d4d4;
-  border-color: rgba(255, 255, 255, 0.24);
+  color: #e5e5e5;
+  border-color: rgba(255, 255, 255, 0.22);
 }
+
 .console-badge-accent {
-  background-color: #e6ecf8;
-  color: #3b538a;
-  border: 1px solid #c6d4ee;
+  background-color: #fdf1eb;
+  color: #111111;
+  border: 1px solid #f4b49c;
 }
 .dark .console-badge-accent {
-  background-color: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(244, 180, 156, 0.18);
+  color: #f4b49c;
+  border-color: rgba(244, 180, 156, 0.5);
 }
 
-/* Strict monochrome liquid glass overrides for ALL console sub-pages in dark mode */
+/* Green: Verification / Approved / Published / Paid ONLY */
+.console-badge-verified {
+  background-color: #ecfdf3;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.dark .console-badge-verified {
+  background-color: rgba(22, 163, 74, 0.18);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+/* Red: Error / Decline / Rejected / Revoked / Suspended ONLY */
+.console-badge-error {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+.dark .console-badge-error {
+  background-color: rgba(220, 38, 38, 0.18);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+/* Override ALL legacy card tints inside .console-shell to White / Peach / Black (Green only for mint/verified, Red only for rose/error) */
+.console-shell .card-tint-neutral,
+.console-shell .card-tint-sky,
+.console-shell .card-tint-lavender {
+  background-color: #ffffff;
+  border: 1px solid #e6e4df;
+  border-radius: 1.5rem;
+}
+.dark .console-shell .card-tint-neutral,
+.dark .console-shell .card-tint-sky,
+.dark .console-shell .card-tint-lavender {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 12px 28px -18px rgba(0, 0, 0, 0.85);
+}
+
+.console-shell .card-tint-peach,
+.console-shell .card-tint-amber {
+  background-color: #fdf1eb;
+  border: 1px solid #f2cfbf;
+  border-radius: 1.5rem;
+}
+.dark .console-shell .card-tint-peach,
+.dark .console-shell .card-tint-amber {
+  background: rgba(244, 180, 156, 0.1);
+  border: 1px solid rgba(244, 180, 156, 0.35);
+}
+
+.console-shell .card-tint-mint {
+  background-color: #f4faf6;
+  border: 1px solid #bbf7d0;
+  border-radius: 1.5rem;
+}
+.dark .console-shell .card-tint-mint {
+  background: rgba(22, 163, 74, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+}
+
+.console-shell .card-tint-rose {
+  background-color: #fef5f5;
+  border: 1px solid #fecaca;
+  border-radius: 1.5rem;
+}
+.dark .console-shell .card-tint-rose {
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+/* Override ALL folder card tokens inside .console-shell to White / Peach / Black (Green=mint, Red=rose) */
+.console-shell .folder-lavender,
+.console-shell .folder-sky {
+  --folder-bg: #ffffff;
+  --folder-tab: #f4f2ee;
+  --folder-border: #e5e3de;
+  --folder-ink: #111111;
+}
+.dark .console-shell .folder-lavender,
+.dark .console-shell .folder-sky {
+  --folder-bg: rgba(255, 255, 255, 0.055);
+  --folder-tab: rgba(255, 255, 255, 0.095);
+  --folder-border: rgba(255, 255, 255, 0.16);
+  --folder-ink: #ffffff;
+}
+
+.console-shell .folder-peach,
+.console-shell .folder-amber {
+  --folder-bg: #fdf1eb;
+  --folder-tab: #f9e3d8;
+  --folder-border: #f0cbb9;
+  --folder-ink: #111111;
+}
+.dark .console-shell .folder-peach,
+.dark .console-shell .folder-amber {
+  --folder-bg: rgba(244, 180, 156, 0.1);
+  --folder-tab: rgba(244, 180, 156, 0.18);
+  --folder-border: rgba(244, 180, 156, 0.42);
+  --folder-ink: #f4b49c;
+}
+
+.console-shell .folder-mint {
+  --folder-bg: #f0fdf4;
+  --folder-tab: #dcfce7;
+  --folder-border: #86efac;
+  --folder-ink: #15803d;
+}
+.dark .console-shell .folder-mint {
+  --folder-bg: rgba(22, 163, 74, 0.1);
+  --folder-tab: rgba(22, 163, 74, 0.18);
+  --folder-border: rgba(74, 222, 128, 0.4);
+  --folder-ink: #4ade80;
+}
+
+.console-shell .folder-rose {
+  --folder-bg: #fef2f2;
+  --folder-tab: #fee2e2;
+  --folder-border: #fca5a5;
+  --folder-ink: #b91c1c;
+}
+.dark .console-shell .folder-rose {
+  --folder-bg: rgba(220, 38, 38, 0.1);
+  --folder-tab: rgba(220, 38, 38, 0.18);
+  --folder-border: rgba(248, 113, 113, 0.4);
+  --folder-ink: #f87171;
+}
+
+/* Keep scrollbars subtle peach/black/white inside consoles */
 .dark .console-shell * {
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  scrollbar-color: rgba(244, 180, 156, 0.32) transparent;
 }
 .dark .console-shell *::-webkit-scrollbar-track {
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.16) 1.5px, transparent 1.5px);
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
 }
 .dark .console-shell *::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.35);
+  background-color: rgba(244, 180, 156, 0.42);
 }
 .dark .console-shell *::-webkit-scrollbar-thumb:hover {
-  background-color: #ffffff;
-}
-
-.dark .console-shell .card-tint-peach,
-.dark .console-shell .card-tint-mint,
-.dark .console-shell .card-tint-sky,
-.dark .console-shell .card-tint-lavender,
-.dark .console-shell .card-tint-amber,
-.dark .console-shell .card-tint-rose,
-.dark .console-shell .card-tint-neutral {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 12px 28px -18px rgba(0, 0, 0, 0.82);
-}
-
-.dark .console-shell .folder-lavender,
-.dark .console-shell .folder-sky,
-.dark .console-shell .folder-peach,
-.dark .console-shell .folder-mint,
-.dark .console-shell .folder-amber,
-.dark .console-shell .folder-rose {
-  --folder-bg: rgba(255, 255, 255, 0.055);
-  --folder-tab: rgba(255, 255, 255, 0.09);
-  --folder-border: rgba(255, 255, 255, 0.16);
-  --folder-ink: #e5e5e5;
-}
-
-/* Strip leftover accent hues inside dark-mode consoles so everything stays strictly B&W */
-.dark .console-shell .dark\:bg-\[\#F4B49C\] {
-  background-color: #ffffff !important;
-  color: #000000 !important;
-}
-.dark .console-shell .dark\:text-\[\#F4B49C\] {
-  color: #ffffff !important;
-}
-.dark .console-shell .dark\:border-\[\#F4B49C\],
-.dark .console-shell .dark\:border-\[\#F4B49C\]\/40,
-.dark .console-shell .dark\:border-\[\#F4B49C\]\/45,
-.dark .console-shell .dark\:focus\:border-\[\#F4B49C\]:focus {
-  border-color: rgba(255, 255, 255, 0.45) !important;
-}
-.dark .console-shell .dark\:accent-\[\#F4B49C\] {
-  accent-color: #ffffff !important;
-}
-.dark .console-shell .dark\:bg-\[\#261C19\],
-.dark .console-shell .dark\:bg-\[\#35221C\],
-.dark .console-shell .dark\:bg-\[\#221614\],
-.dark .console-shell .dark\:bg-\[\#161110\],
-.dark .console-shell .dark\:bg-\[\#2B1416\] {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-}
-.dark .console-shell .dark\:text-\[\#8BE0B7\],
-.dark .console-shell .dark\:text-\[\#E5C987\],
-.dark .console-shell .dark\:text-\[\#FCA5A5\] {
-  color: #e5e5e5 !important;
-}
-
-/* Light-mode console cards match reference soft hairline aesthetic */
-.console-shell .card-tint-neutral {
-  background-color: #f7f6f3;
-  border: 1px solid #e2e1dc;
-}
-.console-shell .card-tint-peach,
-.console-shell .card-tint-mint,
-.console-shell .card-tint-sky,
-.console-shell .card-tint-lavender,
-.console-shell .card-tint-amber,
-.console-shell .card-tint-rose {
-  border-radius: 1.5rem;
+  background-color: #f4b49c;
 }
 
 /* Keep card-depth-shadow crisp and zero-lag inside consoles */
 .console-shell .card-depth-shadow {
-  box-shadow: 0 8px 20px -14px rgba(24, 24, 26, 0.14);
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.14);
 }
 .dark .console-shell .card-depth-shadow {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 12px 28px -18px rgba(0, 0, 0, 0.85);
 }
 

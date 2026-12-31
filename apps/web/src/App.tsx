@@ -25,25 +25,42 @@ import { MobilePreviewPage } from './views/MobilePreviewPage.tsx';
 import { AwardsPage } from './views/AwardsPage.tsx';
 import { AdvertisePage } from './views/AdvertisePage.tsx';
 
-function ToastStack() {
+function ToastStack({ isConsole = false }: { isConsole?: boolean }) {
   const { toasts } = useAqili();
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-24 right-5 z-[60] flex flex-col gap-2 pointer-events-none">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`animate-fade-up px-4 py-2.5 text-[13px] font-medium shadow-lg border ${
-            t.tone === 'error'
-              ? 'bg-[#2B1414] text-[#FCA5A5] border-[#5C2424]'
-              : t.tone === 'success'
-                ? 'bg-[#141416] text-[#F4B49C] border-[#333338]'
-                : 'bg-[#141416] text-white border-[#2E2E34]'
-          }`}
-        >
-          {t.message}
-        </div>
-      ))}
+    <div
+      className={`fixed z-[70] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-sm ${
+        isConsole ? 'top-16 sm:top-20 right-4 sm:right-8' : 'bottom-24 right-5'
+      }`}
+    >
+      {toasts.map((t) => {
+        const toneClass =
+          t.tone === 'error'
+            ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#DC2626]/45 dark:bg-[#1A0808] dark:text-[#F87171] dark:border-[#F87171]/45'
+            : t.tone === 'success'
+              ? 'bg-[#ECFDF3] text-[#15803D] border-[#16A34A]/45 dark:bg-[#071A0E] dark:text-[#4ADE80] dark:border-[#4ADE80]/45'
+              : 'bg-[#111111] text-white border-[#F4B49C]/60 dark:bg-[#0A0A0A] dark:text-[#F4B49C] dark:border-[#F4B49C]/50';
+        return (
+          <div
+            key={t.id}
+            role="status"
+            aria-live="polite"
+            className={`${isConsole ? 'animate-toast-to-bell' : 'animate-fade-up'} rounded-2xl px-4 py-2.5 text-[12.5px] font-semibold shadow-xl border flex items-center gap-2 ${toneClass}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full shrink-0 ${
+                t.tone === 'error'
+                  ? 'bg-[#DC2626] dark:bg-[#F87171]'
+                  : t.tone === 'success'
+                    ? 'bg-[#16A34A] dark:bg-[#4ADE80]'
+                    : 'bg-[#F4B49C]'
+              }`}
+            />
+            <span className="leading-snug">{t.message}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -149,7 +166,7 @@ function AqiliShell() {
         <EbookReader />
         <AudiobookPlayer />
         <AuthorProfileDrawer />
-        <ToastStack />
+        <ToastStack isConsole />
       </div>
     );
   }

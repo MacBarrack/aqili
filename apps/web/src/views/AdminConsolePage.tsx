@@ -33,6 +33,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   List,
+  Loader2,
   Lock,
   Megaphone,
   Moon,
@@ -120,8 +121,8 @@ const AWARD_CHART_CONFIG: ChartConfig = {
   votes: { label: 'Votes', color: '#222224' },
 };
 
-const AWARD_BAR_COLORS_LIGHT = ['#7D92C7', '#222224', '#A29D8E', '#8F967B', '#C9B37D', '#5B5A55'];
-const AWARD_BAR_COLORS_DARK = ['#FFFFFF', '#D4D4D4', '#A3A3A3', '#737373', '#525252', '#404040'];
+const AWARD_BAR_COLORS_LIGHT = ['#F4B49C', '#111111', '#E79E82', '#3F3F46', '#D9957A', '#737373'];
+const AWARD_BAR_COLORS_DARK = ['#F4B49C', '#FFFFFF', '#E79E82', '#A3A3A3', '#D9957A', '#525252'];
 
 interface AdminOverviewData {
   metrics: {
@@ -198,14 +199,14 @@ interface SystemStatusData {
 }
 
 const BANNER_GRADIENTS = [
-  'linear-gradient(135deg, #273c75 0%, #576574 52%, #e8b59f 100%)',
-  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #f4b49c 100%)',
-  'linear-gradient(135deg, #1d5b5e 0%, #4b8e8d 55%, #b8e0d2 100%)',
-  'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
+  'linear-gradient(135deg, #111111 0%, #3F3F46 54%, #F4B49C 100%)',
+  'linear-gradient(135deg, #F4B49C 0%, #E79E82 58%, #111111 100%)',
+  'linear-gradient(135deg, #1C1C1C 0%, #525252 55%, #FDF1EB 100%)',
+  'linear-gradient(135deg, #E79E82 0%, #F4B49C 55%, #FFFFFF 100%)',
 ];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/45';
+  'w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#F4B49C] dark:focus:border-[#F4B49C]';
 
 const ADMIN_ROLE_LIST: UserRole[] = ['super_admin', 'admin', 'finance_admin', 'content_moderator'];
 
@@ -217,15 +218,16 @@ function formatDurationShort(totalSec?: number): string {
 }
 
 function getPubStatusBadge(status: Publication['status']): string {
-  if (status === 'published') return 'console-badge-solid';
+  if (status === 'published') return 'console-badge-verified';
+  if (status === 'rejected' || status === 'suspended') return 'console-badge-error';
   if (status === 'pending_review') return 'console-badge-accent';
   if (status === 'draft') return 'console-badge-soft';
   return 'console-badge-outline';
 }
 
 function getUserStatusBadge(status: PublicUser['status']): string {
-  if (status === 'active') return 'console-badge-solid';
-  if (status === 'suspended') return 'console-badge-soft';
+  if (status === 'active') return 'console-badge-verified';
+  if (status === 'suspended' || status === 'revoked') return 'console-badge-error';
   return 'console-badge-outline';
 }
 
@@ -360,9 +362,10 @@ function PackagePricingEditor({
       <button
         type="submit"
         disabled={saving}
-        className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[12.5px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+        className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-55 cursor-pointer"
       >
-        {saving ? 'Saving...' : `Save ${pkg.name} Pricing`}
+        {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {saving ? 'Submitting…' : `Save ${pkg.name} Pricing`}
       </button>
     </form>
   );
@@ -444,7 +447,7 @@ function PrivateAdminSignIn() {
           )}
 
           {errorMsg && (
-            <div className="rounded-xl p-3.5 card-tint-rose text-[12.5px] font-medium text-[#8D3D4A] dark:text-[#F4B2BF]">
+            <div className="rounded-xl p-3.5 card-tint-rose text-[12.5px] font-medium text-[#B91C1C] dark:text-[#F87171]">
               {errorMsg}
             </div>
           )}
@@ -565,8 +568,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [partnerReviewBusy, setPartnerReviewBusy] = useState(false);
   const [awardsPreviewOpen, setAwardsPreviewOpen] = useState(false);
   const [inspectingPubId, setInspectingPubId] = useState<string | null>(null);
-  const [inspectingUser, setInspectingUser] = useState<PublicUser | null>(null);
-  const [inspectingAuthor, setInspectingAuthor] = useState<AuthorProfile | null>(null);
+  const [inspectingUserId, setInspectingUserId] = useState<string | null>(null);
+  const [inspectingAuthorId, setInspectingAuthorId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   // Global settings
   const [platformName, setPlatformName] = useState('AQILI');
@@ -682,6 +687,16 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     [inspectingPubId, data]
   );
 
+  const inspectingUser = useMemo(
+    () => (inspectingUserId && data ? data.users.find((u) => u.id === inspectingUserId) || null : null),
+    [inspectingUserId, data]
+  );
+
+  const inspectingAuthor = useMemo(
+    () => (inspectingAuthorId && data ? data.authors.find((a) => a.id === inspectingAuthorId) || null : null),
+    [inspectingAuthorId, data]
+  );
+
   const overviewShelfPubs = useMemo(() => {
     if (!data) return [];
     return data.publications
@@ -715,13 +730,23 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     return <PrivateAdminSignIn />;
   }
 
-  const updatePub = async (id: string, body: Record<string, unknown>, message: string) => {
+  const updatePub = async (
+    id: string,
+    body: Record<string, unknown>,
+    message: string,
+    tone: 'success' | 'error' | 'info' = 'success',
+    actionTag = 'update'
+  ) => {
+    const key = `pub:${id}:${actionTag}`;
+    setBusyKey(key);
     try {
       await apiFetch(`/admin/publications/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      await Promise.all([load(), refreshBootstrap()]);
-      toast(message, 'success');
+      await Promise.all([load(true), refreshBootstrap()]);
+      toast(message, tone, '/admin/moderation');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Update failed', 'error');
+      toast(err instanceof Error ? err.message : 'Update failed', 'error', '/admin/moderation');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
@@ -730,20 +755,27 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     status: string,
     extra?: Record<string, unknown>
   ) => {
+    const key = `payout:${id}:${status}`;
+    setBusyKey(key);
     try {
       const resp = await apiFetch<{ payout: PayoutRequest; paystackMode?: string }>(
         `/admin/payouts/${id}`,
         { method: 'PATCH', body: JSON.stringify({ status, ...extra }) }
       );
-      await load();
+      await load(true);
       toast(
         status === 'paid'
-          ? `Payout marked paid (${resp.paystackMode === 'live' ? 'live Paystack transfer' : 'recorded in ledger'})`
-          : `Payout marked ${status}`,
-        'success'
+          ? `Submitted — payout marked paid (${resp.paystackMode === 'live' ? 'live Paystack transfer' : 'ledger'})`
+          : status === 'rejected'
+            ? `Declined — payout marked rejected`
+            : `Submitted — payout marked ${status}`,
+        status === 'rejected' ? 'error' : 'success',
+        '/admin/payouts'
       );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not update payout', 'error');
+      toast(err instanceof Error ? err.message : 'Could not update payout', 'error', '/admin/payouts');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
@@ -833,25 +865,37 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   };
 
   const handleDeleteAward = async (id: string) => {
+    const key = `award-del:${id}`;
+    setBusyKey(key);
     try {
       const resp = await apiFetch<{ awards: AwardWithResults[] }>(`/admin/awards/${id}`, {
         method: 'DELETE',
       });
       setData((prev) => (prev ? { ...prev, awards: resp.awards } : prev));
-      toast('Award removed', 'success');
+      toast('Submitted — award removed', 'info', '/admin/awards');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Unable to delete award', 'error');
+      toast(err instanceof Error ? err.message : 'Unable to delete award', 'error', '/admin/awards');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
   const toggleUserStatus = async (target: PublicUser) => {
+    const key = `user-status:${target.id}`;
+    setBusyKey(key);
     try {
       const next = target.status === 'active' ? 'suspended' : 'active';
       await apiFetch(`/admin/users/${target.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
-      await load();
-      toast(`${target.name} ${next}`, 'success');
+      await load(true);
+      toast(
+        next === 'suspended' ? `Declined — ${target.name} suspended` : `Submitted — ${target.name} reactivated`,
+        next === 'suspended' ? 'error' : 'success',
+        '/admin/users'
+      );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Status update failed', 'error');
+      toast(err instanceof Error ? err.message : 'Status update failed', 'error', '/admin/users');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
@@ -935,63 +979,93 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   };
 
   const toggleAuthorVerified = async (author: AuthorProfile) => {
+    const key = `author-verify:${author.id}`;
+    setBusyKey(key);
     try {
+      const nextVerified = !author.verified;
       await apiFetch(`/admin/authors/${author.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ verified: !author.verified }),
+        body: JSON.stringify({ verified: nextVerified }),
       });
-      await Promise.all([load(), refreshBootstrap()]);
-      toast(`${author.name} ${!author.verified ? 'verified' : 'unverified'}`, 'success');
+      await Promise.all([load(true), refreshBootstrap()]);
+      toast(
+        nextVerified ? `Submitted — ${author.name} verified` : `Submitted — verification removed from ${author.name}`,
+        nextVerified ? 'success' : 'info',
+        '/admin/authors'
+      );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not update author', 'error');
+      toast(err instanceof Error ? err.message : 'Could not update author', 'error', '/admin/authors');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
-  const updateSubscription = async (id: string, body: Record<string, unknown>, msg: string) => {
+  const updateSubscription = async (id: string, body: Record<string, unknown>, msg: string, tone: 'success' | 'error' | 'info' = 'success') => {
+    const key = `sub:${id}`;
+    setBusyKey(key);
     try {
       await apiFetch(`/admin/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      await load();
-      toast(msg, 'success');
+      await load(true);
+      toast(msg, tone, '/admin/subscriptions');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not update subscription', 'error');
+      toast(err instanceof Error ? err.message : 'Could not update subscription', 'error', '/admin/subscriptions');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
   const removeReview = async (id: string) => {
+    const key = `review:${id}`;
+    setBusyKey(key);
     try {
       await apiFetch(`/admin/reviews/${id}`, { method: 'DELETE' });
-      await Promise.all([load(), refreshBootstrap()]);
-      toast('Review removed', 'success');
+      await Promise.all([load(true), refreshBootstrap()]);
+      toast('Submitted — review removed', 'info', '/admin/reports');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not remove review', 'error');
+      toast(err instanceof Error ? err.message : 'Could not remove review', 'error', '/admin/reports');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
   const resolveReport = async (id: string, status: 'resolved' | 'dismissed') => {
+    const key = `report:${id}:${status}`;
+    setBusyKey(key);
     try {
       await apiFetch(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      await load();
-      toast(`Report ${status}`, 'success');
+      await load(true);
+      toast(
+        status === 'resolved' ? 'Submitted — report resolved' : 'Submitted — report dismissed',
+        status === 'resolved' ? 'success' : 'info',
+        '/admin/reports'
+      );
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not update report', 'error');
+      toast(err instanceof Error ? err.message : 'Could not update report', 'error', '/admin/reports');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
   const replyTicket = async (id: string) => {
     const text = (replyDrafts[id] || '').trim();
     if (!text) return;
+    const key = `ticket:${id}`;
+    setBusyKey(key);
     try {
       await apiFetch(`/admin/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ reply: text }) });
       setReplyDrafts((prev) => ({ ...prev, [id]: '' }));
-      await load();
-      toast('Support ticket answered', 'success');
+      await load(true);
+      toast('Submitted — support ticket reply sent', 'success', '/admin/reports');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not send ticket reply', 'error');
+      toast(err instanceof Error ? err.message : 'Could not send ticket reply', 'error', '/admin/reports');
+    } finally {
+      setBusyKey((prev) => (prev === key ? null : prev));
     }
   };
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavingSettings(true);
     try {
       await apiFetch('/admin/settings', {
         method: 'PATCH',
@@ -1006,20 +1080,22 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           homepageHeroSubtitle: heroSubtitle,
         }),
       });
-      await Promise.all([load(), refreshBootstrap()]);
-      toast('Global pricing & platform settings saved', 'success');
+      await Promise.all([load(true), refreshBootstrap()]);
+      toast('Submitted — global pricing & platform settings saved', 'success', '/admin/settings');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not save settings', 'error');
+      toast(err instanceof Error ? err.message : 'Could not save settings', 'error', '/admin/settings');
+    } finally {
+      setSavingSettings(false);
     }
   };
 
   const savePackage = async (id: string, payload: Record<string, unknown>) => {
     try {
       await apiFetch(`/admin/packages/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-      await Promise.all([load(), refreshBootstrap()]);
-      toast('Package pricing & limits saved', 'success');
+      await Promise.all([load(true), refreshBootstrap()]);
+      toast('Submitted — package pricing & limits saved', 'success', '/admin/packages');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not save package', 'error');
+      toast(err instanceof Error ? err.message : 'Could not save package', 'error', '/admin/packages');
     }
   };
 
@@ -1115,10 +1191,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   ];
 
   const favourites: ConsoleFavourite[] = [
-    { label: 'Books & Ebooks', color: '#6C86C2', to: '/admin/books' },
-    { label: 'Audiobooks', color: '#526D67', to: '/admin/audiobooks' },
-    { label: 'System & Logs', color: '#8B7968', to: '/admin/system' },
-    { label: 'Paystack Payouts', color: '#4B5563', to: '/admin/payouts' },
+    { label: 'Books & Ebooks', color: '#111111', to: '/admin/books' },
+    { label: 'Audiobooks', color: '#E79E82', to: '/admin/audiobooks' },
+    { label: 'System & Logs', color: '#262626', to: '/admin/system' },
+    { label: 'Paystack Payouts', color: '#F4B49C', to: '/admin/payouts' },
   ];
 
   const loginLogs = filteredAudits.filter((l) => l.action === 'auth.login');
@@ -1166,22 +1242,22 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     {
       name: 'Ebooks',
       count: (data?.publications || []).filter((p) => p.format === 'ebook').length,
-      fill: isDark ? '#FFFFFF' : '#6C86C2',
+      fill: isDark ? '#F4B49C' : '#111111',
     },
     {
       name: 'Audiobooks',
       count: (data?.publications || []).filter((p) => p.format === 'audiobook').length,
-      fill: isDark ? '#A3A3A3' : '#526D67',
+      fill: isDark ? '#E79E82' : '#F4B49C',
     },
     {
       name: 'Bundles',
       count: (data?.publications || []).filter((p) => p.format === 'bundle').length,
-      fill: isDark ? '#666666' : '#8B7968',
+      fill: isDark ? '#A3A3A3' : '#525252',
     },
     {
       name: 'Pending',
       count: (data?.publications || []).filter((p) => p.status === 'pending_review').length,
-      fill: isDark ? '#404040' : '#E3CE91',
+      fill: isDark ? '#F87171' : '#DC2626',
     },
   ];
 
@@ -1196,19 +1272,19 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     ),
     fill: isDark
       ? status === 'paid'
-        ? '#FFFFFF'
+        ? '#4ADE80'
         : status === 'pending'
-          ? '#A3A3A3'
+          ? '#F4B49C'
           : status === 'approved'
-            ? '#666666'
-            : '#404040'
+            ? '#FFFFFF'
+            : '#F87171'
       : status === 'paid'
-        ? '#526D67'
+        ? '#16A34A'
         : status === 'pending'
-          ? '#E3CE91'
+          ? '#F4B49C'
           : status === 'approved'
-            ? '#6C86C2'
-            : '#8B7968',
+            ? '#111111'
+            : '#DC2626',
   }));
 
   const filteredPayouts = (data?.payouts || []).filter((py) =>
@@ -1245,10 +1321,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               {/* Greeting Row + Avatar Strip matching reference image */}
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div>
-                  <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
-                    Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{firstName}</span>
+                  <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#111111] dark:text-white">
+                    Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{firstName}</span>
                   </h1>
-                  <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
+                  <p className="text-[13.5px] text-[#737373] dark:text-[#A3A3A3] mt-1">
                     Monitor revenue, catalog quality, and team activity from one place.
                   </p>
                 </div>
@@ -1310,35 +1386,35 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   }}
                   className="lg:col-span-4 console-hero-card rounded-[26px] p-6 flex flex-col justify-between min-h-[214px] relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
                 >
-                  <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/15 blur-xl" />
+                  <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/30 blur-xl" />
                   <div className="flex items-start justify-between gap-3 relative z-10">
                     <div>
-                      <div className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/80">
+                      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#111111]/70">
                         AQILI PLATFORM LEDGER
                       </div>
-                      <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none">
+                      <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none text-[#111111]">
                         {formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
                       </div>
                     </div>
-                    <div className="h-8 w-11 rounded-md bg-white/25 dark:bg-white/15 border border-white/30 backdrop-blur-sm shrink-0" />
+                    <div className="h-8 w-11 rounded-md bg-black/10 border border-black/15 shrink-0" />
                   </div>
                   <div className="space-y-2 relative z-10">
-                    <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-white/90">
+                    <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-[#111111]/85">
                       <span>••••</span>
                       <span>••••</span>
                       <span>••••</span>
-                      <span className="tracking-normal font-semibold">{String(data.metrics.pendingPayouts).padStart(4, '0')}</span>
+                      <span className="tracking-normal font-bold">{String(data.metrics.pendingPayouts).padStart(4, '0')}</span>
                     </div>
                     <div className="flex items-end justify-between gap-2 pt-2">
                       <div>
-                        <div className="text-[10.5px] text-white/75">Writer Net · Pending Payouts</div>
-                        <div className="text-[14px] font-semibold font-mono-num">
+                        <div className="text-[10.5px] font-medium text-[#111111]/70">Writer Net · Pending Payouts</div>
+                        <div className="text-[14px] font-bold font-mono-num text-[#111111]">
                           {formatMoney(data.metrics.writerEarningsUsdCents, 'USD')} · {data.metrics.pendingPayouts} open
                         </div>
                       </div>
                       <div className="flex items-center -space-x-2">
-                        <span className="h-6 w-6 rounded-full bg-white/70 dark:bg-white/40" />
-                        <span className="h-6 w-6 rounded-full bg-white/35 dark:bg-white/20" />
+                        <span className="h-6 w-6 rounded-full bg-[#111111]/85" />
+                        <span className="h-6 w-6 rounded-full bg-white/85" />
                       </div>
                     </div>
                   </div>
@@ -1365,9 +1441,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     percentage={Math.min(100, publishedPct)}
                     centerLabel="Published"
                     segments={[
-                      { label: 'Books', value: data.metrics.publishedBooks, lightColor: '#7D94C4', darkShade: '#FFFFFF' },
-                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#E3CE91', darkShade: '#A3A3A3' },
-                      { label: 'Pending', value: Math.max(0, data.metrics.pendingSubmissions), lightColor: '#DE949C', darkShade: '#525252' },
+                      { label: 'Published', value: data.metrics.publishedBooks, lightColor: '#16A34A', darkShade: '#4ADE80' },
+                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#F4B49C', darkShade: '#F4B49C' },
+                      { label: 'Pending', value: Math.max(0, data.metrics.pendingSubmissions), lightColor: '#DC2626', darkShade: '#F87171' },
                     ]}
                   />
                 </motion.div>
@@ -1378,15 +1454,15 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <div className="lg:col-span-7 console-card rounded-[26px] p-6 flex flex-col">
                   <div className="flex items-center justify-between gap-2 mb-4">
                     <div>
-                      <h2 className="text-[16px] font-bold text-[#18181A] dark:text-white">Recent Transactions & Activity</h2>
-                      <p className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E]">
+                      <h2 className="text-[16px] font-bold text-[#111111] dark:text-white">Recent Transactions & Activity</h2>
+                      <p className="text-[12px] text-[#737373] dark:text-[#A3A3A3]">
                         Latest orders, sign-ins, and moderation events
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => navigate('/admin/system')}
-                      className="text-[12px] font-semibold text-[#6C86C2] dark:text-white hover:underline cursor-pointer"
+                      className="text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] hover:underline cursor-pointer"
                     >
                       View logs
                     </button>
@@ -1452,11 +1528,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     </div>
                     <div className="flex gap-2 h-8">
                       <div
-                        className="rounded-xl bg-[#7D94C4] dark:bg-white transition-all"
+                        className="rounded-xl bg-[#111111] dark:bg-white transition-all"
                         style={{ width: `${Math.max(12, writerSharePct)}%` }}
                       />
                       <div
-                        className="rounded-xl bg-[#E8D59A] dark:bg-white/25 transition-all"
+                        className="rounded-xl bg-[#F4B49C] dark:bg-[#F4B49C] transition-all"
                         style={{ width: `${Math.max(12, platformSharePct)}%` }}
                       />
                     </div>
@@ -1531,12 +1607,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                    {overviewShelfPubs.map((pub) => (
+                    {overviewShelfPubs.slice(0, 4).map((pub) => (
                       <button
                         key={pub.id}
                         type="button"
                         onClick={() => setInspectingPubId(pub.id)}
-                        className="group text-left rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white/65 dark:bg-white/[0.04] overflow-hidden flex flex-col hover:border-[#6C86C2] dark:hover:border-white/35 transition cursor-pointer"
+                        className="group text-left rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white dark:bg-white/[0.04] overflow-hidden flex flex-col hover:border-[#F4B49C] dark:hover:border-[#F4B49C] transition cursor-pointer"
                       >
                         <div className="relative">
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
@@ -1551,10 +1627,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         </div>
                         <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
                           <div>
-                            <div className="text-[12.5px] font-bold text-[#18181A] dark:text-white line-clamp-1">
+                            <div className="text-[12.5px] font-bold text-[#111111] dark:text-white line-clamp-1">
                               {pub.title}
                             </div>
-                            <div className="text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                            <div className="text-[11px] text-[#737373] dark:text-[#A3A3A3] truncate">
                               {pub.authorName}
                             </div>
                           </div>
@@ -1562,7 +1638,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
                               {pub.status.replace('_', ' ')}
                             </span>
-                            <span className="text-[11px] font-mono-num font-bold text-[#18181A] dark:text-white">
+                            <span className="text-[11px] font-mono-num font-bold text-[#111111] dark:text-white">
                               {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
                             </span>
                           </div>
@@ -1573,27 +1649,27 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 )}
               </section>
 
-              {/* Collapsible Detailed Charts Section */}
+              {/* Collapsible Detailed Charts Section (kept collapsed to keep Overview calm) */}
               <ConsoleCollapsibleSection
                 title="Detailed Revenue & Format Analytics"
                 subtitle="Expand to inspect time-series revenue flow and catalog mix"
                 defaultOpen={false}
               >
                 <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-                  <div className="xl:col-span-3 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
+                  <div className="xl:col-span-3 rounded-2xl p-4 bg-white dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
                     <ChartContainer config={{
-                      writerNet: { label: 'Writer Net', color: isDark ? '#FFFFFF' : '#7D94C4' },
-                      commission: { label: 'Commission', color: isDark ? '#737373' : '#C7AC63' },
+                      writerNet: { label: 'Writer Net', color: isDark ? '#FFFFFF' : '#111111' },
+                      commission: { label: 'Commission', color: '#F4B49C' },
                     }} className="h-[220px] w-full">
                       <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                         <defs>
                           <linearGradient id="admNetGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={isDark ? '#FFFFFF' : '#7D94C4'} stopOpacity={0.35} />
-                            <stop offset="95%" stopColor={isDark ? '#FFFFFF' : '#7D94C4'} stopOpacity={0.03} />
+                            <stop offset="5%" stopColor={isDark ? '#FFFFFF' : '#111111'} stopOpacity={0.28} />
+                            <stop offset="95%" stopColor={isDark ? '#FFFFFF' : '#111111'} stopOpacity={0.02} />
                           </linearGradient>
                           <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={isDark ? '#A3A3A3' : '#E3CE91'} stopOpacity={0.4} />
-                            <stop offset="95%" stopColor={isDark ? '#A3A3A3' : '#E3CE91'} stopOpacity={0.03} />
+                            <stop offset="5%" stopColor="#F4B49C" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#F4B49C" stopOpacity={0.04} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
@@ -1601,15 +1677,15 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <YAxis tickLine={false} axisLine={false} />
                         <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
                         <ChartLegend content={<ChartLegendContent />} />
-                        <Area type="monotone" dataKey="writerNet" stackId="1" stroke={isDark ? '#FFFFFF' : '#7D94C4'} strokeWidth={2} fill="url(#admNetGrad)" />
-                        <Area type="monotone" dataKey="commission" stackId="1" stroke={isDark ? '#737373' : '#C7AC63'} strokeWidth={2} fill="url(#admCommGrad)" />
+                        <Area type="monotone" dataKey="writerNet" stackId="1" stroke={isDark ? '#FFFFFF' : '#111111'} strokeWidth={2} fill="url(#admNetGrad)" />
+                        <Area type="monotone" dataKey="commission" stackId="1" stroke="#F4B49C" strokeWidth={2} fill="url(#admCommGrad)" />
                       </AreaChart>
                     </ChartContainer>
                   </div>
 
-                  <div className="xl:col-span-2 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
+                  <div className="xl:col-span-2 rounded-2xl p-4 bg-white dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
                     <ChartContainer config={{
-                      count: { label: 'Titles', color: isDark ? '#FFFFFF' : '#6C86C2' },
+                      count: { label: 'Titles', color: '#F4B49C' },
                     }} className="h-[220px] w-full">
                       <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
@@ -1687,10 +1763,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <button
                     type="submit"
                     disabled={creatingAdmin}
-                    className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <UserPlus className="h-4 w-4" />
-                    {creatingAdmin ? 'Saving Admin...' : promoteExistingAdmin ? 'Create or Promote Admin' : 'Create Administrator'}
+                    {creatingAdmin ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+                    {creatingAdmin ? 'Submitting…' : promoteExistingAdmin ? 'Create or Promote Admin' : 'Create Administrator'}
                   </button>
                 </form>
               ) : (
@@ -1839,8 +1915,8 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setInspectingUser(u)}
-                        className="w-full h-9 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        onClick={() => setInspectingUserId(u.id)}
+                        className="w-full h-9 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" /> Inspect Account
                       </button>
@@ -1894,7 +1970,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           <td className="py-3.5 px-5 text-right whitespace-nowrap space-x-1.5">
                             <button
                               type="button"
-                              onClick={() => setInspectingUser(u)}
+                              onClick={() => setInspectingUserId(u.id)}
                               className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11.5px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                             >
                               Inspect
@@ -1935,11 +2011,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 {data.authors.map((a, idx) => (
                   <LayeredShowcaseCard
                     key={a.id}
-                    onClick={() => setInspectingAuthor(a)}
+                    onClick={() => setInspectingAuthorId(a.id)}
                     bannerStyle={
                       isDark
                         ? `linear-gradient(135deg, #262626 0%, ${idx % 2 === 0 ? '#404040' : '#171717'} 100%)`
-                        : `linear-gradient(135deg, ${a.avatarBg} 0%, ${idx % 2 === 0 ? '#6C86C2' : '#8B7968'} 100%)`
+                        : `linear-gradient(135deg, ${idx % 2 === 0 ? '#111111' : '#F4B49C'} 0%, ${idx % 2 === 0 ? '#E79E82' : '#262626'} 100%)`
                     }
                     eyebrow={`${a.location} · ${a.verified ? 'VERIFIED' : 'UNVERIFIED'}`}
                     title={a.name}
@@ -1954,13 +2030,19 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     footerRight={
                       <button
                         type="button"
+                        disabled={busyKey === `author-verify:${a.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           void toggleAuthorVerified(a);
                         }}
-                        className="h-7 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer"
+                        className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
+                          a.verified
+                            ? 'console-badge-verified'
+                            : 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black'
+                        }`}
                       >
-                        {a.verified ? 'Unverify' : 'Verify'}
+                        {busyKey === `author-verify:${a.id}` && <Loader2 className="h-3 w-3 animate-spin" />}
+                        {busyKey === `author-verify:${a.id}` ? '…' : a.verified ? 'Verified' : 'Verify'}
                       </button>
                     }
                   />
@@ -2465,10 +2547,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <button
                   type="submit"
                   disabled={creatingAward}
-                  className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <Trophy className="h-4 w-4" />
-                  {creatingAward ? 'Creating...' : 'Launch Award & Open Voting'}
+                  {creatingAward ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
+                  {creatingAward ? 'Submitting…' : 'Launch Award & Open Voting'}
                 </button>
               </form>
 
@@ -2637,18 +2719,18 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           <div className="font-bold text-[14px] text-[#18181A] dark:text-white truncate">{sub.packageName}</div>
                           <div className="font-mono-num text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{sub.writerId}</div>
                         </div>
-                        <span className="console-badge-soft px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize shrink-0">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize shrink-0 ${sub.status === 'active' ? 'console-badge-verified' : sub.status === 'suspended' ? 'console-badge-error' : 'console-badge-soft'}`}>
                           {sub.status}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[12px] font-mono-num text-[#5B5A55] dark:text-[#B5B5B5]">
                         <span>Ends {new Date(sub.currentPeriodEnd).toLocaleDateString()}</span>
-                        <span className="font-bold text-[#18181A] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</span>
+                        <span className="font-bold text-[#111111] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 pt-1">
-                        <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer">+14d</button>
-                        <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Activate</button>
-                        <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11px] font-semibold cursor-pointer">Suspend</button>
+                        <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Submitted — extended 14 days', 'success')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer disabled:opacity-50">+14d</button>
+                        <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Submitted — subscription activated', 'success')} className="h-8 px-3 rounded-full bg-[#15803D] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50">Activate</button>
+                        <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Declined — subscription suspended', 'error')} className="h-8 px-3 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#DC2626]/16 dark:text-[#F87171] dark:border-[#F87171]/45 text-[11px] font-semibold cursor-pointer disabled:opacity-50">Suspend</button>
                       </div>
                     </div>
                   ))}
@@ -2669,18 +2751,18 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {data.subscriptions.map((sub) => (
                         <tr key={sub.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
                           <td className="py-3.5 px-5 font-mono-num text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">{sub.writerId}</td>
-                          <td className="py-3.5 px-4 font-semibold text-[#18181A] dark:text-white">{sub.packageName}</td>
+                          <td className="py-3.5 px-4 font-semibold text-[#111111] dark:text-white">{sub.packageName}</td>
                           <td className="py-3.5 px-4">
-                            <span className="console-badge-soft px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${sub.status === 'active' ? 'console-badge-verified' : sub.status === 'suspended' ? 'console-badge-error' : 'console-badge-soft'}`}>
                               {sub.status}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 font-mono-num text-[12px] text-[#5B5A55] dark:text-[#B5B5B5]">{new Date(sub.currentPeriodEnd).toLocaleDateString()}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-bold text-[#111111] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</td>
                           <td className="py-3.5 px-5 text-right space-x-1.5 whitespace-nowrap">
-                            <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer">+14d</button>
-                            <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Activate</button>
-                            <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11px] font-semibold cursor-pointer">Suspend</button>
+                            <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Submitted — extended 14 days', 'success')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer disabled:opacity-50">+14d</button>
+                            <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Submitted — subscription activated', 'success')} className="h-8 px-3 rounded-full bg-[#15803D] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50">Activate</button>
+                            <button type="button" disabled={busyKey === `sub:${sub.id}`} onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Declined — subscription suspended', 'error')} className="h-8 px-3 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#DC2626]/16 dark:text-[#F87171] dark:border-[#F87171]/45 text-[11px] font-semibold cursor-pointer disabled:opacity-50">Suspend</button>
                           </td>
                         </tr>
                       ))}
@@ -2768,11 +2850,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               <span
                                 className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
                                   py.status === 'paid'
-                                    ? 'console-badge-solid'
+                                    ? 'console-badge-verified'
                                     : py.status === 'pending'
                                       ? 'console-badge-accent'
                                       : py.status === 'rejected'
-                                        ? 'console-badge-outline'
+                                        ? 'console-badge-error'
                                         : 'console-badge-soft'
                                 }`}
                               >
@@ -2784,11 +2866,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <span className="font-mono-num">{py.paystackReference || py.paystackChannel || 'Pending ref'}</span>
                             {(py.status === 'pending' || py.status === 'approved') && (
                               <div className="flex items-center gap-1.5">
-                                <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
+                                <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#15803D] text-white text-[11px] font-semibold cursor-pointer">
                                   Pay via Paystack
                                 </button>
-                                <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-outline text-[11px] font-semibold cursor-pointer">
-                                  Reject
+                                <button type="button" disabled={busyKey === `payout:${py.id}:rejected`} onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-error text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                                  {busyKey === `payout:${py.id}:rejected` && <Loader2 className="h-3 w-3 animate-spin" />}
+                                  Decline
                                 </button>
                               </div>
                             )}
@@ -2830,11 +2913,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                                 <span
                                   className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${
                                     py.status === 'paid'
-                                      ? 'console-badge-solid'
+                                      ? 'console-badge-verified'
                                       : py.status === 'pending'
                                         ? 'console-badge-accent'
                                         : py.status === 'rejected'
-                                          ? 'console-badge-outline'
+                                          ? 'console-badge-error'
                                           : 'console-badge-soft'
                                   }`}
                                 >
@@ -2851,11 +2934,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
                                 {(py.status === 'pending' || py.status === 'approved') && (
                                   <>
-                                    <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
+                                    <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#15803D] text-white text-[11px] font-semibold cursor-pointer">
                                       Pay via Paystack
                                     </button>
-                                    <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-outline text-[11px] font-semibold cursor-pointer">
-                                      Reject
+                                    <button type="button" disabled={busyKey === `payout:${py.id}:rejected`} onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-error text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                                      {busyKey === `payout:${py.id}:rejected` && <Loader2 className="h-3 w-3 animate-spin" />}
+                                      Decline
                                     </button>
                                   </>
                                 )}
@@ -2937,8 +3021,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <span className="capitalize text-[12px] text-[#6C707A] mr-2">{rep.status}</span>
                         {rep.status === 'open' && (
                           <>
-                            <button type="button" onClick={() => void resolveReport(rep.id, 'resolved')} className="px-3.5 py-1.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Resolve</button>
-                            <button type="button" onClick={() => void resolveReport(rep.id, 'dismissed')} className="px-3.5 py-1.5 rounded-lg border border-black/20 dark:border-white/20 text-[11px] font-semibold cursor-pointer">Dismiss</button>
+                            <button type="button" disabled={busyKey === `report:${rep.id}:resolved`} onClick={() => void resolveReport(rep.id, 'resolved')} className="px-3.5 py-1.5 rounded-lg bg-[#15803D] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                              {busyKey === `report:${rep.id}:resolved` && <Loader2 className="h-3 w-3 animate-spin" />}
+                              Resolve
+                            </button>
+                            <button type="button" disabled={busyKey === `report:${rep.id}:dismissed`} onClick={() => void resolveReport(rep.id, 'dismissed')} className="px-3.5 py-1.5 rounded-lg border border-black/20 dark:border-white/20 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                              {busyKey === `report:${rep.id}:dismissed` && <Loader2 className="h-3 w-3 animate-spin" />}
+                              Dismiss
+                            </button>
                           </>
                         )}
                       </div>
@@ -2962,7 +3052,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <p className="text-[#5C5C63] dark:text-[#C2BCAE]">{t.message}</p>
                         <div className="text-[11px] text-[#6C707A]">From {t.userName} ({t.userEmail})</div>
                         {t.reply ? (
-                          <p className="pt-2 text-[12px] font-medium text-[#2A7254] dark:text-[#8BE0B7]">Reply sent: {t.reply}</p>
+                          <p className="pt-2 text-[12px] font-medium text-[#15803D] dark:text-[#4ADE80]">Reply sent: {t.reply}</p>
                         ) : (
                           <div className="flex gap-2">
                             <input
@@ -2972,8 +3062,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               placeholder="Write reply..."
                               className={inputCls}
                             />
-                            <button type="button" onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 cursor-pointer">
-                              Send Reply
+                            <button type="button" disabled={busyKey === `ticket:${t.id}`} onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50">
+                              {busyKey === `ticket:${t.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                              {busyKey === `ticket:${t.id}` ? 'Sending…' : 'Send Reply'}
                             </button>
                           </div>
                         )}
@@ -2992,8 +3083,8 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <div className="font-semibold">{r.userName} · <span className="text-[#6C707A] font-normal">{r.targetTitle}</span> · {'★'.repeat(r.rating)}</div>
                         <p className="text-[12.5px] text-[#626268] dark:text-[#A19D97] mt-1">{r.body}</p>
                       </div>
-                      <button type="button" onClick={() => void removeReview(r.id)} className="h-8 px-3 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[#5B5A55] dark:text-[#D4D4D4] inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 cursor-pointer">
-                        <Trash2 className="h-3 w-3" /> Remove
+                      <button type="button" disabled={busyKey === `review:${r.id}`} onClick={() => void removeReview(r.id)} className="h-8 px-3 rounded-lg console-badge-error inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50">
+                        {busyKey === `review:${r.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />} Remove
                       </button>
                     </div>
                   ))}
@@ -3130,7 +3221,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {visitLogs.slice(0, 80).map((log) => (
                         <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">
                               {log.entityId}
                             </span>
                             <span className="text-[#A3A29B]">·</span>
@@ -3160,7 +3251,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {actionAuditLogs.slice(0, 100).map((log) => (
                         <div key={log.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
                           <div className="min-w-0">
-                            <span className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">
                               {log.action}
                             </span>
                             <span className="mx-2 text-[#A3A29B]">·</span>
@@ -3219,7 +3310,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {sysData.migrations.map((m) => (
                         <div key={m.file} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
                           <div>
-                            <div className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">{m.file}</div>
+                            <div className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">{m.file}</div>
                             <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">{m.description}</div>
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#54534E] dark:text-[#D4D4D4]">
@@ -3273,8 +3364,13 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <span>Allow public submissions</span>
                 </label>
               </div>
-              <button type="submit" className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer">
-                Save Global Settings
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-55"
+              >
+                {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
+                {savingSettings ? 'Submitting…' : 'Save Global Settings'}
               </button>
             </form>
           )}
@@ -3337,9 +3433,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold capitalize shrink-0 ${
                                 app.status === 'approved'
-                                  ? 'console-badge-solid'
+                                  ? 'console-badge-verified'
                                   : app.status === 'rejected'
-                                    ? 'console-badge-outline'
+                                    ? 'console-badge-error'
                                     : app.status === 'changes_requested'
                                       ? 'console-badge-accent'
                                       : 'console-badge-soft'
@@ -3395,9 +3491,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                                 <span
                                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold capitalize ${
                                     app.status === 'approved'
-                                      ? 'console-badge-solid'
+                                      ? 'console-badge-verified'
                                       : app.status === 'rejected'
-                                        ? 'console-badge-outline'
+                                        ? 'console-badge-error'
                                         : app.status === 'changes_requested'
                                           ? 'console-badge-accent'
                                           : 'console-badge-soft'
@@ -3610,9 +3706,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <button
                 type="submit"
                 disabled={revokingBusy}
-                className="h-10 px-6 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[13px] font-bold cursor-pointer disabled:opacity-50"
+                className="h-10 px-6 rounded-full bg-[#B91C1C] text-white dark:bg-[#DC2626] dark:text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                {revokingBusy ? 'Revoking…' : 'Revoke Account'}
+                {revokingBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                {revokingBusy ? 'Submitting…' : 'Revoke Account'}
               </button>
             </div>
           </form>
@@ -3698,23 +3795,32 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         }),
                       });
                       setReviewingPartner(null);
-                      await load();
-                      toast(`Partner application marked ${nextStatus.replace(/_/g, ' ')}`, 'success');
+                      await load(true);
+                      toast(
+                        nextStatus === 'approved'
+                          ? `Submitted — ${reviewingPartner.organizationName} approved`
+                          : nextStatus === 'rejected'
+                            ? `Declined — ${reviewingPartner.organizationName} rejected`
+                            : `Submitted — requested more info from ${reviewingPartner.organizationName}`,
+                        nextStatus === 'approved' ? 'success' : nextStatus === 'rejected' ? 'error' : 'info',
+                        '/admin/partners'
+                      );
                     } catch (err) {
-                      toast(err instanceof Error ? err.message : 'Unable to update application', 'error');
+                      toast(err instanceof Error ? err.message : 'Unable to update application', 'error', '/admin/partners');
                     } finally {
                       setPartnerReviewBusy(false);
                     }
                   }}
-                  className={`h-10 rounded-full text-[12px] font-bold cursor-pointer disabled:opacity-50 ${
+                  className={`h-10 rounded-full text-[12px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                     nextStatus === 'approved'
-                      ? 'bg-[#222224] text-white dark:bg-white dark:text-black hover:opacity-90'
+                      ? 'bg-[#15803D] text-white hover:opacity-90'
                       : nextStatus === 'rejected'
-                        ? 'border border-[#222224]/30 dark:border-white/25 text-[#18181A] dark:text-white hover:bg-black/8 dark:hover:bg-white/12'
-                        : 'console-badge-soft'
+                        ? 'border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#DC2626]/16 dark:text-[#F87171] dark:border-[#F87171]/45 hover:opacity-90'
+                        : 'console-badge-accent'
                   }`}
                 >
-                  {nextStatus === 'approved' ? 'Approve' : nextStatus === 'rejected' ? 'Reject' : 'Request Info'}
+                  {partnerReviewBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {partnerReviewBusy ? '…' : nextStatus === 'approved' ? 'Approve' : nextStatus === 'rejected' ? 'Decline' : 'Request Info'}
                 </button>
               ))}
             </div>
@@ -3849,17 +3955,21 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       />
                       <button
                         type="button"
+                        disabled={busyKey === `pub:${inspectingPub.id}:price`}
                         onClick={() => {
                           const val = Number(draft);
                           void updatePub(
                             inspectingPub.id,
                             val <= 0 ? { isFree: true } : { isFree: false, priceUsd: val },
-                            `Updated price for ${inspectingPub.title}`
+                            `Submitted — updated price for ${inspectingPub.title}`,
+                            'success',
+                            'price'
                           );
                         }}
-                        className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer shrink-0"
+                        className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-55"
                       >
-                        Set
+                        {busyKey === `pub:${inspectingPub.id}:price` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {busyKey === `pub:${inspectingPub.id}:price` ? '…' : 'Set'}
                       </button>
                     </div>
                   </div>
@@ -3871,7 +3981,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         void updatePub(
                           inspectingPub.id,
                           { featuredRank: val === 'none' ? null : Number(val) },
-                          `Updated hero slot for ${inspectingPub.title}`
+                          `Submitted — updated hero slot for ${inspectingPub.title}`,
+                          'success',
+                          'slot'
                         )
                       }
                       options={[
@@ -3892,7 +4004,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#7B7A74] dark:text-[#A3A3A3]">
                     Paystack Payment Gate
                   </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingPub.isFree || inspectingPub.paymentConfirmed ? 'console-badge-solid' : 'console-badge-outline'}`}>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingPub.isFree || inspectingPub.paymentConfirmed ? 'console-badge-verified' : 'console-badge-error'}`}>
                     {inspectingPub.isFree ? 'Free Edition' : inspectingPub.paymentConfirmed ? 'Confirmed' : 'Unconfirmed'}
                   </span>
                 </div>
@@ -3907,6 +4019,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     />
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:pay`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
@@ -3915,12 +4028,17 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             paymentReference: payRef.trim() || undefined,
                           },
                           !inspectingPub.paymentConfirmed
-                            ? `Payment confirmed for ${inspectingPub.title}`
-                            : `Payment confirmation removed for ${inspectingPub.title}`
+                            ? `Submitted — payment confirmed for ${inspectingPub.title}`
+                            : `Declined — payment revoked for ${inspectingPub.title}`,
+                          !inspectingPub.paymentConfirmed ? 'success' : 'error',
+                          'pay'
                         )
                       }
-                      className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 cursor-pointer"
+                      className={`h-10 px-4 rounded-xl text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-55 ${
+                        inspectingPub.paymentConfirmed ? 'console-badge-error' : 'bg-[#15803D] text-white'
+                      }`}
                     >
+                      {busyKey === `pub:${inspectingPub.id}:pay` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       {inspectingPub.paymentConfirmed ? 'Revoke' : 'Confirm Paid'}
                     </button>
                   </div>
@@ -3937,7 +4055,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   value={noteDraft}
                   onChange={(e) => setModNoteDrafts((m) => ({ ...m, [inspectingPub.id]: e.target.value }))}
                   placeholder="Optional editorial feedback or policy memo..."
-                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/16 bg-white dark:bg-white/[0.06] text-[13px] text-[#18181A] dark:text-white"
+                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/16 bg-white dark:bg-white/[0.06] text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#F4B49C]"
                 />
               </div>
 
@@ -3947,51 +4065,63 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   {inspectingPub.status !== 'published' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:publish`}
                       title={blockedFromPublish ? 'Confirm payment before publishing this paid edition' : 'Publish live'}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
                           { status: 'published', moderationNote: noteDraft.trim() || undefined },
-                          `${inspectingPub.title} published`
+                          `Submitted — ${inspectingPub.title} published live`,
+                          'success',
+                          'publish'
                         )
                       }
-                      className={`flex-1 min-w-[130px] h-10 px-4 rounded-full text-[12.5px] font-bold cursor-pointer ${
+                      className={`flex-1 min-w-[130px] h-10 px-4 rounded-full text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55 ${
                         blockedFromPublish
                           ? 'bg-[#E2E1DC] text-[#7B7A74] dark:bg-white/10 dark:text-white/50'
-                          : 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                          : 'bg-[#15803D] text-white'
                       }`}
                     >
-                      Publish Live
+                      {busyKey === `pub:${inspectingPub.id}:publish` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busyKey === `pub:${inspectingPub.id}:publish` ? 'Submitting…' : 'Publish Live'}
                     </button>
                   )}
                   {inspectingPub.status === 'published' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:suspend`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
                           { status: 'suspended', moderationNote: noteDraft.trim() || undefined },
-                          `${inspectingPub.title} suspended`
+                          `Declined — ${inspectingPub.title} suspended`,
+                          'error',
+                          'suspend'
                         )
                       }
-                      className="flex-1 min-w-[130px] h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                      className="flex-1 min-w-[130px] h-10 px-4 rounded-full console-badge-error text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
                     >
+                      {busyKey === `pub:${inspectingPub.id}:suspend` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Suspend
                     </button>
                   )}
                   {inspectingPub.status === 'pending_review' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:reject`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
                           { status: 'rejected', moderationNote: noteDraft.trim() || undefined },
-                          `${inspectingPub.title} rejected`
+                          `Declined — ${inspectingPub.title} rejected`,
+                          'error',
+                          'reject'
                         )
                       }
-                      className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                      className="h-10 px-4 rounded-full console-badge-error text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
                     >
-                      Reject
+                      {busyKey === `pub:${inspectingPub.id}:reject` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Decline
                     </button>
                   )}
                 </div>
@@ -4000,6 +4130,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   {inspectingPub.humanAuthenticityStatus !== 'verified_human' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:verify`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
@@ -4008,17 +4139,21 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             copyrightStatus: 'clear',
                             moderationNote: noteDraft.trim() || undefined,
                           },
-                          `${inspectingPub.title} verified as human-authored`
+                          `Submitted — ${inspectingPub.title} verified as human-authored`,
+                          'success',
+                          'verify'
                         )
                       }
-                      className="h-9 px-3.5 rounded-full console-badge-soft text-[11.5px] font-semibold cursor-pointer"
+                      className="h-9 px-3.5 rounded-full console-badge-verified text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-55"
                     >
+                      {busyKey === `pub:${inspectingPub.id}:verify` && <Loader2 className="h-3 w-3 animate-spin" />}
                       Verify Human
                     </button>
                   )}
                   {inspectingPub.humanAuthenticityStatus !== 'rejected_ai' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:ai`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
@@ -4027,17 +4162,21 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             status: 'unpublished',
                             moderationNote: noteDraft.trim() || 'Unpublished: suspected AI-generated work',
                           },
-                          `${inspectingPub.title} rejected for AI policy and unpublished`
+                          `Declined — ${inspectingPub.title} rejected for AI policy`,
+                          'error',
+                          'ai'
                         )
                       }
-                      className="h-9 px-3.5 rounded-full console-badge-outline text-[11.5px] font-semibold cursor-pointer"
+                      className="h-9 px-3.5 rounded-full console-badge-error text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-55"
                     >
+                      {busyKey === `pub:${inspectingPub.id}:ai` && <Loader2 className="h-3 w-3 animate-spin" />}
                       Reject AI
                     </button>
                   )}
                   {inspectingPub.copyrightStatus !== 'struck' && (
                     <button
                       type="button"
+                      disabled={busyKey === `pub:${inspectingPub.id}:strike`}
                       onClick={() =>
                         void updatePub(
                           inspectingPub.id,
@@ -4046,11 +4185,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             copyrightNote: noteDraft.trim() || 'Unpublished due to copyright concern',
                             status: 'unpublished',
                           },
-                          `${inspectingPub.title} unpublished for copyright concern`
+                          `Declined — ${inspectingPub.title} struck for copyright`,
+                          'error',
+                          'strike'
                         )
                       }
-                      className="h-9 px-3.5 rounded-full console-badge-outline text-[11.5px] font-semibold cursor-pointer"
+                      className="h-9 px-3.5 rounded-full console-badge-error text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-55"
                     >
+                      {busyKey === `pub:${inspectingPub.id}:strike` && <Loader2 className="h-3 w-3 animate-spin" />}
                       Copyright Strike
                     </button>
                   )}
@@ -4061,10 +4203,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
         })()}
       </ConsoleDrawer>
 
-      {/* User Detail Drawer */}
+      {/* User Detail Drawer (live derived from data.users) */}
       <ConsoleDrawer
         open={Boolean(inspectingUser)}
-        onClose={() => setInspectingUser(null)}
+        onClose={() => setInspectingUserId(null)}
         eyebrow="Account Inspection"
         title={inspectingUser?.name || 'User'}
         subtitle={inspectingUser?.email}
@@ -4085,19 +4227,19 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             <div className="console-card rounded-2xl p-4 space-y-2.5 text-[12.5px]">
               <div className="flex justify-between gap-3">
                 <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Account ID</span>
-                <span className="font-mono-num text-[#18181A] dark:text-white truncate">{inspectingUser.id}</span>
+                <span className="font-mono-num text-[#111111] dark:text-white truncate">{inspectingUser.id}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Preferred Currency</span>
-                <span className="font-mono-num font-bold text-[#18181A] dark:text-white">{inspectingUser.preferredCurrency}</span>
+                <span className="font-mono-num font-bold text-[#111111] dark:text-white">{inspectingUser.preferredCurrency}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Joined</span>
-                <span className="font-mono-num text-[#18181A] dark:text-white">{new Date(inspectingUser.createdAt).toLocaleDateString()}</span>
+                <span className="font-mono-num text-[#111111] dark:text-white">{new Date(inspectingUser.createdAt).toLocaleDateString()}</span>
               </div>
               {inspectingUser.revokedReason && (
                 <div className="pt-2 border-t border-[#E2E1DC] dark:border-white/10">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#7B7A74] dark:text-[#A3A3A3]">Revocation Reason</div>
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#B91C1C] dark:text-[#F87171]">Revocation Reason</div>
                   <p className="text-[12.5px] mt-1">{inspectingUser.revokedReason}</p>
                 </div>
               )}
@@ -4109,11 +4251,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   type="button"
                   onClick={() => {
                     const target = inspectingUser;
-                    setInspectingUser(null);
+                    setInspectingUserId(null);
                     setEditingUser(target);
                     setEditingRoles([...target.roles]);
                   }}
-                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold cursor-pointer"
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold cursor-pointer"
                 >
                   Edit RBAC Roles
                 </button>
@@ -4122,12 +4264,13 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <>
                   <button
                     type="button"
-                    onClick={() => {
-                      void toggleUserStatus(inspectingUser);
-                      setInspectingUser(null);
-                    }}
-                    className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                    disabled={busyKey === `user-status:${inspectingUser.id}`}
+                    onClick={() => void toggleUserStatus(inspectingUser)}
+                    className={`h-10 px-4 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 ${
+                      inspectingUser.status === 'active' ? 'console-badge-error' : 'bg-[#15803D] text-white'
+                    }`}
                   >
+                    {busyKey === `user-status:${inspectingUser.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {inspectingUser.status === 'active' ? 'Suspend' : 'Reactivate'}
                   </button>
                   {inspectingUser.status !== 'revoked' && (
@@ -4135,10 +4278,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       type="button"
                       onClick={() => {
                         const target = inspectingUser;
-                        setInspectingUser(null);
+                        setInspectingUserId(null);
                         openRevokeModal(target);
                       }}
-                      className="h-10 px-4 rounded-full console-badge-outline text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 px-4 rounded-full console-badge-error text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Ban className="h-3.5 w-3.5" /> Revoke
                     </button>
@@ -4150,22 +4293,23 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
         )}
       </ConsoleDrawer>
 
-      {/* Author Detail Drawer */}
+      {/* Author Detail Drawer (live derived from data.authors) */}
       <ConsoleDrawer
         open={Boolean(inspectingAuthor)}
-        onClose={() => setInspectingAuthor(null)}
+        onClose={() => setInspectingAuthorId(null)}
         eyebrow="Author Profile"
         title={inspectingAuthor?.name || 'Author'}
         subtitle={inspectingAuthor?.location}
       >
         {inspectingAuthor && (() => {
           const authorPubs = (data?.publications || []).filter((p) => p.authorId === inspectingAuthor.id || p.authorName === inspectingAuthor.name);
+          const verifying = busyKey === `author-verify:${inspectingAuthor.id}`;
           return (
             <div className="space-y-5">
               <div className="flex items-center gap-4">
                 <AuthorAvatar author={inspectingAuthor} size="lg" ring />
                 <div className="space-y-1 min-w-0">
-                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingAuthor.verified ? 'console-badge-solid' : 'console-badge-outline'}`}>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingAuthor.verified ? 'console-badge-verified' : 'console-badge-outline'}`}>
                     {inspectingAuthor.verified ? 'Verified Author' : 'Unverified'}
                   </span>
                   <div className="text-[12.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
@@ -4182,10 +4326,16 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
               <button
                 type="button"
+                disabled={verifying}
                 onClick={() => void toggleAuthorVerified(inspectingAuthor)}
-                className="w-full h-10 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold cursor-pointer"
+                className={`w-full h-10 rounded-full text-[12.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 ${
+                  inspectingAuthor.verified
+                    ? 'console-badge-error'
+                    : 'bg-[#15803D] text-white'
+                }`}
               >
-                {inspectingAuthor.verified ? 'Remove Verification Badge' : 'Verify Author Badge'}
+                {verifying && <Loader2 className="h-4 w-4 animate-spin" />}
+                {verifying ? 'Submitting…' : inspectingAuthor.verified ? 'Remove Verification Badge' : 'Verify Author Badge'}
               </button>
 
               <div className="space-y-2.5 pt-2 border-t border-[#E2E1DC] dark:border-white/10">
@@ -4201,10 +4351,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         key={pub.id}
                         type="button"
                         onClick={() => {
-                          setInspectingAuthor(null);
+                          setInspectingAuthorId(null);
                           setInspectingPubId(pub.id);
                         }}
-                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl console-card hover:border-[#6C86C2] dark:hover:border-white/35 text-left cursor-pointer transition"
+                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl console-card hover:border-[#F4B49C] dark:hover:border-[#F4B49C] text-left cursor-pointer transition"
                       >
                         <div className="w-10 shrink-0 rounded-lg overflow-hidden border border-[#E2E1DC] dark:border-white/15">
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />

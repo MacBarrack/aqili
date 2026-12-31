@@ -3,6 +3,7 @@ import {
   BadgeCheck,
   CheckCircle2,
   ExternalLink,
+  Loader2,
   Megaphone,
   Pause,
   Play,
@@ -24,14 +25,14 @@ import { ConsoleCollapsibleSection, ConsoleDrawer, FolderCard } from './ConsoleS
 interface AdminMonetizationPanelProps {
   applications: MonetizationApplication[];
   onRefresh: () => Promise<void>;
-  toast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  toast: (msg: string, type?: 'success' | 'error' | 'info', targetPath?: string) => void;
 }
 
 const MONETIZATION_STATUS_STYLE: Record<MonetizationApplication['status'], string> = {
-  verified: 'console-badge-solid',
+  verified: 'console-badge-verified',
   pending_review: 'console-badge-accent',
   needs_info: 'console-badge-soft',
-  rejected: 'console-badge-outline',
+  rejected: 'console-badge-error',
 };
 
 export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
@@ -52,7 +53,8 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
         'status' | 'identityVerified' | 'taxVerified' | 'payoutVerified' | 'originalWorkVerified' | 'reviewNote'
       >
     >,
-    successMsg: string
+    successMsg: string,
+    tone: 'success' | 'error' | 'info' = 'success'
   ) => {
     setBusyId(id);
     try {
@@ -61,9 +63,9 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
         body: JSON.stringify(payload),
       });
       await onRefresh();
-      toast(successMsg, 'success');
+      toast(successMsg, tone, '/admin/monetization');
     } catch (err) {
-      toast((err as Error).message || 'Could not update verification', 'error');
+      toast((err as Error).message || 'Could not update verification', 'error', '/admin/monetization');
     } finally {
       setBusyId(null);
     }
@@ -122,7 +124,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
         <FolderCard tint="amber" title="Pending Review" value={counts.pending_review} meta="Awaiting checks" onClick={() => setStatusFilter('pending_review')} />
         <FolderCard tint="mint" title="Verified Writers" value={counts.verified} meta="Eligible for payouts" onClick={() => setStatusFilter('verified')} />
         <FolderCard tint="peach" title="Needs Info" value={counts.needs_info} meta="Returned to writer" onClick={() => setStatusFilter('needs_info')} />
-        <FolderCard tint="lavender" title="Rejected" value={counts.rejected} meta="Failed compliance" onClick={() => setStatusFilter('rejected')} />
+        <FolderCard tint="rose" title="Rejected" value={counts.rejected} meta="Failed compliance" onClick={() => setStatusFilter('rejected')} />
       </div>
 
       {filteredApps.length === 0 ? (
@@ -207,7 +209,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                               key={idx}
                               className={`h-2 w-5 rounded-full ${
                                 ok
-                                  ? 'bg-[#222224] dark:bg-white'
+                                  ? 'bg-[#16A34A] dark:bg-[#4ADE80]'
                                   : 'bg-[#D8D6CF] dark:bg-white/15'
                               }`}
                             />
@@ -327,7 +329,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     href={toSafeExternalUrl(activeApp.portfolioUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#3B538A] dark:text-white pt-1 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] pt-1 hover:underline"
                   >
                     Open Writer Portfolio <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -351,10 +353,10 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                           `${gate.label} marked ${!gate.checked ? 'verified' : 'unverified'}`
                         )
                       }
-                      className={`text-left rounded-2xl p-3.5 border transition cursor-pointer ${
+                      className={`text-left rounded-2xl p-3.5 border transition cursor-pointer disabled:opacity-60 ${
                         gate.checked
-                          ? 'bg-[#222224] text-white border-[#222224] dark:bg-white dark:text-black dark:border-white'
-                          : 'bg-[#F0EFEA] text-[#18181A] border-[#DCDAD2] dark:bg-white/5 dark:text-white dark:border-white/15 hover:border-[#6C86C2] dark:hover:border-white/40'
+                          ? 'bg-[#ECFDF3] text-[#15803D] border-[#86EFAC] dark:bg-[#16A34A]/18 dark:text-[#4ADE80] dark:border-[#4ADE80]/45'
+                          : 'bg-[#F4F2EE] text-[#111111] border-[#DCDAD2] dark:bg-white/5 dark:text-white dark:border-white/15 hover:border-[#F4B49C] dark:hover:border-[#F4B49C]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -383,7 +385,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                   value={noteValue}
                   onChange={(e) => setNotes((prev) => ({ ...prev, [activeApp.id]: e.target.value }))}
                   placeholder="Optional guidance shown to the writer if Needs Info or Rejected..."
-                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/6 text-[13px] text-[#18181A] dark:text-white focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/50"
+                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#F4B49C] dark:focus:border-[#F4B49C]"
                 />
               </div>
 
@@ -395,16 +397,18 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     void patchApplication(
                       activeApp.id,
                       { status: 'verified', reviewNote: noteValue.trim() || undefined },
-                      `${activeApp.legalFullName} verified for monetization`
+                      `Submitted — ${activeApp.legalFullName} verified for monetization`,
+                      'success'
                     )
                   }
                   className={`flex-1 min-w-[160px] h-10 px-4 rounded-full text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 transition ${
                     allGatesPassed
-                      ? 'bg-[#222224] text-white dark:bg-white dark:text-black cursor-pointer hover:opacity-90'
+                      ? 'bg-[#15803D] text-white dark:bg-[#16A34A] dark:text-white cursor-pointer hover:opacity-90'
                       : 'bg-[#E2E1DC] text-[#8A8982] dark:bg-white/10 dark:text-white/40 cursor-not-allowed'
                   }`}
                 >
-                  <BadgeCheck className="h-4 w-4" /> Approve Verified
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+                  {busy ? 'Submitting…' : 'Approve Verified'}
                 </button>
                 <button
                   type="button"
@@ -413,12 +417,13 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     void patchApplication(
                       activeApp.id,
                       { status: 'needs_info', reviewNote: noteValue.trim() || 'Additional verification documents requested.' },
-                      `Requested more info from ${activeApp.legalFullName}`
+                      `Submitted — requested more info from ${activeApp.legalFullName}`,
+                      'info'
                     )
                   }
-                  className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  className="h-10 px-4 rounded-full border border-[#F4B49C] bg-[#FDF1EB] text-[#111111] dark:bg-[#F4B49C]/14 dark:text-[#F4B49C] dark:border-[#F4B49C]/45 text-[12.5px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-60"
                 >
-                  Needs Info
+                  {busy ? 'Submitting…' : 'Needs Info'}
                 </button>
                 <button
                   type="button"
@@ -427,12 +432,14 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     void patchApplication(
                       activeApp.id,
                       { status: 'rejected', reviewNote: noteValue.trim() || 'Did not meet verification requirements.' },
-                      `Rejected monetization for ${activeApp.legalFullName}`
+                      `Declined — monetization rejected for ${activeApp.legalFullName}`,
+                      'error'
                     )
                   }
-                  className="h-10 px-4 rounded-full border border-[#222224]/30 dark:border-white/25 text-[#18181A] dark:text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-black/8 dark:hover:bg-white/12"
+                  className="h-10 px-4 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#DC2626]/16 dark:text-[#F87171] dark:border-[#F87171]/45 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
                 >
-                  <XCircle className="h-3.5 w-3.5" /> Reject
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                  {busy ? 'Submitting…' : 'Decline'}
                 </button>
               </div>
             </div>
@@ -448,15 +455,15 @@ interface AdminAdsPanelProps {
   adPlans: AdPricingPlan[];
   adCampaigns: AdCampaign[];
   onRefresh: () => Promise<void>;
-  toast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  toast: (msg: string, type?: 'success' | 'error' | 'info', targetPath?: string) => void;
 }
 
 const CAMPAIGN_STATUS_STYLE: Record<AdCampaign['status'], string> = {
-  active: 'console-badge-solid',
+  active: 'console-badge-verified',
   pending_review: 'console-badge-accent',
   paused: 'console-badge-soft',
-  rejected: 'console-badge-outline',
-  completed: 'console-badge-soft',
+  rejected: 'console-badge-error',
+  completed: 'console-badge-verified',
 };
 
 export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
@@ -504,9 +511,9 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
         }),
       });
       await onRefresh();
-      toast('Advertising settings updated', 'success');
+      toast('Submitted — advertising settings saved', 'success', '/admin/ads');
     } catch (err) {
-      toast((err as Error).message || 'Could not save settings', 'error');
+      toast((err as Error).message || 'Could not save settings', 'error', '/admin/ads');
     } finally {
       setSavingSettings(false);
     }
@@ -526,9 +533,9 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
         }),
       });
       await onRefresh();
-      toast(`Updated pricing for ${plan.name}`, 'success');
+      toast(`Submitted — updated pricing for ${plan.name}`, 'success', '/admin/ads');
     } catch (err) {
-      toast((err as Error).message || 'Could not update ad plan', 'error');
+      toast((err as Error).message || 'Could not update ad plan', 'error', '/admin/ads');
     } finally {
       setBusyId(null);
     }
@@ -537,7 +544,8 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
   const updateCampaign = async (
     id: string,
     status: AdCampaign['status'],
-    label: string
+    label: string,
+    tone: 'success' | 'error' | 'info' = 'success'
   ) => {
     setBusyId(id);
     try {
@@ -546,9 +554,9 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
         body: JSON.stringify({ status }),
       });
       await onRefresh();
-      toast(label, 'success');
+      toast(label, tone, '/admin/ads');
     } catch (err) {
-      toast((err as Error).message || 'Could not update campaign', 'error');
+      toast((err as Error).message || 'Could not update campaign', 'error', '/admin/ads');
     } finally {
       setBusyId(null);
     }
@@ -647,9 +655,10 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
               type="button"
               disabled={savingSettings}
               onClick={() => void saveAdSettings()}
-              className="h-10 px-5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold cursor-pointer hover:opacity-90"
+              className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
             >
-              {savingSettings ? 'Saving…' : 'Save Ad Settings'}
+              {savingSettings && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {savingSettings ? 'Submitting…' : 'Save Ad Settings'}
             </button>
           </div>
 
@@ -661,8 +670,8 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Megaphone className="h-4 w-4 text-[#6C86C2] dark:text-white shrink-0" />
-                        <h3 className="text-[14.5px] font-bold text-[#18181A] dark:text-white truncate">{plan.name}</h3>
+                        <Megaphone className="h-4 w-4 text-[#D88B6D] dark:text-[#F4B49C] shrink-0" />
+                        <h3 className="text-[14.5px] font-bold text-[#111111] dark:text-white truncate">{plan.name}</h3>
                       </div>
                       <p className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">
                         {plan.placement} · {plan.description}
@@ -719,9 +728,10 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                       type="button"
                       disabled={busyId === plan.id}
                       onClick={() => void savePlan(plan)}
-                      className="h-8 px-4 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11.5px] font-bold cursor-pointer hover:opacity-90"
+                      className="h-8 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
                     >
-                      {busyId === plan.id ? 'Saving…' : 'Save Rate'}
+                      {busyId === plan.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {busyId === plan.id ? 'Submitting…' : 'Save Rate'}
                     </button>
                   </div>
                 </div>
@@ -888,7 +898,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   href={toSafeExternalUrl(activeCampaign.targetUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#3B538A] dark:text-white pt-1 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] pt-1 hover:underline"
                 >
                   Open Destination URL <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -901,11 +911,17 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   type="button"
                   disabled={busyId === activeCampaign.id}
                   onClick={() =>
-                    void updateCampaign(activeCampaign.id, 'active', `${activeCampaign.companyName} campaign activated`)
+                    void updateCampaign(
+                      activeCampaign.id,
+                      'active',
+                      `Submitted — ${activeCampaign.companyName} campaign approved live`,
+                      'success'
+                    )
                   }
-                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#15803D] text-white dark:bg-[#16A34A] dark:text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
                 >
-                  <Play className="h-3.5 w-3.5" /> Approve Live
+                  {busyId === activeCampaign.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  {busyId === activeCampaign.id ? 'Submitting…' : 'Approve Live'}
                 </button>
               )}
               {activeCampaign.status === 'active' && (
@@ -913,11 +929,17 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   type="button"
                   disabled={busyId === activeCampaign.id}
                   onClick={() =>
-                    void updateCampaign(activeCampaign.id, 'paused', `${activeCampaign.companyName} campaign paused`)
+                    void updateCampaign(
+                      activeCampaign.id,
+                      'paused',
+                      `Submitted — ${activeCampaign.companyName} campaign paused`,
+                      'info'
+                    )
                   }
-                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full border border-[#F4B49C] bg-[#FDF1EB] text-[#111111] dark:bg-[#F4B49C]/14 dark:text-[#F4B49C] dark:border-[#F4B49C]/45 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Pause className="h-3.5 w-3.5" /> Pause Campaign
+                  {busyId === activeCampaign.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pause className="h-3.5 w-3.5" />}
+                  {busyId === activeCampaign.id ? 'Submitting…' : 'Pause Campaign'}
                 </button>
               )}
               {activeCampaign.status !== 'rejected' && (
@@ -925,11 +947,17 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   type="button"
                   disabled={busyId === activeCampaign.id}
                   onClick={() =>
-                    void updateCampaign(activeCampaign.id, 'rejected', `${activeCampaign.companyName} campaign rejected`)
+                    void updateCampaign(
+                      activeCampaign.id,
+                      'rejected',
+                      `Declined — ${activeCampaign.companyName} campaign rejected`,
+                      'error'
+                    )
                   }
-                  className="h-10 px-4 rounded-full border border-[#222224]/30 dark:border-white/25 text-[12.5px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                  className="h-10 px-4 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C] dark:bg-[#DC2626]/16 dark:text-[#F87171] dark:border-[#F87171]/45 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
                 >
-                  Reject
+                  {busyId === activeCampaign.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {busyId === activeCampaign.id ? 'Submitting…' : 'Decline'}
                 </button>
               )}
             </div>

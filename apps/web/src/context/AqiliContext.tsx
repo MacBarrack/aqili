@@ -40,6 +40,17 @@ interface ToastItem {
   id: string;
   message: string;
   tone: 'info' | 'success' | 'error';
+  createdAt: string;
+  targetPath?: string;
+}
+
+export interface ConsoleAlertItem {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'error';
+  createdAt: string;
+  read: boolean;
+  targetPath?: string;
 }
 
 interface LibraryState {
@@ -120,8 +131,12 @@ interface AqiliContextValue {
   setMenuDrawerOpen: (v: boolean) => void;
   searchOverlayOpen: boolean;
   setSearchOverlayOpen: (v: boolean) => void;
-  toast: (message: string, tone?: ToastItem['tone']) => void;
+  toast: (message: string, tone?: ToastItem['tone'], targetPath?: string) => void;
   toasts: ToastItem[];
+  consoleAlerts: ConsoleAlertItem[];
+  unreadConsoleAlertsCount: number;
+  markConsoleAlertsRead: () => void;
+  clearConsoleAlerts: () => void;
 }
 
 const DEFAULT_SETTINGS: PlatformSettings = {
@@ -181,6 +196,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
   const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [consoleAlerts, setConsoleAlerts] = useState<ConsoleAlertItem[]>([]);
 
   const [audio, setAudio] = useState<AudioPlayerState>({
     publication: null,
@@ -369,13 +385,25 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     setActiveAuthorProfile(null);
   }, []);
 
-  const toast = useCallback((message: string, tone: ToastItem['tone'] = 'info') => {
+  const toast = useCallback((message: string, tone: ToastItem['tone'] = 'info', targetPath?: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    const createdAt = new Date().toISOString();
+    setToasts((prev) => [...prev.slice(-2), { id, message, tone, createdAt, targetPath }]);
+    setConsoleAlerts((prev) => [{ id, message, tone, createdAt, read: false, targetPath }, ...prev].slice(0, 30));
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, 3400);
   }, []);
+
+  const markConsoleAlertsRead = useCallback(() => {
+    setConsoleAlerts((prev) => prev.map((a) => (a.read ? a : { ...a, read: true })));
+  }, []);
+
+  const clearConsoleAlerts = useCallback(() => {
+    setConsoleAlerts([]);
+  }, []);
+
+  const unreadConsoleAlertsCount = consoleAlerts.filter((a) => !a.read).length;
 
   const toggleTheme = useCallback(() => {
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
@@ -1051,6 +1079,10 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
         setSearchOverlayOpen,
         toast,
         toasts,
+        consoleAlerts,
+        unreadConsoleAlertsCount,
+        markConsoleAlertsRead,
+        clearConsoleAlerts,
       }}
     >
       {children}
