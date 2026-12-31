@@ -209,6 +209,7 @@ export default function ProfileScreen() {
 
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
               {[
+                { label: 'Streaks', icon: 'flame-outline' as const, route: '/streaks' as const },
                 { label: 'Awards', icon: 'trophy-outline' as const, route: '/awards' as const },
                 { label: 'Advertise', icon: 'megaphone-outline' as const, route: '/advertise' as const },
                 { label: 'Support', icon: 'help-buoy-outline' as const, route: '/support' as const },
@@ -220,7 +221,7 @@ export default function ProfileScreen() {
                   style={{ flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 3 }}
                 >
                   <Ionicons name={item.icon} size={16} color={colors.accent} />
-                  <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '700' }}>{item.label}</Text>
+                  <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>{item.label}</Text>
                 </Pressable>
               ))}
             </View>

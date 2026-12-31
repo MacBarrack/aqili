@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DeviceEventEmitter } from 'react-native';
-import { apiRequest, isApiConfigured, setAuthToken, type ReaderUser } from '../lib/api';
+import { ApiError, apiRequest, isApiConfigured, setAuthToken, type ReaderUser } from '../lib/api';
 
 type ReaderAuthValue = {
   user: ReaderUser | null;
@@ -27,8 +27,10 @@ export function ReaderAuthProvider({ children }: { children: ReactNode }) {
       try {
         const result = await apiRequest<{ user: ReaderUser }>('/auth/me');
         setUser(result.user);
-      } catch {
-        setUser(null);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          setUser(null);
+        }
       } finally {
         setReady(true);
       }

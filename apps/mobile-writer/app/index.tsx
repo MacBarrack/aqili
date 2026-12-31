@@ -89,6 +89,8 @@ export default function WriterDashboard() {
             <Text style={{ color: colors.textMuted, marginBottom: 18 }}>{dashboard.metrics.totalPublications} total works · {dashboard.metrics.totalAcquisitions} acquisitions · {dashboard.metrics.totalListeningHours} listening hours</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 22 }}>
               {([
+                { label: "Streaks & Badges", route: "/streaks", icon: "flame-outline" },
+                { label: "Audience", route: "/audience", icon: "people-outline" },
                 { label: "Publications", route: "/publications", icon: "book-outline" },
                 { label: "Analytics", route: "/analytics", icon: "bar-chart-outline" },
                 { label: "Earnings", route: "/earnings", icon: "wallet-outline" },

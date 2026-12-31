@@ -18,8 +18,10 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Crown,
   ExternalLink,
   FileText,
+  Flame,
   Headphones,
   LayoutDashboard,
   MessageSquare,
@@ -37,6 +39,7 @@ import {
   Trash2,
   Upload,
   UserCircle,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -55,7 +58,11 @@ import {
   type PurchaseRecord,
   type Review,
   type SubscriptionRecord,
+  type TopReaderInfo,
+  type WriterFollowerInfo,
 } from '@shared/types';
+import { GamificationPanel, StreakMiniWidget } from '../components/GamificationPanel.tsx';
+import { WriterStudioComposer } from '../components/WriterStudioComposer.tsx';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch, getStoredToken, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
@@ -117,6 +124,8 @@ interface WriterDashboardData {
   payouts: PayoutRequest[];
   reviews: Review[];
   subscription?: SubscriptionRecord;
+  followers?: WriterFollowerInfo[];
+  topReaders?: TopReaderInfo[];
 }
 
 interface DraftChapter {
@@ -137,10 +146,10 @@ const BANNER_GRADIENTS = [
   'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
 ];
 
-const FAV_COLORS = ['#4B5E99', '#7D63B0', '#2F7D63'];
+const FAV_COLORS = ['#111111', '#D88B6D', '#525252'];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/45';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]';
 
 function formatPaymentLabel(method: string): string {
   switch (method) {
@@ -206,7 +215,7 @@ function PrivateWriterSignIn() {
       <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
         <div
           className="h-24 p-6 flex items-start justify-between"
-          style={{ background: 'linear-gradient(135deg, #1b2845 0%, #4a4e7a 56%, #cf6a50 100%)' }}
+          style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #F4B49C 100%)' }}
         >
           <AqiliLogo variant="full" size="sm" />
           <button
@@ -1025,23 +1034,25 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/writer' },
+    { key: 'streaks', label: 'Streaks & Badges', icon: Flame, to: '/writer/streaks' },
     {
       key: 'group-catalog',
-      label: 'Catalog & Growth',
+      label: 'Studio & Catalog',
       icon: BookOpen,
       to: '/writer/books',
       children: [
         { key: 'books', label: 'My Publications', icon: BookOpen, to: '/writer/books' },
-        { key: 'publish', label: 'Publish New', icon: Plus, to: '/writer/publish' },
+        { key: 'publish', label: 'Writer Studio', icon: Plus, to: '/writer/publish' },
         { key: 'offers', label: 'Offers', icon: Tag, to: '/writer/offers' },
       ],
     },
     {
       key: 'group-audience',
       label: 'Audience & Reviews',
-      icon: BarChart3,
-      to: '/writer/analytics',
+      icon: Users,
+      to: '/writer/audience',
       children: [
+        { key: 'audience', label: 'Followers & Top Readers', icon: Users, to: '/writer/audience' },
         { key: 'analytics', label: 'Analytics', icon: BarChart3, to: '/writer/analytics' },
         { key: 'reviews', label: 'Reviews', icon: MessageSquare, to: '/writer/reviews' },
       ],
@@ -1147,13 +1158,20 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div>
                   <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
-                    Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{writerFirstName}</span>
+                    Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{writerFirstName}</span>
                   </h1>
                   <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
                     Track your readership, royalties, and active releases here.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/writer/publish')}
+                    className="h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Open Studio
+                  </button>
                   <button
                     type="button"
                     onClick={() => setWrappedOpen(true)}
@@ -1175,6 +1193,8 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                   )}
                 </div>
               </div>
+
+              <StreakMiniWidget track="writer" onOpenFull={() => navigate('/writer/streaks')} />
 
               {/* 3-Column Bento Row */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -2244,25 +2264,41 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
           {section === 'reviews' && (
             <div className="space-y-6">
-              <h1 className="text-[26px] font-bold tracking-tight">Reader Reviews ({data.reviews.length})</h1>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <p className="text-[12px] font-semibold text-[#D88B6D] dark:text-[#F4B49C]">Feedback on Your Work</p>
+                  <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight mt-0.5">
+                    Reader Reviews ({data.reviews.length})
+                  </h1>
+                </div>
+                <div className="text-[13px] font-mono-num text-[#55534E] dark:text-[#B5B5B5]">
+                  Avg Rating: <strong className="text-[#111111] dark:text-white">{data.metrics.avgRating.toFixed(1)}</strong> / 5.0
+                </div>
+              </div>
               <div className="space-y-3">
                 {data.reviews.length === 0 ? (
-                  <div className="rounded-2xl card-tint-neutral p-8 text-[13px] text-[#6C707A] text-center">No reader reviews yet.</div>
+                  <div className="console-card rounded-[24px] p-10 text-[13px] text-[#6E6C66] dark:text-[#A3A3A3] text-center">
+                    No reader reviews yet. Readers can leave reviews directly on any of your published books or audiobooks.
+                  </div>
                 ) : (
-                  data.reviews.map((r, idx) => (
-                    <div key={r.id} className={`rounded-2xl ${idx % 2 === 0 ? 'card-tint-lavender' : 'card-tint-sky'} p-5 space-y-3`}>
+                  data.reviews.map((r) => (
+                    <div key={r.id} className="console-card rounded-[24px] p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                         <span className="font-bold">
-                          {r.userName} · <span className="font-normal text-[#6C707A]">{r.targetTitle}</span>
-                          {r.verifiedPurchase && <span className="ml-2 text-[11px] font-normal text-[#5B5A55] dark:text-[#D4D4D4]">Verified reader</span>}
+                          {r.userName} · <span className="font-normal text-[#6E6C66] dark:text-[#A3A3A3]">{r.targetTitle}</span>
+                          {r.verifiedPurchase && (
+                            <span className="ml-2 text-[11px] font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                              Verified reader
+                            </span>
+                          )}
                         </span>
-                        <span className="text-[#5B5A55] dark:text-[#D4D4D4]">{'★'.repeat(r.rating)}</span>
+                        <span className="text-[#D88B6D] dark:text-[#F4B49C] tracking-wider">{'★'.repeat(r.rating)}</span>
                       </div>
-                      {r.title && <div className="text-[14px] font-semibold">{r.title}</div>}
-                      <p className="text-[14px] text-[#52525B] dark:text-[#C0BAC2]">{r.body}</p>
+                      {r.title && <div className="text-[14.5px] font-bold">{r.title}</div>}
+                      <p className="text-[13.5px] text-[#4A4844] dark:text-[#C5C3BE] leading-relaxed">{r.body}</p>
                       {r.authorReply ? (
-                        <div className="rounded-xl p-3 bg-white/70 dark:bg-black/25 border border-black/8 dark:border-white/10 text-[13px]">
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B5A55] dark:text-[#D4D4D4]">
+                        <div className="rounded-xl p-3.5 bg-[#FDF1EB] dark:bg-white/[0.06] border border-[#F4B49C]/50 dark:border-white/12 text-[13px]">
+                          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#8C4A32] dark:text-[#F4B49C]">
                             Your Reply {r.authorReplyAt && `· ${new Date(r.authorReplyAt).toLocaleDateString()}`}
                           </div>
                           <p className="mt-1">{r.authorReply}</p>
@@ -2280,9 +2316,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             type="button"
                             disabled={replyingId === r.id || !(replyDrafts[r.id] || '').trim()}
                             onClick={() => void handleReplySubmit(r.id)}
-                            className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 disabled:opacity-40 cursor-pointer"
+                            className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-bold shrink-0 disabled:opacity-40 cursor-pointer"
                           >
-                            {replyingId === r.id ? 'Posting...' : 'Post Reply'}
+                            {replyingId === r.id ? 'Submitting…' : 'Post Reply'}
                           </button>
                         </div>
                       )}

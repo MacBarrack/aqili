@@ -489,10 +489,10 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .console-rail {
-  background-color: #111111;
-  color: rgba(255, 255, 255, 0.78);
-  border: 1px solid #222222;
-  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.42);
+  background-color: #ffffff;
+  color: #3f3d39;
+  border: 1px solid #e6e4df;
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.1);
 }
 
 .dark .console-rail {
@@ -509,7 +509,7 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .console-rail-active {
   background-color: #f4b49c;
   color: #111111;
-  box-shadow: 0 4px 14px rgba(244, 180, 156, 0.35);
+  box-shadow: 0 4px 12px rgba(244, 180, 156, 0.38);
 }
 
 .dark .console-rail-active {
@@ -561,10 +561,10 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .console-popover {
-  background-color: #111111;
-  color: #ffffff;
-  border: 1px solid #262626;
-  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.48);
+  background-color: #ffffff;
+  color: #111111;
+  border: 1px solid #e6e4df;
+  box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.18);
 }
 
 .dark .console-popover {

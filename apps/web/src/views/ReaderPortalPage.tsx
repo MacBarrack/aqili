@@ -6,6 +6,7 @@ import {
   BookOpen,
   Bookmark,
   ExternalLink,
+  Flame,
   Headphones,
   Heart,
   HelpCircle,
@@ -34,6 +35,7 @@ import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AqiliWrappedModal } from '../components/AqiliWrappedModal.tsx';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
+import { GamificationPanel, StreakMiniWidget } from '../components/GamificationPanel.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import { PasswordInput } from '../components/PasswordInput.tsx';
 import {
@@ -57,10 +59,10 @@ const BANNER_GRADIENTS = [
   'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
 ];
 
-const FAV_COLORS = ['#4B5E99', '#7D63B0', '#2F7D63'];
+const FAV_COLORS = ['#111111', '#D88B6D', '#525252'];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/45';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]';
 
 function formatPaymentLabel(method: string): string {
   switch (method) {
@@ -236,7 +238,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
         <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
           <div
             className="h-24 p-6 flex items-start justify-between"
-            style={{ background: 'linear-gradient(135deg, #1d3557 0%, #457b9d 58%, #f4b49c 100%)' }}
+            style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #F4B49C 100%)' }}
           >
             <AqiliLogo variant="full" size="sm" />
             <button
@@ -323,6 +325,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
 
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutGrid, to: '/reader' },
+    { key: 'streaks', label: 'Streaks & Badges', icon: Flame, to: '/reader/streaks' },
     {
       key: 'group-library',
       label: 'Library',
@@ -527,7 +530,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
             <div>
               <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
-                Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{readerFirstName}</span>
+                Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{readerFirstName}</span>
               </h1>
               <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
                 Pick up where you left off across ebooks, audio, and notes.
@@ -562,6 +565,8 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
               )}
             </div>
           </div>
+
+          <StreakMiniWidget track="reader" onOpenFull={() => navigate('/reader/streaks')} />
 
           {/* 3-Column Bento Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -1175,6 +1180,8 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           </button>
         </form>
       )}
+
+      {section === 'streaks' && <GamificationPanel defaultTrack="reader" />}
 
       {(section === 'settings' || section === 'billing') && (
         <AccountSettingsPanel

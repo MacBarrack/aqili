@@ -42,8 +42,18 @@ export function isApiConfigured(): boolean {
   return getApiBaseUrl() !== null;
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function resolveAssetUrl(assetUrl: string | undefined): string | undefined {
   if (!assetUrl) return undefined;
+  if (/^data:image\/(webp|jpeg|png);base64,/i.test(assetUrl)) return assetUrl;
   try {
     const parsed = new URL(assetUrl);
     return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : undefined;
@@ -66,7 +76,7 @@ export async function setAuthToken(token: string | null): Promise<void> {
 
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl) throw new Error('Configure EXPO_PUBLIC_AQILI_API_URL with the reachable AQILI API HTTPS origin.');
+  if (!baseUrl) throw new ApiError('Configure EXPO_PUBLIC_AQILI_API_URL with the reachable AQILI API HTTPS origin.', 0);
 
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -83,15 +93,17 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
   }
 
   if (!response.ok) {
-    if (response.status === 401) {
-      await setAuthToken(null);
-      DeviceEventEmitter.emit('aqili-reader-auth-expired');
+    if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
+        await setAuthToken(null);
+        DeviceEventEmitter.emit('aqili-reader-auth-expired');
+      }
     }
     const message =
       typeof payload === 'object' && payload !== null && 'error' in payload && typeof payload.error === 'string'
         ? payload.error
         : `AQILI API request failed (${response.status}).`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   return payload as T;
 }

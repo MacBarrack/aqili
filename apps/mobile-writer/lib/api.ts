@@ -46,10 +46,19 @@ export async function setAuthToken(token: string | null): Promise<void> {
   else await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
-    throw new Error('Configure EXPO_PUBLIC_AQILI_API_URL with the reachable AQILI API HTTPS origin.');
+    throw new ApiError('Configure EXPO_PUBLIC_AQILI_API_URL with the reachable AQILI API HTTPS origin.', 0);
   }
 
   const headers = new Headers(options.headers);
@@ -78,7 +87,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
       typeof payload === 'object' && payload !== null && 'error' in payload && typeof payload.error === 'string'
         ? payload.error
         : `AQILI API request failed (${response.status}).`;
-    throw new Error(errorMessage);
+    throw new ApiError(errorMessage, response.status);
   }
 
   return payload as T;

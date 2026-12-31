@@ -218,10 +218,34 @@ export function EbookReader() {
           </form>
         )}
 
-        <article className="mx-auto max-w-[68ch] px-6 md:px-10 py-14 font-serif-read">
-          <p className="text-[12px] font-sans uppercase tracking-[0.12em] opacity-55 mb-2">
-            {activeReaderPub.authorName}
-          </p>
+        <article
+          className="mx-auto max-w-[68ch] px-6 md:px-10 py-14"
+          style={{
+            fontFamily: (() => {
+              const fam = ch?.styleMeta?.fontFamily || activeReaderPub.bookTypography?.fontFamily || 'serif';
+              if (fam === 'sans') return "'Plus Jakarta Sans', system-ui, sans-serif";
+              if (fam === 'georgia') return 'Georgia, Cambria, serif';
+              if (fam === 'playfair') return "'Playfair Display', Georgia, serif";
+              if (fam === 'mono') return "'JetBrains Mono', ui-monospace, monospace";
+              return "'Source Serif 4', Georgia, serif";
+            })(),
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <p className="text-[12px] font-sans uppercase tracking-[0.12em] opacity-55">
+              {activeReaderPub.authorName}
+            </p>
+            {activeReaderPub.pdfUrl && hasFull && (
+              <a
+                href={activeReaderPub.pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-sans text-[11.5px] font-semibold underline opacity-80 hover:opacity-100"
+              >
+                Open Full PDF {activeReaderPub.pdfFileName ? `(${activeReaderPub.pdfFileName})` : ''}
+              </a>
+            )}
+          </div>
           <h2 className="text-[28px] md:text-[34px] font-semibold leading-tight mb-8">
             {ch?.title}
           </h2>
@@ -237,13 +261,24 @@ export function EbookReader() {
                   closeReader();
                   navigate(`/books/${activeReaderPub.slug}`);
                 }}
-                className="h-10 px-6 bg-[#CF432E] text-white text-[13px] font-semibold cursor-pointer"
+                className="h-10 px-6 bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[13px] font-semibold rounded-full cursor-pointer"
               >
                 Unlock full edition
               </button>
             </div>
           ) : (
-            <div className="space-y-6" style={{ fontSize: `${fontSize}px`, lineHeight: 1.78 }}>
+            <div
+              className="space-y-6"
+              style={{
+                fontSize: `${fontSize}px`,
+                lineHeight: 1.78,
+                textAlign: ch?.styleMeta?.align || 'left',
+                color:
+                  paperTheme === 'dark'
+                    ? undefined
+                    : ch?.styleMeta?.textColor || activeReaderPub.bookTypography?.textColor || undefined,
+              }}
+            >
               {(ch?.content || '').split('\n\n').map((para, idx) => (
                 <p key={idx}>{para}</p>
               ))}

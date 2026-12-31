@@ -1,5 +1,14 @@
 const TOKEN_KEY = 'aqili_auth_token';
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function getStoredToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -69,7 +78,98 @@ export async function apiFetch<T = unknown>(
       data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
         : `Request failed (${res.status})`;
-    throw new Error(errMsg);
+    throw new ApiError(errMsg, res.status);
   }
   return data as T;
+}
+
+/**
+ * Upload raw binary files (audio tracks, PDFs, manuscripts) with real progress percentage.
+ */
+export function uploadBinaryWithProgress<T = unknown>(
+  endpoint: string,
+  file: File,
+  contentType: string,
+  onProgress?: (pct: number) => void
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/v1${endpoint}`, true);
+    const token = getStoredToken();
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((evt.loaded / evt.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      let json: unknown = null;
+      try {
+        json = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        json = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (onProgress) onProgress(100);
+        resolve(json as T);
+      } else {
+        const errMsg =
+          json && typeof json === 'object' && 'error' in json && typeof (json as { error: unknown }).error === 'string'
+            ? (json as { error: string }).error
+            : `Upload failed (${xhr.status})`;
+        reject(new ApiError(errMsg, xhr.status));
+      }
+    };
+
+    xhr.onerror = () => reject(new ApiError('Network error during upload. Please try again.', 0));
+    xhr.onabort = () => reject(new ApiError('Upload cancelled.', 0));
+    xhr.send(file);
+  });
+}
+
+/**
+ * Client-side cover image optimizer: resizes large photos to crisp 800px max edge
+ * and encodes as lightweight WebP (fallback JPEG) so covers upload fast and render
+ * with zero lag across public catalog cards and mobile feeds.
+ */
+export function compressCoverImage(file: File, maxDimension = 840, quality = 0.82): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+        let out = canvas.toDataURL('image/webp', quality);
+        if (!out.startsWith('data:image/webp')) {
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        // Extra pass if still heavy for serverless inline storage
+        if (out.length > 420_000) {
+          out = canvas.toDataURL('image/jpeg', 0.72);
+        }
+        resolve(out);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
 }

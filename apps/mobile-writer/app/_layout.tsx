@@ -56,6 +56,8 @@ function WriterNavigator() {
       <Tabs.Screen name="reviews" options={{ href: null }} />
       <Tabs.Screen name="monetization" options={{ href: null }} />
       <Tabs.Screen name="subscription" options={{ href: null }} />
+      <Tabs.Screen name="streaks" options={{ href: null }} />
+      <Tabs.Screen name="audience" options={{ href: null }} />
     </Tabs>
   );
 }

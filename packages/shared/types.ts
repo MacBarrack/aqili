@@ -19,6 +19,20 @@ export type PublishingStatus =
   | 'suspended'
   | 'unpublished';
 
+export interface ChapterStyleMeta {
+  fontFamily?: 'serif' | 'sans' | 'georgia' | 'playfair' | 'mono';
+  fontSize?: number; // 14..28
+  textColor?: string;
+  align?: 'left' | 'center' | 'justify';
+}
+
+export interface BookTypography {
+  fontFamily: 'serif' | 'sans' | 'georgia' | 'playfair' | 'mono';
+  fontSize: number;
+  textColor: string;
+  bgColor?: string;
+}
+
 export interface Chapter {
   id: string;
   title: string;
@@ -26,9 +40,13 @@ export interface Chapter {
   durationSec: number; // for audiobook playback
   wordCount: number;
   content: string; // markdown/plain paragraphs for ebook reader
+  contentHtml?: string; // sanitized formatted book prose
+  styleMeta?: ChapterStyleMeta;
   isPreview?: boolean;
   locked?: boolean;
   audioUrl?: string; // uploaded audio file URL (/uploads/audio/... or https://...)
+  audioFileName?: string;
+  waveformPeaks?: number[]; // normalized 0..1 peaks for Spotify-style player
   toneHz?: number; // subtle ambient harmonic pitch for Web Audio player fallback
 }
 
@@ -54,6 +72,9 @@ export interface Publication {
   pages?: number;
   totalDurationSec?: number;
   coverUrl?: string;
+  pdfUrl?: string;
+  pdfFileName?: string;
+  bookTypography?: BookTypography;
   coverTheme: {
     bg: string;
     fg: string;
@@ -581,7 +602,79 @@ export interface PublicUser {
   authorId?: string;
   premium?: boolean;
   premiumEndsAt?: string;
+  activityDates?: string[];
+  claimedMissionIds?: string[];
+  xpBonus?: number;
   createdAt: string;
+}
+
+export interface StreakCalendarDay {
+  date: string; // YYYY-MM-DD
+  count: number;
+  active: boolean;
+  isToday: boolean;
+}
+
+export interface BadgeItem {
+  id: string;
+  track: 'reader' | 'writer';
+  title: string;
+  description: string;
+  tier: 'bronze' | 'silver' | 'gold' | 'platinum';
+  symbol: 'book' | 'flame' | 'crown' | 'headphones' | 'quill' | 'star' | 'library' | 'mic' | 'spark' | 'trophy' | 'compass' | 'heart';
+  unlocked: boolean;
+  progress: number;
+  target: number;
+  unlockedAt?: string;
+}
+
+export interface MissionItem {
+  id: string;
+  track: 'reader' | 'writer';
+  cadence: 'daily' | 'weekly' | 'milestone';
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  xpReward: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export interface GamificationProfile {
+  currentStreak: number;
+  longestStreak: number;
+  totalActiveDays: number;
+  checkedInToday: boolean;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  levelTitle: string;
+  calendarDays: StreakCalendarDay[];
+  readerBadges: BadgeItem[];
+  writerBadges: BadgeItem[];
+  missions: MissionItem[];
+}
+
+export interface WriterFollowerInfo {
+  userId: string;
+  name: string;
+  initials: string;
+  emailMasked: string;
+  followedAt: string;
+  booksOwned: number;
+}
+
+export interface TopReaderInfo {
+  userId: string;
+  name: string;
+  initials: string;
+  emailMasked: string;
+  purchasesCount: number;
+  ownedCount: number;
+  spentUsdCents: number;
+  avgProgressPct: number;
+  lastActivityAt: string;
 }
 
 export interface BootstrapPayload {

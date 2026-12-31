@@ -195,6 +195,8 @@ export default function WriterProfile() {
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
           {[
+            { label: 'Streaks', icon: 'flame-outline' as const, route: '/streaks' as const },
+            { label: 'Audience', icon: 'people-outline' as const, route: '/audience' as const },
             { label: 'Offers', icon: 'pricetag-outline' as const, route: '/offers' as const },
             { label: 'Reviews', icon: 'chatbubbles-outline' as const, route: '/reviews' as const },
             { label: 'Monetization', icon: 'shield-checkmark-outline' as const, route: '/monetization' as const },

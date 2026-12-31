@@ -234,7 +234,6 @@ export function ConsoleShell({
 
   const handleLogout = () => {
     logout();
-    navigate('/');
   };
 
   const handleVisitPublic = () => {
@@ -261,15 +260,15 @@ export function ConsoleShell({
     <div className="flex flex-col h-full gap-3">
       {/* Main Capsule Panel */}
       <div className="console-rail flex-1 rounded-[26px] p-3 flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-2 pb-3 mb-2 border-b border-white/10">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/60 truncate">
+        <div className="flex items-center justify-between px-2 pb-3 mb-2 border-b border-[#ECEAE4] dark:border-white/10">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6C66] dark:text-white/60 truncate">
             {portalLabel}
           </span>
           {isMobile ? (
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="h-7 w-7 rounded-full flex items-center justify-center text-white/75 hover:bg-white/12 cursor-pointer"
+              className="h-7 w-7 rounded-full flex items-center justify-center text-[#55534E] hover:bg-black/[0.06] dark:text-white/75 dark:hover:bg-white/12 cursor-pointer"
               aria-label="Close sidebar"
             >
               <X className="h-4 w-4" />
@@ -278,7 +277,7 @@ export function ConsoleShell({
             <button
               type="button"
               onClick={handleToggleCollapse}
-              className="h-7 w-7 rounded-full flex items-center justify-center text-white/75 hover:bg-white/12 cursor-pointer"
+              className="h-7 w-7 rounded-full flex items-center justify-center text-[#55534E] hover:bg-black/[0.06] dark:text-white/75 dark:hover:bg-white/12 cursor-pointer"
               title="Collapse sidebar to icon rail"
               aria-label="Collapse sidebar"
             >
@@ -305,7 +304,9 @@ export function ConsoleShell({
                     setMobileOpen(false);
                   }}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
-                    active ? 'console-rail-active font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10'
+                    active
+                      ? 'console-rail-active font-semibold'
+                      : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="h-[17px] w-[17px] shrink-0" />
@@ -313,7 +314,9 @@ export function ConsoleShell({
                   {badgeTotal > 0 && (
                     <span
                       className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center ${
-                        active ? 'bg-[#18181A] text-white dark:bg-black dark:text-white' : 'bg-white/18 text-white'
+                        active
+                          ? 'bg-[#111111] text-white dark:bg-black dark:text-white'
+                          : 'bg-[#FDF1EB] text-[#111111] border border-[#F4B49C]/60 dark:bg-white/18 dark:text-white dark:border-transparent'
                       }`}
                     >
                       {badgeTotal}
@@ -333,14 +336,14 @@ export function ConsoleShell({
                     active && !isOpen
                       ? 'console-rail-active font-semibold'
                       : active
-                        ? 'bg-white/14 text-white font-semibold'
-                        : 'text-white/75 hover:text-white hover:bg-white/10'
+                        ? 'bg-[#FDF1EB] text-[#111111] dark:bg-white/14 dark:text-white font-semibold'
+                        : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="h-[17px] w-[17px] shrink-0" />
                   <span className="truncate flex-1 text-left">{item.label}</span>
                   {badgeTotal > 0 && (
-                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-white/18 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FDF1EB] text-[#111111] border border-[#F4B49C]/60 dark:bg-white/18 dark:text-white dark:border-transparent text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
                       {badgeTotal}
                     </span>
                   )}
@@ -351,7 +354,7 @@ export function ConsoleShell({
                   />
                 </button>
                 {isOpen && (
-                  <div className="pl-5 pr-1 py-1 space-y-0.5 border-l border-white/12 ml-5">
+                  <div className="pl-5 pr-1 py-1 space-y-0.5 border-l border-[#E6E4DF] dark:border-white/12 ml-5">
                     {item.children!.map((sub) => {
                       const SubIcon = sub.icon;
                       const subActive = activeSection === sub.key;
@@ -366,7 +369,7 @@ export function ConsoleShell({
                           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[12.5px] font-medium transition-all cursor-pointer ${
                             subActive
                               ? 'console-rail-active font-semibold'
-                              : 'text-white/68 hover:text-white hover:bg-white/10'
+                              : 'text-[#5C5A54] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/68 dark:hover:text-white dark:hover:bg-white/10'
                           }`}
                         >
                           <SubIcon className="h-3.5 w-3.5 shrink-0 opacity-85" />
@@ -374,7 +377,9 @@ export function ConsoleShell({
                           {typeof sub.badge === 'number' && sub.badge > 0 && (
                             <span
                               className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
-                                subActive ? 'bg-[#18181A] text-white' : 'bg-white/18 text-white'
+                                subActive
+                                  ? 'bg-[#111111] text-white'
+                                  : 'bg-[#FDF1EB] text-[#111111] dark:bg-white/18 dark:text-white'
                               }`}
                             >
                               {sub.badge}
@@ -390,8 +395,8 @@ export function ConsoleShell({
           })}
 
           {favourites.length > 0 && (
-            <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
-              <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/45">
+            <div className="pt-3 mt-3 border-t border-[#ECEAE4] dark:border-white/10 space-y-1">
+              <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7A7770] dark:text-white/45">
                 Quick Access
               </div>
               {favourites.map((fav) => (
@@ -402,7 +407,7 @@ export function ConsoleShell({
                     navigate(fav.to);
                     setMobileOpen(false);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-full text-[12px] font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-full text-[12px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
                 >
                   <span
                     className="h-4.5 w-4.5 rounded-full shrink-0 flex items-center justify-center text-[9.5px] font-bold text-white dark:text-black dark:bg-white"
@@ -412,7 +417,7 @@ export function ConsoleShell({
                   </span>
                   <span className="truncate flex-1 text-left">{fav.label}</span>
                   {fav.starred !== false && (
-                    <Star className="h-3 w-3 shrink-0 text-white/45 fill-white/45" />
+                    <Star className="h-3 w-3 shrink-0 text-[#D88B6D] fill-[#F4B49C] dark:text-white/45 dark:fill-white/45" />
                   )}
                 </button>
               ))}
@@ -426,7 +431,7 @@ export function ConsoleShell({
         <button
           type="button"
           onClick={() => setConfirmPublicOpen(true)}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-white/78 hover:text-white hover:bg-white/10 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/78 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
           <span>Visit Public Page</span>
@@ -434,7 +439,7 @@ export function ConsoleShell({
         <button
           type="button"
           onClick={toggleTheme}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-white/78 hover:text-white hover:bg-white/10 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/78 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
           <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -442,7 +447,7 @@ export function ConsoleShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-semibold text-white hover:bg-white/14 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] dark:text-white dark:hover:bg-white/14 cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           <span>Log Out</span>
@@ -479,17 +484,17 @@ export function ConsoleShell({
                 className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
                   active || flyoutOpen
                     ? 'console-rail-active'
-                    : 'text-white/72 hover:text-white hover:bg-white/12'
+                    : 'text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12'
                 }`}
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {badgeTotal > 0 && !active && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-white ring-2 ring-[#222224] dark:ring-black" />
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F4B49C] ring-2 ring-white dark:ring-black" />
                 )}
               </button>
 
               {!flyoutOpen && (
-                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-40 whitespace-nowrap rounded-full bg-[#222224] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
+                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-40 whitespace-nowrap rounded-full bg-[#111111] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
                   {item.label}
                   {badgeTotal > 0 ? ` · ${badgeTotal}` : ''}
                 </div>
@@ -497,7 +502,7 @@ export function ConsoleShell({
 
               {hasChildren && flyoutOpen && (
                 <div className="console-popover animate-fade-up absolute left-[calc(100%+14px)] top-0 z-50 w-56 rounded-2xl p-2 space-y-0.5">
-                  <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/50">
+                  <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#7A7770] dark:text-white/50">
                     {item.label}
                   </div>
                   {item.children!.map((sub) => {
@@ -513,8 +518,8 @@ export function ConsoleShell({
                         }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
                           subActive
-                            ? 'bg-white text-[#18181A] dark:text-black font-semibold'
-                            : 'text-white/80 hover:text-white hover:bg-white/10'
+                            ? 'bg-[#F4B49C] text-[#111111] font-semibold'
+                            : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/80 dark:hover:text-white dark:hover:bg-white/10'
                         }`}
                       >
                         <SubIcon className="h-3.5 w-3.5 shrink-0" />
@@ -522,7 +527,9 @@ export function ConsoleShell({
                         {typeof sub.badge === 'number' && sub.badge > 0 && (
                           <span
                             className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
-                              subActive ? 'bg-[#18181A] text-white' : 'bg-white/18 text-white'
+                              subActive
+                                ? 'bg-[#111111] text-white'
+                                : 'bg-[#FDF1EB] text-[#111111] dark:bg-white/18 dark:text-white'
                             }`}
                           >
                             {sub.badge}
@@ -545,7 +552,7 @@ export function ConsoleShell({
           onClick={handleToggleCollapse}
           title="Expand sidebar"
           aria-label="Expand sidebar"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
         >
           <PanelLeftOpen className="h-[17px] w-[17px]" />
         </button>
@@ -554,7 +561,7 @@ export function ConsoleShell({
           onClick={toggleTheme}
           title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
           aria-label={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
         </button>
@@ -563,7 +570,7 @@ export function ConsoleShell({
           onClick={() => setConfirmPublicOpen(true)}
           title="Visit Public Page"
           aria-label="Visit Public Page"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
         >
           <ExternalLink className="h-[17px] w-[17px]" />
         </button>
@@ -572,7 +579,7 @@ export function ConsoleShell({
           onClick={handleLogout}
           title="Log Out"
           aria-label="Log Out"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-[#B91C1C] hover:bg-[#FEF2F2] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
         >
           <LogOut className="h-[17px] w-[17px]" />
         </button>
@@ -776,7 +783,7 @@ export function ConsoleShell({
           {mobileOpen && (
             <div className="fixed inset-0 z-50 lg:hidden flex">
               <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
-              <aside className="relative z-10 w-[280px] max-w-[86vw] h-full p-3 bg-[#E8E7E3] dark:bg-black shadow-2xl">
+              <aside className="relative z-10 w-[280px] max-w-[86vw] h-full p-3 bg-[#FAF9F7] dark:bg-black shadow-2xl">
                 {renderExpandedNav(true)}
               </aside>
             </div>

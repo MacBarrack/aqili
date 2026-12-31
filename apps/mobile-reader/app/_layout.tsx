@@ -31,6 +31,7 @@ export default function Layout() {
         <Tabs.Screen name="awards" options={{ href: null }} />
         <Tabs.Screen name="advertise" options={{ href: null }} />
         <Tabs.Screen name="support" options={{ href: null }} />
+        <Tabs.Screen name="streaks" options={{ href: null }} />
       </Tabs>
     </ReaderAuthProvider>
   );

@@ -15,7 +15,7 @@ import type {
   ReadingNote,
   Review,
 } from '@shared/types';
-import { apiFetch, getStoredToken, isSafeCheckoutUrl, setStoredToken } from '../lib/api.ts';
+import { ApiError, apiFetch, getStoredToken, isSafeCheckoutUrl, setStoredToken } from '../lib/api.ts';
 
 export type AudioRepeatMode = 'off' | 'all' | 'one';
 
@@ -73,7 +73,9 @@ interface AqiliContextValue {
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
   // Data
+  pathHydrated: boolean;
   loading: boolean;
+  authLoading: boolean;
   bootstrapError: string | null;
   publications: Publication[];
   authors: AuthorProfile[];
@@ -173,11 +175,13 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
   // Deterministic SSR initial state prevents React hydration mismatch (#418).
   // Client location and persisted preferences are synced inside mount effects.
   const [path, setPath] = useState<string>('/');
+  const [pathHydrated, setPathHydrated] = useState<boolean>(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
   const prefsHydratedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [authors, setAuthors] = useState<AuthorProfile[]>([]);
@@ -305,6 +309,7 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
   // Hydrate client URL path and saved preferences after mount
   useEffect(() => {
     setPath(window.location.pathname || '/');
+    setPathHydrated(true);
     try {
       const savedTheme = localStorage.getItem('aqili_theme');
       if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
@@ -451,22 +456,36 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Boot fetch
+  // Boot fetch: verify stored auth token before unlocking console routes
   useEffect(() => {
     void refreshBootstrap();
-    if (getStoredToken()) {
-      apiFetch<{ user: PublicUser; author?: AuthorProfile }>('/auth/me')
-        .then((res) => {
-          setUser(res.user);
-          setAuthorProfile(res.author || null);
-          return refreshLibrary();
-        })
-        .catch(() => {
+    const token = getStoredToken();
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+    apiFetch<{ user: PublicUser; author?: AuthorProfile }>('/auth/me')
+      .then((res) => {
+        setUser(res.user);
+        setAuthorProfile(res.author || null);
+        return refreshLibrary();
+      })
+      .catch((err) => {
+        // Only wipe token on explicit unauthorized/forbidden responses.
+        // Keep session intact on transient 500/502/503 or offline cold starts.
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
           setStoredToken(null);
           setUser(null);
           setAuthorProfile(null);
-        });
-    }
+        } else {
+          setBootstrapError(
+            err instanceof Error ? err.message : 'Unable to verify your session right now. Please retry.'
+          );
+        }
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
   }, [refreshBootstrap, refreshLibrary]);
 
   // Sync real HTMLAudioElement when playing uploaded audio URLs
@@ -1026,7 +1045,9 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
         toggleTheme,
         currency,
         setCurrency,
+        pathHydrated,
         loading,
+        authLoading,
         bootstrapError,
         publications,
         authors,

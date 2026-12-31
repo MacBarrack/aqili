@@ -66,8 +66,16 @@ function ToastStack({ isConsole = false }: { isConsole?: boolean }) {
 }
 
 function AqiliShell() {
-  const { path, loading, bootstrapError, refreshBootstrap, publications, audio } = useAqili();
+  const { path, pathHydrated, loading, authLoading, bootstrapError, refreshBootstrap, publications, audio } = useAqili();
   const clean = path === '/' ? '/' : path.replace(/\/+$/, '');
+
+  if (!pathHydrated) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#000000] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-full border-2 border-[#E5E3DE] dark:border-[#262626] border-t-[#F4B49C] animate-spin" />
+      </div>
+    );
+  }
 
   let page: React.ReactNode;
   if (clean === '/') {
@@ -156,9 +164,10 @@ function AqiliShell() {
             </div>
           </div>
         )}
-        {loading ? (
-          <div className="min-h-screen flex items-center justify-center">
-            <div className="w-10 h-10 rounded-full border-2 border-[#E2E2E6] dark:border-[#262626] border-t-[#CF432E] dark:border-t-[#F4B49C] animate-spin" />
+        {loading || authLoading ? (
+          <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#FAF9F7] dark:bg-[#000000]">
+            <div className="w-10 h-10 rounded-full border-2 border-[#E5E3DE] dark:border-[#262626] border-t-[#F4B49C] animate-spin" />
+            <span className="text-[12.5px] font-medium text-[#6C6A64] dark:text-[#A3A3A3]">Loading workspace…</span>
           </div>
         ) : (
           page

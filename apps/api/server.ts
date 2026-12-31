@@ -9,14 +9,22 @@ import {
   DEFAULT_VOTE_PRICE_USD_CENTS,
   computeEffectivePrice,
   type AdCampaign,
+  type BadgeItem,
+  type BookTypography,
+  type ChapterStyleMeta,
   type CurrencyCode,
+  type GamificationProfile,
+  type MissionItem,
   type MonetizationApplication,
   type PartnerApplication,
   type PartnershipType,
   type Publication,
   type PublicationFormat,
   type PublishingStatus,
+  type StreakCalendarDay,
+  type TopReaderInfo,
   type UserRole,
+  type WriterFollowerInfo,
 } from '../../packages/shared/types.ts';
 import { fileURLToPath } from 'node:url';
 import {
@@ -61,7 +69,10 @@ import {
 
 dotenv.config({ path: ['.env.local', '.env'], override: false });
 
-const configuredTokenSecret = process.env.SESSION_SECRET?.trim();
+const configuredTokenSecret =
+  process.env.SESSION_SECRET?.trim() ||
+  process.env.AUTH_SECRET?.trim() ||
+  process.env.JWT_SECRET?.trim();
 const TOKEN_SECRET_ERROR =
   process.env.NODE_ENV === 'production' && (!configuredTokenSecret || configuredTokenSecret.length < 32)
     ? 'SESSION_SECRET must be configured with at least 32 characters in production.'
@@ -633,6 +644,7 @@ const UPLOADS_DIR = path.resolve(
     : path.join(process.cwd(), 'public', 'uploads')
 );
 const PORTRAITS_DIR = path.join(UPLOADS_DIR, 'portraits');
+const COVERS_DIR = path.join(UPLOADS_DIR, 'covers');
 const AUDIO_DIR = path.join(UPLOADS_DIR, 'audio');
 const MANUSCRIPTS_DIR = path.join(UPLOADS_DIR, 'manuscripts');
 
@@ -645,10 +657,488 @@ function isSafeAudioUrl(raw: unknown): string | undefined {
   return undefined;
 }
 
+function isSafeCoverUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/uploads/covers/') && !trimmed.includes('..')) return trimmed.slice(0, 300);
+  if (trimmed.startsWith('/images/') && !trimmed.includes('..')) return trimmed.slice(0, 300);
+  if (/^https:\/\/.+/i.test(trimmed)) return trimmed.slice(0, 500);
+  // Allow compact compressed inline WebP/JPEG/PNG data URLs for serverless persistence
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(trimmed) && trimmed.length <= 480_000) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function isSafePdfUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/uploads/manuscripts/') && !trimmed.includes('..')) return trimmed.slice(0, 300);
+  if (/^https:\/\/.+/i.test(trimmed)) return trimmed.slice(0, 500);
+  return undefined;
+}
+
+const VALID_FONTS = new Set(['serif', 'sans', 'georgia', 'playfair', 'mono']);
+const VALID_ALIGNS = new Set(['left', 'center', 'justify']);
+
+function sanitizeStyleMeta(raw: unknown): ChapterStyleMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const fontFamily = typeof obj.fontFamily === 'string' && VALID_FONTS.has(obj.fontFamily)
+    ? (obj.fontFamily as ChapterStyleMeta['fontFamily'])
+    : undefined;
+  const fontSize = typeof obj.fontSize === 'number' && Number.isFinite(obj.fontSize)
+    ? Math.min(28, Math.max(14, Math.round(obj.fontSize)))
+    : undefined;
+  const textColor = typeof obj.textColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(obj.textColor)
+    ? obj.textColor
+    : undefined;
+  const align = typeof obj.align === 'string' && VALID_ALIGNS.has(obj.align)
+    ? (obj.align as ChapterStyleMeta['align'])
+    : undefined;
+  if (!fontFamily && !fontSize && !textColor && !align) return undefined;
+  return { fontFamily, fontSize, textColor, align };
+}
+
+function sanitizeBookTypography(raw: unknown): BookTypography | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const fontFamily = typeof obj.fontFamily === 'string' && VALID_FONTS.has(obj.fontFamily)
+    ? (obj.fontFamily as BookTypography['fontFamily'])
+    : 'serif';
+  const fontSize = typeof obj.fontSize === 'number' && Number.isFinite(obj.fontSize)
+    ? Math.min(28, Math.max(14, Math.round(obj.fontSize)))
+    : 18;
+  const textColor = typeof obj.textColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(obj.textColor)
+    ? obj.textColor
+    : '#1A1A1A';
+  const bgColor = typeof obj.bgColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(obj.bgColor)
+    ? obj.bgColor
+    : undefined;
+  return { fontFamily, fontSize, textColor, bgColor };
+}
+
+function sanitizeWaveformPeaks(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  return raw
+    .slice(0, 120)
+    .map((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0.05, Number(v.toFixed(2)))) : 0.25));
+}
+
+function sanitizePlainHtml(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 600_000);
+  if (!trimmed) return undefined;
+  // Strip script/style/iframe/event handlers defensively
+  return trimmed
+    .replace(/<(script|style|iframe|object|embed|form|link|meta)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|form|link|meta)[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '');
+}
+
+function toDayKey(date: Date | string = new Date()): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+function recordUserActivityDate(user: StoredUser, when: Date | string = new Date()): void {
+  const key = toDayKey(when);
+  const current = Array.isArray(user.activityDates) ? user.activityDates : [];
+  if (!current.includes(key)) {
+    user.activityDates = [...current, key].sort().slice(-180);
+  }
+}
+
+function maskEmail(email: string): string {
+  const parts = email.split('@');
+  if (parts.length !== 2) return '***';
+  const local = parts[0];
+  const domain = parts[1];
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}${'*'.repeat(Math.max(2, Math.min(4, local.length - visible.length)))}@${domain}`;
+}
+
+function computeStreakMetrics(activityDateCounts: Map<string, number>): {
+  currentStreak: number;
+  longestStreak: number;
+  totalActiveDays: number;
+  checkedInToday: boolean;
+  calendarDays: StreakCalendarDay[];
+} {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const todayKey = toDayKey(today);
+  const activeSet = new Set(
+    Array.from(activityDateCounts.entries())
+      .filter(([, count]) => count > 0)
+      .map(([k]) => k)
+  );
+  const sortedDates = Array.from(activeSet).sort();
+
+  let longestStreak = 0;
+  let running = 0;
+  let prevMs: number | null = null;
+  for (const ds of sortedDates) {
+    const ms = new Date(`${ds}T00:00:00Z`).getTime();
+    if (prevMs !== null && Math.round((ms - prevMs) / 86_400_000) === 1) {
+      running += 1;
+    } else {
+      running = 1;
+    }
+    if (running > longestStreak) longestStreak = running;
+    prevMs = ms;
+  }
+
+  let currentStreak = 0;
+  const cursor = new Date(today);
+  if (!activeSet.has(todayKey)) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  while (activeSet.has(toDayKey(cursor))) {
+    currentStreak += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+
+  const calendarDays: StreakCalendarDay[] = [];
+  for (let i = 83; i >= 0; i -= 1) {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() - i);
+    const key = toDayKey(d);
+    const count = activityDateCounts.get(key) || 0;
+    calendarDays.push({
+      date: key,
+      count,
+      active: count > 0,
+      isToday: key === todayKey,
+    });
+  }
+
+  return {
+    currentStreak,
+    longestStreak,
+    totalActiveDays: activeSet.size,
+    checkedInToday: activeSet.has(todayKey),
+    calendarDays,
+  };
+}
+
+function buildGamificationProfile(user: StoredUser): GamificationProfile {
+  const db = getDb();
+  const counts = new Map<string, number>();
+  const bump = (rawDate?: string) => {
+    if (!rawDate) return;
+    const key = toDayKey(rawDate);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  };
+
+  for (const d of user.activityDates || []) bump(d);
+  bump(user.createdAt);
+
+  const userEnts = db.entitlements.filter((e) => e.userId === user.id);
+  const userPurchases = db.purchases.filter((p) => p.userId === user.id && p.status === 'completed');
+  const userReviews = db.reviews.filter((r) => r.userId === user.id);
+  const userFollows = db.follows.filter((f) => f.userId === user.id);
+  const userBookmarks = db.bookmarks.filter((b) => b.userId === user.id);
+  const userNotes = db.notes.filter((n) => n.userId === user.id);
+
+  userEnts.forEach((e) => { bump(e.acquiredAt); bump(e.lastActivityAt); });
+  userPurchases.forEach((p) => bump(p.createdAt));
+  userReviews.forEach((r) => bump(r.createdAt));
+  userFollows.forEach((f) => bump(f.createdAt));
+  userBookmarks.forEach((b) => bump(b.createdAt));
+  userNotes.forEach((n) => bump(n.createdAt));
+
+  db.auditLogs
+    .filter((l) => l.actorId === user.id)
+    .slice(0, 120)
+    .forEach((l) => bump(l.createdAt));
+
+  const writerPubs = user.authorId ? db.publications.filter((p) => p.authorId === user.authorId) : [];
+  const writerAuthor = user.authorId ? db.authors.find((a) => a.id === user.authorId) : undefined;
+  const writerPubIds = new Set(writerPubs.map((p) => p.id));
+  const writerSales = user.authorId
+    ? db.purchases.filter((p) => p.authorId === user.authorId && p.status === 'completed')
+    : [];
+  const writerFollowers = user.authorId
+    ? Math.max(writerAuthor?.followersCount || 0, db.follows.filter((f) => f.authorId === user.authorId).length)
+    : 0;
+  const writerReviewsReceived = user.authorId
+    ? db.reviews.filter((r) => writerPubIds.has(r.targetId) || r.targetId === user.authorId).length
+    : 0;
+  const hasAudioPub = writerPubs.some((p) => p.format === 'audiobook' || p.format === 'bundle' || p.chapters.some((c) => Boolean(c.audioUrl)));
+  const publishedWriterCount = writerPubs.filter((p) => p.status === 'published').length;
+  writerPubs.forEach((p) => { bump(p.createdAt); bump(p.updatedAt); });
+
+  const streak = computeStreakMetrics(counts);
+  const completedReads = userEnts.filter((e) => e.completedReading).length;
+  const listeningBooks = userEnts.filter((e) => (e.listeningProgressSec || 0) > 0 || e.completedListening).length;
+  const totalNotesAndBookmarks = userBookmarks.length + userNotes.length;
+
+  const readerBadges: BadgeItem[] = [
+    {
+      id: 'reader_first_chapter',
+      track: 'reader',
+      title: 'First Chapter',
+      description: 'Add your first book or audiobook to your library.',
+      tier: 'bronze',
+      symbol: 'book',
+      unlocked: userEnts.length >= 1,
+      progress: Math.min(1, userEnts.length),
+      target: 1,
+    },
+    {
+      id: 'reader_7day_flame',
+      track: 'reader',
+      title: '7-Day Flame',
+      description: 'Stay active reading or listening for 7 consecutive days.',
+      tier: 'silver',
+      symbol: 'flame',
+      unlocked: streak.longestStreak >= 7,
+      progress: Math.min(7, streak.longestStreak),
+      target: 7,
+    },
+    {
+      id: 'reader_night_listener',
+      track: 'reader',
+      title: 'Night Listener',
+      description: 'Listen to an audiobook track inside AQILI.',
+      tier: 'bronze',
+      symbol: 'headphones',
+      unlocked: listeningBooks >= 1,
+      progress: Math.min(1, listeningBooks),
+      target: 1,
+    },
+    {
+      id: 'reader_book_critic',
+      track: 'reader',
+      title: 'Voice of Insight',
+      description: 'Write 2 thoughtful reviews for books or audiobooks.',
+      tier: 'gold',
+      symbol: 'star',
+      unlocked: userReviews.length >= 2,
+      progress: Math.min(2, userReviews.length),
+      target: 2,
+    },
+    {
+      id: 'reader_curator',
+      track: 'reader',
+      title: 'Shelf Curator',
+      description: 'Collect 5 titles in your library and follow 2 authors.',
+      tier: 'gold',
+      symbol: 'library',
+      unlocked: userEnts.length >= 5 && userFollows.length >= 2,
+      progress: Math.min(5, userEnts.length) + Math.min(2, userFollows.length),
+      target: 7,
+    },
+    {
+      id: 'reader_30day_scholar',
+      track: 'reader',
+      title: '30-Day Scholar',
+      description: 'Reach a 30-day streak or finish 3 full editions.',
+      tier: 'platinum',
+      symbol: 'crown',
+      unlocked: streak.longestStreak >= 30 || completedReads >= 3,
+      progress: Math.min(30, Math.max(streak.longestStreak, completedReads * 10)),
+      target: 30,
+    },
+  ];
+
+  const writerBadges: BadgeItem[] = [
+    {
+      id: 'writer_first_manuscript',
+      track: 'writer',
+      title: 'First Manuscript',
+      description: 'Create and save your first book in Writer Studio.',
+      tier: 'bronze',
+      symbol: 'quill',
+      unlocked: writerPubs.length >= 1,
+      progress: Math.min(1, writerPubs.length),
+      target: 1,
+    },
+    {
+      id: 'writer_voice_of_story',
+      track: 'writer',
+      title: 'Voice of Story',
+      description: 'Upload or publish an audiobook track.',
+      tier: 'silver',
+      symbol: 'mic',
+      unlocked: hasAudioPub,
+      progress: hasAudioPub ? 1 : 0,
+      target: 1,
+    },
+    {
+      id: 'writer_studio_streak',
+      track: 'writer',
+      title: 'Studio Streak',
+      description: 'Log in and craft inside AQILI for 7 days.',
+      tier: 'silver',
+      symbol: 'spark',
+      unlocked: streak.longestStreak >= 7,
+      progress: Math.min(7, streak.longestStreak),
+      target: 7,
+    },
+    {
+      id: 'writer_published_author',
+      track: 'writer',
+      title: 'Published Author',
+      description: 'Have at least 1 title approved and live on AQILI.',
+      tier: 'gold',
+      symbol: 'compass',
+      unlocked: publishedWriterCount >= 1,
+      progress: Math.min(1, publishedWriterCount),
+      target: 1,
+    },
+    {
+      id: 'writer_crowd_favorite',
+      track: 'writer',
+      title: 'Crowd Favorite',
+      description: 'Reach 5 followers or earn 3 reader reviews.',
+      tier: 'gold',
+      symbol: 'heart',
+      unlocked: writerFollowers >= 5 || writerReviewsReceived >= 3,
+      progress: Math.min(5, Math.max(writerFollowers, writerReviewsReceived)),
+      target: 5,
+    },
+    {
+      id: 'writer_bestseller_quill',
+      track: 'writer',
+      title: 'Bestseller Quill',
+      description: 'Achieve 10 reader purchases across your catalog.',
+      tier: 'platinum',
+      symbol: 'trophy',
+      unlocked: writerSales.length >= 10,
+      progress: Math.min(10, writerSales.length),
+      target: 10,
+    },
+  ];
+
+  const claimedSet = new Set(user.claimedMissionIds || []);
+  const missions: MissionItem[] = [
+    {
+      id: 'm_daily_checkin',
+      track: 'reader',
+      cadence: 'daily',
+      title: 'Daily Reading Check-In',
+      description: 'Check in today to keep your reading streak alive.',
+      progress: streak.checkedInToday ? 1 : 0,
+      target: 1,
+      xpReward: 40,
+      completed: streak.checkedInToday,
+      claimed: claimedSet.has('m_daily_checkin'),
+    },
+    {
+      id: 'm_save_note',
+      track: 'reader',
+      cadence: 'weekly',
+      title: 'Bookmark or Highlight',
+      description: 'Save 2 bookmarks or reading notes across any book.',
+      progress: Math.min(2, totalNotesAndBookmarks),
+      target: 2,
+      xpReward: 80,
+      completed: totalNotesAndBookmarks >= 2,
+      claimed: claimedSet.has('m_save_note'),
+    },
+    {
+      id: 'm_follow_author',
+      track: 'reader',
+      cadence: 'milestone',
+      title: 'Follow Creators',
+      description: 'Follow 2 independent authors on AQILI.',
+      progress: Math.min(2, userFollows.length),
+      target: 2,
+      xpReward: 100,
+      completed: userFollows.length >= 2,
+      claimed: claimedSet.has('m_follow_author'),
+    },
+    {
+      id: 'm_leave_review',
+      track: 'reader',
+      cadence: 'milestone',
+      title: 'Share a Reader Review',
+      description: 'Post a rating and review on a book or audiobook.',
+      progress: Math.min(1, userReviews.length),
+      target: 1,
+      xpReward: 120,
+      completed: userReviews.length >= 1,
+      claimed: claimedSet.has('m_leave_review'),
+    },
+    ...(user.roles.includes('writer')
+      ? [
+          {
+            id: 'mw_draft_book',
+            track: 'writer' as const,
+            cadence: 'milestone' as const,
+            title: 'Ship Your Manuscript',
+            description: 'Publish or draft a book inside Writer Studio.',
+            progress: Math.min(1, writerPubs.length),
+            target: 1,
+            xpReward: 150,
+            completed: writerPubs.length >= 1,
+            claimed: claimedSet.has('mw_draft_book'),
+          },
+          {
+            id: 'mw_upload_audio',
+            track: 'writer' as const,
+            cadence: 'milestone' as const,
+            title: 'Record an Audio Track',
+            description: 'Attach an audiobook track or release a bundle.',
+            progress: hasAudioPub ? 1 : 0,
+            target: 1,
+            xpReward: 160,
+            completed: hasAudioPub,
+            claimed: claimedSet.has('mw_upload_audio'),
+          },
+          {
+            id: 'mw_reply_review',
+            track: 'writer' as const,
+            cadence: 'weekly' as const,
+            title: 'Engage Your Readers',
+            description: 'Earn your first reader review on any published work.',
+            progress: Math.min(1, writerReviewsReceived),
+            target: 1,
+            xpReward: 120,
+            completed: writerReviewsReceived >= 1,
+            claimed: claimedSet.has('mw_reply_review'),
+          },
+        ]
+      : []),
+  ];
+
+  const unlockedCount = [...readerBadges, ...writerBadges].filter((b) => b.unlocked).length;
+  const xp = (user.xpBonus || 0) + streak.totalActiveDays * 25 + unlockedCount * 75 + userEnts.length * 30;
+  const level = Math.max(1, Math.floor(xp / 300) + 1);
+  const nextLevelXp = level * 300;
+  const LEVEL_TITLES = ['Reader', 'Page Turner', 'Curator', 'Story Keeper', 'Literary Fellow', 'AQILI Luminary'];
+  const levelTitle = LEVEL_TITLES[Math.min(LEVEL_TITLES.length - 1, level - 1)];
+
+  return {
+    ...streak,
+    level,
+    xp,
+    nextLevelXp,
+    levelTitle,
+    readerBadges,
+    writerBadges,
+    missions,
+  };
+}
+
 const VALID_PAYOUT_PREFS = new Set(['mpesa', 'airtel_money', 'buy_goods', 'bank', 'card']);
 const VALID_PAYOUT_CHANNELS = new Set(['mpesa', 'airtel_money', 'buy_goods', 'bank', 'mobile_money']);
 
-app.use('/uploads', express.static(UPLOADS_DIR, { acceptRanges: true, maxAge: '1h' }));
+app.use('/uploads', express.static(UPLOADS_DIR, {
+  acceptRanges: true,
+  maxAge: '7d',
+  setHeaders(res, filePath) {
+    if (filePath.includes(`${path.sep}covers${path.sep}`) || filePath.includes(`${path.sep}portraits${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
 
 // Security headers & CORS
 const allowedOrigins = new Set<string>(
@@ -982,6 +1472,7 @@ api.post('/auth/login', rateLimit('auth-login', 15, 60), (req, res) => {
     }
   }
 
+  recordUserActivityDate(user);
   addAuditLog(user, 'auth.login', 'user', user.id, `User signed in (${user.email})`);
   saveDb();
 
@@ -1122,6 +1613,7 @@ api.post('/activity/visit', rateLimit('activity-visit', 60, 60), requireAuth, (r
     res.json({ ok: true, deduplicated: true });
     return;
   }
+  recordUserActivityDate(user);
   addAuditLog(user, 'page.visit', 'page', rawPath, `Visited ${rawPath}`);
   let visitCount = 0;
   db.auditLogs = db.auditLogs.filter((entry) => {
@@ -1131,6 +1623,46 @@ api.post('/activity/visit', rateLimit('activity-visit', 60, 60), requireAuth, (r
   });
   saveDb();
   res.json({ ok: true });
+});
+
+// ---------- GAMIFICATION: STREAKS, CALENDAR, MISSIONS & BADGES ----------
+api.get('/gamification/me', requireAuth, (req: AuthedRequest, res) => {
+  res.json(buildGamificationProfile(req.user!));
+});
+
+api.post('/gamification/checkin', requireAuth, (req: AuthedRequest, res) => {
+  const user = req.user!;
+  const before = (user.activityDates || []).includes(toDayKey());
+  recordUserActivityDate(user);
+  if (!before) {
+    user.xpBonus = (user.xpBonus || 0) + 25;
+  }
+  saveDb();
+  res.json({ alreadyCheckedIn: before, profile: buildGamificationProfile(user) });
+});
+
+api.post('/gamification/missions/:id/claim', requireAuth, (req: AuthedRequest, res) => {
+  const user = req.user!;
+  const missionId = String(req.params.id || '');
+  const profile = buildGamificationProfile(user);
+  const mission = profile.missions.find((m) => m.id === missionId);
+  if (!mission) {
+    res.status(404).json({ error: 'Mission not found.' });
+    return;
+  }
+  if (!mission.completed) {
+    res.status(400).json({ error: 'Complete this mission before claiming the reward.' });
+    return;
+  }
+  if (mission.claimed) {
+    res.json({ alreadyClaimed: true, profile });
+    return;
+  }
+  user.claimedMissionIds = Array.from(new Set([...(user.claimedMissionIds || []), missionId]));
+  user.xpBonus = (user.xpBonus || 0) + mission.xpReward;
+  recordUserActivityDate(user);
+  saveDb();
+  res.json({ ok: true, xpAwarded: mission.xpReward, profile: buildGamificationProfile(user) });
 });
 
 api.get('/account/billing', requireAuth, (req: AuthedRequest, res) => {
@@ -1383,15 +1915,19 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
 
   const rawChapters = Array.isArray(req.body?.chapters) ? req.body.chapters : [];
   const chapters = rawChapters.length > 0
-    ? rawChapters.map((c: { title?: string; content?: string; durationSec?: number; audioUrl?: string }, i: number) => ({
+    ? rawChapters.map((c: { title?: string; content?: string; contentHtml?: string; styleMeta?: unknown; durationSec?: number; audioUrl?: string; audioFileName?: string; waveformPeaks?: unknown }, i: number) => ({
         id: newUuid(),
         title: String(c.title || `Chapter ${i + 1}`).trim(),
         order: i + 1,
         durationSec: Math.max(15, Number(c.durationSec || 600)),
         wordCount: String(c.content || '').split(/\s+/).filter(Boolean).length,
         content: String(c.content || 'Draft chapter content.'),
+        contentHtml: sanitizePlainHtml(c.contentHtml),
+        styleMeta: sanitizeStyleMeta(c.styleMeta),
         isPreview: i === 0,
         audioUrl: isSafeAudioUrl(c.audioUrl),
+        audioFileName: typeof c.audioFileName === 'string' ? c.audioFileName.slice(0, 140) : undefined,
+        waveformPeaks: sanitizeWaveformPeaks(c.waveformPeaks),
         toneHz: 196 + i * 24,
       }))
     : [
@@ -1435,6 +1971,10 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
     publishedAt: new Date().toISOString(),
     pages: format === 'audiobook' ? undefined : Math.max(40, chapters.length * 48),
     totalDurationSec: format === 'ebook' ? 0 : chapters.reduce((s: number, c: { durationSec: number }) => s + c.durationSec, 0),
+    coverUrl: isSafeCoverUrl(req.body?.coverUrl),
+    pdfUrl: isSafePdfUrl(req.body?.pdfUrl),
+    pdfFileName: typeof req.body?.pdfFileName === 'string' ? req.body.pdfFileName.trim().slice(0, 160) : undefined,
+    bookTypography: sanitizeBookTypography(req.body?.bookTypography),
     coverTheme: paletteOptions[db.publications.length % paletteOptions.length],
     priceUsdCents,
     priceKesCents,
@@ -1494,7 +2034,9 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
       );
     }
   }
+  recordUserActivityDate(user);
   saveDb();
+  void invalidateCatalogCache();
   res.status(201).json({ publication: pub });
 });
 
@@ -1550,8 +2092,12 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
         durationSec,
         wordCount: content.split(/\s+/).filter(Boolean).length,
         content,
+        contentHtml: value.contentHtml === null ? undefined : (sanitizePlainHtml(value.contentHtml) ?? previousChapter?.contentHtml),
+        styleMeta: sanitizeStyleMeta(value.styleMeta) ?? previousChapter?.styleMeta,
         isPreview: index === 0,
         audioUrl: value.audioUrl === null ? undefined : (isSafeAudioUrl(value.audioUrl) ?? previousChapter?.audioUrl),
+        audioFileName: typeof value.audioFileName === 'string' ? value.audioFileName.slice(0, 140) : previousChapter?.audioFileName,
+        waveformPeaks: sanitizeWaveformPeaks(value.waveformPeaks) ?? previousChapter?.waveformPeaks,
         toneHz: previousChapter?.toneHz,
       });
     }
@@ -1559,6 +2105,18 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
     pub.totalDurationSec = pub.format === 'ebook'
       ? 0
       : updatedChapters.reduce((total, chapter) => total + chapter.durationSec, 0);
+  }
+  if (req.body?.coverUrl !== undefined) {
+    pub.coverUrl = req.body.coverUrl === null || req.body.coverUrl === '' ? undefined : (isSafeCoverUrl(req.body.coverUrl) ?? pub.coverUrl);
+  }
+  if (req.body?.pdfUrl !== undefined) {
+    pub.pdfUrl = req.body.pdfUrl === null || req.body.pdfUrl === '' ? undefined : (isSafePdfUrl(req.body.pdfUrl) ?? pub.pdfUrl);
+  }
+  if (typeof req.body?.pdfFileName === 'string') {
+    pub.pdfFileName = req.body.pdfFileName.trim().slice(0, 160) || undefined;
+  }
+  if (req.body?.bookTypography !== undefined) {
+    pub.bookTypography = sanitizeBookTypography(req.body.bookTypography) ?? pub.bookTypography;
   }
   if (typeof req.body?.title === 'string' && req.body.title.trim()) pub.title = req.body.title.trim();
   if (typeof req.body?.subtitle === 'string') pub.subtitle = req.body.subtitle.trim();
@@ -1898,6 +2456,7 @@ api.post('/reading/progress', requireAuth, (req: AuthedRequest, res) => {
   ent.readingProgress = Math.min(100, Math.max(ent.readingProgress, Math.round(Number(progress || 0))));
   if (ent.readingProgress >= 95) ent.completedReading = true;
   ent.lastActivityAt = new Date().toISOString();
+  recordUserActivityDate(user);
   saveDb();
   res.json({ entitlement: ent });
 });
@@ -1921,6 +2480,7 @@ api.post('/listening/progress', requireAuth, (req: AuthedRequest, res) => {
     const pub = db.publications.find((p) => p.id === publicationId);
     if (pub) pub.listeningHours = Number((pub.listeningHours + (next - prev) / 3600).toFixed(2));
   }
+  recordUserActivityDate(user);
   saveDb();
   res.json({ entitlement: ent });
 });
@@ -2247,6 +2807,59 @@ api.post(
   }
 );
 
+// Fast cover upload for books & audiobooks (JPG/PNG/WebP, max 3 MB).
+// Persists to disk when durable storage is available, or returns validated compact data URL on ephemeral hosts.
+api.post('/writer/uploads/cover', requireAuth, rateLimit('writer-cover-upload', 30, 300), (req: AuthedRequest, res) => {
+  const user = req.user!;
+  if (!user.authorId) {
+    res.status(403).json({ error: 'Activate your Writer Studio profile first.' });
+    return;
+  }
+  const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl.trim() : '';
+  const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    res.status(400).json({ error: 'Please upload a valid JPG, PNG, or WebP cover image.' });
+    return;
+  }
+  const ext = match[1] === 'jpeg' || match[1] === 'jpg' ? 'jpg' : match[1];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) {
+    res.status(400).json({ error: 'Cover image must be under 3 MB.' });
+    return;
+  }
+  // If running on serverless without persistent disk, allow compact compressed data URL directly so covers load instantaneously
+  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+    if (dataUrl.length <= 480_000) {
+      res.status(201).json({ coverUrl: dataUrl, sizeBytes: buffer.length });
+      return;
+    }
+    res.status(400).json({ error: 'Cover image is too large after compression. Please try a smaller image.' });
+    return;
+  }
+  try {
+    fs.mkdirSync(COVERS_DIR, { recursive: true });
+    const safeAuthorId = user.authorId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const fileName = `${safeAuthorId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    const resolvedBase = path.resolve(COVERS_DIR);
+    const destPath = path.resolve(COVERS_DIR, fileName);
+    if (!destPath.startsWith(resolvedBase + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload destination.' });
+      return;
+    }
+    fs.writeFileSync(destPath, buffer);
+    recordUserActivityDate(user);
+    saveDb();
+    res.status(201).json({ coverUrl: `/uploads/covers/${fileName}`, sizeBytes: buffer.length });
+  } catch (err) {
+    console.error('[cover-upload] Failed:', err);
+    if (dataUrl.length <= 480_000) {
+      res.status(201).json({ coverUrl: dataUrl, sizeBytes: buffer.length });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to store cover image.' });
+  }
+});
+
 // ---------- AWARDS & PAID WRITER VOTING (USD $2 / KES 20 PER VOTE) ----------
 api.get('/awards', attachOptionalAuth, (req: AuthedRequest, res, next) => {
   try {
@@ -2498,7 +3111,81 @@ api.get('/writer/dashboard', requireAuth, (req: AuthedRequest, res) => {
     ratingCount: author?.ratingCount ?? 0,
   };
 
-  res.json({ author, metrics, publications, offers, purchases, payouts, reviews, subscription });
+  const followers: WriterFollowerInfo[] = db.follows
+    .filter((f) => f.authorId === user.authorId)
+    .map((f) => {
+      const u = db.users.find((usr) => usr.id === f.userId);
+      if (!u) return null;
+      const booksOwned = db.entitlements.filter((e) => e.userId === u.id && pubIds.has(e.publicationId)).length;
+      return {
+        userId: u.id,
+        name: u.name,
+        initials: u.initials,
+        emailMasked: maskEmail(u.email),
+        followedAt: f.createdAt,
+        booksOwned,
+      };
+    })
+    .filter((x): x is WriterFollowerInfo => x !== null)
+    .sort((a, b) => new Date(b.followedAt).getTime() - new Date(a.followedAt).getTime());
+
+  const readerStatsMap = new Map<string, { purchasesCount: number; ownedCount: number; spentUsdCents: number; progressSum: number; progressN: number; lastActivityAt: string }>();
+  for (const ent of db.entitlements) {
+    if (!pubIds.has(ent.publicationId) || ent.acquiredVia === 'author_owner') continue;
+    const prev = readerStatsMap.get(ent.userId) || {
+      purchasesCount: 0,
+      ownedCount: 0,
+      spentUsdCents: 0,
+      progressSum: 0,
+      progressN: 0,
+      lastActivityAt: ent.lastActivityAt || ent.acquiredAt,
+    };
+    prev.ownedCount += 1;
+    prev.progressSum += Math.max(0, Math.min(100, ent.readingProgress || 0));
+    prev.progressN += 1;
+    if (ent.lastActivityAt > prev.lastActivityAt) prev.lastActivityAt = ent.lastActivityAt;
+    readerStatsMap.set(ent.userId, prev);
+  }
+  for (const pur of purchases) {
+    if (pur.status !== 'completed') continue;
+    const prev = readerStatsMap.get(pur.userId) || {
+      purchasesCount: 0,
+      ownedCount: 0,
+      spentUsdCents: 0,
+      progressSum: 0,
+      progressN: 0,
+      lastActivityAt: pur.createdAt,
+    };
+    prev.purchasesCount += 1;
+    const usdCents = pur.currency === 'USD'
+      ? pur.netPaidCents
+      : Math.round(pur.netPaidCents / Math.max(1, db.settings.kesPerUsd));
+    prev.spentUsdCents += usdCents;
+    if (pur.createdAt > prev.lastActivityAt) prev.lastActivityAt = pur.createdAt;
+    readerStatsMap.set(pur.userId, prev);
+  }
+
+  const topReaders: TopReaderInfo[] = Array.from(readerStatsMap.entries())
+    .map(([uid, st]) => {
+      const u = db.users.find((usr) => usr.id === uid);
+      if (!u) return null;
+      return {
+        userId: u.id,
+        name: u.name,
+        initials: u.initials,
+        emailMasked: maskEmail(u.email),
+        purchasesCount: st.purchasesCount,
+        ownedCount: st.ownedCount,
+        spentUsdCents: st.spentUsdCents,
+        avgProgressPct: st.progressN > 0 ? Math.round(st.progressSum / st.progressN) : 0,
+        lastActivityAt: st.lastActivityAt,
+      };
+    })
+    .filter((x): x is TopReaderInfo => x !== null)
+    .sort((a, b) => (b.spentUsdCents - a.spentUsdCents) || (b.avgProgressPct - a.avgProgressPct) || (b.ownedCount - a.ownedCount))
+    .slice(0, 15);
+
+  res.json({ author, metrics, publications, offers, purchases, payouts, reviews, subscription, followers, topReaders });
 });
 
 api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (req: AuthedRequest, res) => {
