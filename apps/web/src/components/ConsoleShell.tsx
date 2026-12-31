@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PenTool,
+  RefreshCw,
   Search,
   ShieldCheck,
   Star,
@@ -50,6 +51,10 @@ interface ConsoleShellProps {
   searchValue?: string;
   onSearchChange?: (q: string) => void;
   searchPlaceholder?: string;
+  onRefresh?: () => void | Promise<void>;
+  isRefreshing?: boolean;
+  lastUpdated?: Date | null;
+  mobileDockItems?: ConsoleNavItem[];
   children: React.ReactNode;
 }
 
@@ -82,6 +87,10 @@ export function ConsoleShell({
   searchValue = '',
   onSearchChange,
   searchPlaceholder = 'Search me...',
+  onRefresh,
+  isRefreshing = false,
+  lastUpdated = null,
+  mobileDockItems,
   children,
 }: ConsoleShellProps) {
   const { user, isAdmin, isWriter, activateWriter, theme, toggleTheme, navigate, logout, toast } = useAqili();
@@ -92,6 +101,7 @@ export function ConsoleShell({
   const [activatingWriter, setActivatingWriter] = useState(false);
   const [openFlyoutKey, setOpenFlyoutKey] = useState<string | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const desktopSearchRef = useRef<HTMLInputElement>(null);
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -107,6 +117,34 @@ export function ConsoleShell({
     const match = navItems.find((item) => item.children?.some((c) => c.key === activeSection));
     return match?.key || null;
   }, [navItems, activeSection]);
+
+  const activeNavLabel = useMemo(() => {
+    for (const item of navItems) {
+      if (item.key === activeSection) return item.label;
+      const sub = item.children?.find((c) => c.key === activeSection);
+      if (sub) return sub.label;
+    }
+    return portalLabel;
+  }, [navItems, activeSection, portalLabel]);
+
+  const resolvedMobileDock = useMemo<ConsoleNavItem[]>(() => {
+    if (mobileDockItems && mobileDockItems.length > 0) return mobileDockItems.slice(0, 4);
+    const flat: ConsoleNavItem[] = [];
+    for (const item of navItems) {
+      if (flat.length >= 4) break;
+      if (item.children?.length) {
+        flat.push(item.children[0]);
+      } else {
+        flat.push(item);
+      }
+    }
+    return flat;
+  }, [mobileDockItems, navItems]);
+
+  const lastSyncLabel = useMemo(() => {
+    if (!lastUpdated) return 'Refresh data';
+    return `Last synced ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — click to refresh`;
+  }, [lastUpdated]);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -386,10 +424,9 @@ export function ConsoleShell({
           const badgeTotal = getItemBadgeTotal(item);
 
           return (
-            <div key={item.key} className="relative">
+            <div key={item.key} className="relative group/rail">
               <button
                 type="button"
-                title={item.label}
                 aria-label={item.label}
                 aria-expanded={hasChildren ? flyoutOpen : undefined}
                 onClick={() => {
@@ -400,7 +437,7 @@ export function ConsoleShell({
                     navigate(item.to);
                   }
                 }}
-                className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
                   active || flyoutOpen
                     ? 'console-rail-active'
                     : 'text-white/72 hover:text-white hover:bg-white/12'
@@ -408,12 +445,19 @@ export function ConsoleShell({
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {badgeTotal > 0 && !active && (
-                  <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-white ring-2 ring-[#222224] dark:ring-black" />
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-white ring-2 ring-[#222224] dark:ring-black" />
                 )}
               </button>
 
+              {!flyoutOpen && (
+                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-40 whitespace-nowrap rounded-full bg-[#222224] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
+                  {item.label}
+                  {badgeTotal > 0 ? ` · ${badgeTotal}` : ''}
+                </div>
+              )}
+
               {hasChildren && flyoutOpen && (
-                <div className="console-popover absolute left-[calc(100%+14px)] top-0 z-50 w-56 rounded-2xl p-2 space-y-0.5">
+                <div className="console-popover animate-fade-up absolute left-[calc(100%+14px)] top-0 z-50 w-56 rounded-2xl p-2 space-y-0.5">
                   <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/50">
                     {item.label}
                   </div>
@@ -468,6 +512,15 @@ export function ConsoleShell({
         </button>
         <button
           type="button"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          aria-label={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+        >
+          {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
+        </button>
+        <button
+          type="button"
           onClick={() => setConfirmPublicOpen(true)}
           title="Visit Public Page"
           aria-label="Visit Public Page"
@@ -517,11 +570,14 @@ export function ConsoleShell({
                 <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black flex items-center justify-center font-serif-read font-bold text-[18px] sm:text-[19px] shrink-0 shadow-sm">
                   A
                 </span>
-                <span className="min-w-0 hidden sm:block">
-                  <span className="block text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
+                <span className="min-w-0">
+                  <span className="block text-[10.5px] sm:text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
                     {portalLabel}
                   </span>
-                  <span className="block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
+                  <span className="block sm:hidden text-[15px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate max-w-[118px]">
+                    {activeNavLabel}
+                  </span>
+                  <span className="hidden sm:block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
                     Aqili
                   </span>
                 </span>
@@ -546,6 +602,19 @@ export function ConsoleShell({
                 </div>
               )}
 
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={() => void onRefresh()}
+                  disabled={isRefreshing}
+                  className="hidden sm:inline-flex h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 items-center justify-center text-[#18181A] dark:text-white cursor-pointer disabled:opacity-60"
+                  aria-label="Refresh live data"
+                  title={lastSyncLabel}
+                >
+                  <RefreshCw className={`h-[15px] w-[15px] sm:h-[16px] sm:w-[16px] ${isRefreshing ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+
               {notificationTo && (
                 <button
                   type="button"
@@ -561,24 +630,44 @@ export function ConsoleShell({
                 </button>
               )}
 
-              <div className="relative flex items-center">
+              <div className="relative flex items-center md:rounded-full md:border md:border-transparent md:focus-within:border-[#C9C8C2] dark:md:focus-within:border-white/25 md:focus-within:bg-black/[0.03] dark:md:focus-within:bg-white/[0.06] transition-colors">
                 <button
                   type="button"
-                  onClick={() => setMobileSearchOpen((v) => !v)}
-                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white shrink-0 md:pointer-events-none cursor-pointer"
+                  onClick={() => {
+                    if (window.innerWidth >= 768) {
+                      desktopSearchRef.current?.focus();
+                    } else {
+                      setMobileSearchOpen((v) => !v);
+                    }
+                  }}
+                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 md:group-focus-within:border-transparent hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white shrink-0 cursor-pointer"
                   aria-label="Toggle search"
                   aria-expanded={mobileSearchOpen}
                 >
                   <Search className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
                 </button>
                 <input
+                  ref={desktopSearchRef}
                   type="text"
                   value={searchValue}
                   onChange={(e) => onSearchChange?.(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-2 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
+                  className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-7 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
                 />
+                {searchValue && onSearchChange && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSearchChange('');
+                      desktopSearchRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                    className="hidden md:inline-flex absolute right-2 h-5 w-5 rounded-full items-center justify-center text-[#7B7A74] hover:text-[#18181A] dark:text-[#A3A3A3] dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
               <button
@@ -653,11 +742,48 @@ export function ConsoleShell({
           )}
 
           {/* Main Content Area */}
-          <main className="flex-1 min-w-0 space-y-5 sm:space-y-6 pb-6 overflow-x-clip">
+          <main className="flex-1 min-w-0 space-y-5 sm:space-y-6 pb-24 lg:pb-6 overflow-x-clip">
             {children}
           </main>
         </div>
       </div>
+
+      {/* Floating Pill Mobile Bottom Dock (matches desktop floating rail) */}
+      <nav
+        aria-label="Quick console navigation"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-30 flex justify-center pointer-events-none"
+      >
+        <div className="console-rail pointer-events-auto h-[54px] rounded-full px-2 flex items-center gap-1 shadow-2xl max-w-full">
+          {resolvedMobileDock.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.key;
+            return (
+              <button
+                key={`dock-${item.key}`}
+                type="button"
+                onClick={() => navigate(item.to)}
+                aria-label={item.label}
+                title={item.label}
+                className={`h-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  active ? 'console-rail-active' : 'text-white/75 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Icon className="h-[17px] w-[17px] shrink-0" />
+                {active && <span className="max-w-[78px] truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="All menu sections"
+            title="Menu"
+            className="h-10 w-10 rounded-full inline-flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+          >
+            <Menu className="h-[17px] w-[17px]" />
+          </button>
+        </div>
+      </nav>
 
       {/* Quick Account & Workspace Switcher Drawer */}
       <ConsoleDrawer

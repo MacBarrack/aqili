@@ -87,12 +87,7 @@ import {
 } from '../components/StyledPickers.tsx';
 
 const PURCHASE_CHART_CONFIG: ChartConfig = {
-  purchases: { label: 'Completed purchases', color: '#CF432E' },
-};
-
-const REVENUE_CHART_CONFIG: ChartConfig = {
-  revenue: { label: 'Revenue (USD)', color: '#2C6E6A' },
-  listeningHrs: { label: 'Listening Hrs', color: '#C88D2E' },
+  purchases: { label: 'Completed purchases', color: '#6C86C2' },
 };
 
 interface WriterDashboardData {
@@ -145,7 +140,7 @@ const BANNER_GRADIENTS = [
 const FAV_COLORS = ['#4B5E99', '#7D63B0', '#2F7D63'];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/45';
 
 function formatPaymentLabel(method: string): string {
   switch (method) {
@@ -226,7 +221,7 @@ function PrivateWriterSignIn() {
 
         <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">
               <PenTool className="h-3.5 w-3.5" />
               <span>Writer Studio · Creator Auth</span>
             </div>
@@ -315,7 +310,7 @@ function PrivateWriterSignIn() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               {busy
                 ? 'Please wait...'
@@ -387,7 +382,7 @@ function BecomeWriterToggleCard({
 
         <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-5">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Optional Role Toggle</span>
             </div>
@@ -422,7 +417,7 @@ function BecomeWriterToggleCard({
               type="button"
               disabled={!optedIn || busy}
               onClick={() => void handleConfirm()}
-              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
             >
               {busy ? 'Activating Writer Studio...' : 'Activate Writer Studio'}
             </button>
@@ -453,9 +448,11 @@ function BecomeWriterToggleCard({
 }
 
 export function WriterPortalPage({ subPath }: { subPath: string }) {
-  const { user, isWriter, activateWriter, packages, settings, currency, navigate, refreshBootstrap, toast } = useAqili();
+  const { user, isWriter, activateWriter, packages, settings, currency, theme, navigate, refreshBootstrap, toast } = useAqili();
   const [data, setData] = useState<WriterDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   // Catalog filter & inline edit
   const [globalSearch, setGlobalSearch] = useState('');
@@ -523,30 +520,56 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
   const section = subPath.split('/')[0] || 'overview';
 
-  const loadDashboard = async () => {
+  const loadDashboard = async (silent = false) => {
     if (!user || !isWriter) return;
-    setLoading(true);
+    if (!silent) {
+      if (!data) setLoading(true);
+      setIsRefreshing(true);
+    }
     try {
       const res = await apiFetch<WriterDashboardData>('/writer/dashboard');
       setData(res);
-      setAuthorName(res.author.name);
-      setAuthorHeadline(res.author.headline);
-      setAuthorBio(res.author.bio);
-      setAuthorLocation(res.author.location);
-      setAuthorWebsite(res.author.website || '');
+      setLastUpdated(new Date());
+      if (!silent) {
+        setAuthorName(res.author.name);
+        setAuthorHeadline(res.author.headline);
+        setAuthorBio(res.author.bio);
+        setAuthorLocation(res.author.location);
+        setAuthorWebsite(res.author.website || '');
+      }
       if (!offerPubId && res.publications.length > 0) {
         const paid = res.publications.find((p) => !p.isFree);
         if (paid) setOfferPubId(paid.id);
       }
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Unable to load Writer Studio', 'error');
+      if (!silent) toast(err instanceof Error ? err.message : 'Unable to load Writer Studio', 'error');
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
     void loadDashboard();
+  }, [user?.id, isWriter]);
+
+  useEffect(() => {
+    if (!user || !isWriter) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadDashboard(true);
+      }
+    }, 30000);
+    const onFocus = () => {
+      void loadDashboard(true);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [user?.id, isWriter]);
 
   const filteredBooks = useMemo(() => {
@@ -1087,6 +1110,14 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     .filter((p) => !p.isFree)
     .map((p) => ({ value: p.id, label: `${p.title} (${formatMoney(p.priceUsdCents, 'USD')})` }));
 
+  const writerMobileDock: ConsoleNavItem[] = [
+    { key: 'overview', label: 'Home', icon: LayoutDashboard, to: '/writer' },
+    { key: 'books', label: 'Books', icon: BookOpen, to: '/writer/books' },
+    { key: 'publish', label: 'Publish', icon: Plus, to: '/writer/publish' },
+    { key: 'earnings', label: 'Earnings', icon: Wallet, to: '/writer/earnings' },
+  ];
+  const isDark = theme === 'dark';
+
   return (
     <ConsoleShell
       portalLabel="Writer Studio"
@@ -1096,6 +1127,10 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
       searchValue={globalSearch}
       onSearchChange={setGlobalSearch}
       searchPlaceholder="Search your publications..."
+      onRefresh={() => loadDashboard(false)}
+      isRefreshing={isRefreshing}
+      lastUpdated={lastUpdated}
+      mobileDockItems={writerMobileDock}
       topRightMeta={
         data
           ? `Available: ${formatMoney(data.metrics.availableUsdCents, 'USD')} · ${data.subscription?.packageName || 'Trial'}`
@@ -1393,28 +1428,48 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div className="rounded-2xl card-tint-neutral p-6">
                   <h2 className="text-[16px] font-bold mb-4">7-Day Completed Purchases</h2>
-                  <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[240px] w-full">
+                  <ChartContainer
+                    config={{
+                      purchases: {
+                        label: 'Completed purchases',
+                        color: isDark ? '#FFFFFF' : '#6C86C2',
+                      },
+                    }}
+                    className="h-[240px] w-full"
+                  >
                     <AreaChart data={purchaseTrend} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                       <defs>
                         <linearGradient id="analyticsPurchasesGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
-                          <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
+                          <stop offset="5%" stopColor={isDark ? '#FFFFFF' : '#6C86C2'} stopOpacity={0.32} />
+                          <stop offset="95%" stopColor={isDark ? '#FFFFFF' : '#6C86C2'} stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
                       <XAxis dataKey="label" tickLine={false} axisLine={false} />
                       <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <Area type="monotone" dataKey="purchases" stroke="#CF432E" strokeWidth={2.2} fill="url(#analyticsPurchasesGrad)" />
+                      <Area
+                        type="monotone"
+                        dataKey="purchases"
+                        stroke={isDark ? '#FFFFFF' : '#6C86C2'}
+                        strokeWidth={2.2}
+                        fill="url(#analyticsPurchasesGrad)"
+                      />
                     </AreaChart>
                   </ChartContainer>
                 </div>
 
                 <div className="rounded-2xl card-tint-neutral p-6">
                   <h2 className="text-[16px] font-bold mb-4">Revenue & Audio Hours by Title</h2>
-                  <ChartContainer config={REVENUE_CHART_CONFIG} className="h-[240px] w-full">
+                  <ChartContainer
+                    config={{
+                      revenue: { label: 'Revenue (USD)', color: isDark ? '#FFFFFF' : '#222224' },
+                      listeningHrs: { label: 'Listening Hrs', color: isDark ? '#8C8C8C' : '#7D94C4' },
+                    }}
+                    className="h-[240px] w-full"
+                  >
                     <BarChart data={pubChartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
                       <XAxis dataKey="title" tickLine={false} axisLine={false} />
                       <YAxis tickLine={false} axisLine={false} />
                       <ChartTooltip
@@ -1427,42 +1482,63 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                         }
                       />
                       <ChartLegend content={<ChartLegendContent />} />
-                      <Bar dataKey="revenue" fill="#2C6E6A" radius={[8, 8, 0, 0]} maxBarSize={32} />
-                      <Bar dataKey="listeningHrs" fill="#C88D2E" radius={[8, 8, 0, 0]} maxBarSize={32} />
+                      <Bar dataKey="revenue" fill={isDark ? '#FFFFFF' : '#222224'} radius={[8, 8, 0, 0]} maxBarSize={32} />
+                      <Bar dataKey="listeningHrs" fill={isDark ? '#7A7A7A' : '#7D94C4'} radius={[8, 8, 0, 0]} maxBarSize={32} />
                     </BarChart>
                   </ChartContainer>
                 </div>
               </div>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Per-Publication Performance</div>
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Title</th>
-                      <th className="py-3 px-4 text-right">Views</th>
-                      <th className="py-3 px-4 text-right">Sales</th>
-                      <th className="py-3 px-4 text-right">Conv.</th>
-                      <th className="py-3 px-4 text-right">Est. Revenue</th>
-                      <th className="py-3 px-4 text-right">Rating</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                    {data.publications.map((p) => {
-                      const conv = p.viewsCount > 0 ? ((p.purchasesCount / p.viewsCount) * 100).toFixed(1) : '0.0';
-                      return (
-                        <tr key={p.id}>
-                          <td className="py-3.5 px-4 font-semibold">{p.title}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{p.viewsCount.toLocaleString()}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{p.purchasesCount}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{conv}%</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(p.purchasesCount * p.priceUsdCents, 'USD')}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{p.ratingAvg.toFixed(1)} ★</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E2E1DC] dark:border-white/12 font-bold text-[14px]">Per-Publication Performance</div>
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                  {data.publications.map((p) => {
+                    const conv = p.viewsCount > 0 ? ((p.purchasesCount / p.viewsCount) * 100).toFixed(1) : '0.0';
+                    return (
+                      <div key={`m-perf-${p.id}`} className="p-4 flex items-center justify-between gap-3 text-[12.5px]">
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#18181A] dark:text-white truncate">{p.title}</div>
+                          <div className="text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                            {p.viewsCount.toLocaleString()} views · {p.purchasesCount} sales · {conv}%
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(p.purchasesCount * p.priceUsdCents, 'USD')}</div>
+                          <div className="text-[11px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">{p.ratingAvg.toFixed(1)} ★</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                        <th className="py-3 px-4">Title</th>
+                        <th className="py-3 px-4 text-right">Views</th>
+                        <th className="py-3 px-4 text-right">Sales</th>
+                        <th className="py-3 px-4 text-right">Conv.</th>
+                        <th className="py-3 px-4 text-right">Est. Revenue</th>
+                        <th className="py-3 px-4 text-right">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8 tabular-nums">
+                      {data.publications.map((p) => {
+                        const conv = p.viewsCount > 0 ? ((p.purchasesCount / p.viewsCount) * 100).toFixed(1) : '0.0';
+                        return (
+                          <tr key={p.id}>
+                            <td className="py-3.5 px-4 font-semibold">{p.title}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{p.viewsCount.toLocaleString()}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{p.purchasesCount}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{conv}%</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(p.purchasesCount * p.priceUsdCents, 'USD')}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{p.ratingAvg.toFixed(1)} ★</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -1485,7 +1561,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                       { value: 'rejected', label: 'Rejected' },
                     ]}
                   />
-                  <button type="button" onClick={() => navigate('/writer/publish')} className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+                  <button type="button" onClick={() => navigate('/writer/publish')} className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer">
                     + New Edition
                   </button>
                 </div>
@@ -1517,7 +1593,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                               <td className="py-3.5 px-4">
                                 <div className="font-semibold">{p.title}</div>
                                 {p.moderationNote && (
-                                  <div className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] mt-0.5 line-clamp-1">
+                                  <div className="text-[11px] text-[#5B5A55] dark:text-[#D4D4D4] mt-0.5 line-clamp-1">
                                     Note: {p.moderationNote}
                                   </div>
                                 )}
@@ -1527,15 +1603,15 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                               <td className="py-3.5 px-4 text-[11.5px]">
                                 {p.isFree ? (
                                   <span className="inline-flex items-center gap-1 text-[#6C707A]">
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Free edition
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#18181A] dark:text-white" /> Free edition
                                   </span>
                                 ) : p.paymentConfirmed ? (
-                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-[#18181A] dark:text-white font-medium">
                                     <CheckCircle2 className="h-3.5 w-3.5" /> Verified
                                     {p.paymentReference ? ` · ${p.paymentReference}` : ''}
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-[#5B5A55] dark:text-[#D4D4D4] font-medium">
                                     {p.status === 'pending_review' ? <Clock className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
                                     Awaiting payment confirmation
                                   </span>
@@ -1559,7 +1635,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                       Unpublish
                                     </button>
                                   ) : (
-                                    <button type="button" onClick={() => void handleStatusChange(p, 'pending_review')} className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
+                                    <button type="button" onClick={() => void handleStatusChange(p, 'pending_review')} className="h-7 px-2.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
                                       Submit
                                     </button>
                                   )}
@@ -1580,7 +1656,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                     </div>
                                     <div className="flex items-end gap-2">
                                       <label className="flex items-center gap-1.5 h-10 text-[12px] whitespace-nowrap cursor-pointer">
-                                        <input type="checkbox" checked={editIsFree} onChange={(e) => setEditIsFree(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                                        <input type="checkbox" checked={editIsFree} onChange={(e) => setEditIsFree(e.target.checked)} className="accent-[#222224] dark:accent-white" />
                                         Free
                                       </label>
                                       {!editIsFree && (
@@ -1594,7 +1670,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                       type="button"
                                       disabled={editSaving}
                                       onClick={() => void handleSaveEditPub(p.id)}
-                                      className="h-10 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                                      className="h-10 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer disabled:opacity-50"
                                     >
                                       {editSaving ? 'Saving...' : 'Save'}
                                     </button>
@@ -1618,7 +1694,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                       type="checkbox"
                                       checked={editHumanAttested}
                                       onChange={(e) => setEditHumanAttested(e.target.checked)}
-                                      className="accent-[#CF432E] dark:accent-[#F4B49C]"
+                                      className="accent-[#222224] dark:accent-white"
                                     />
                                     I attest this work is 100% human-authored (required before editorial submission).
                                   </label>
@@ -1679,7 +1755,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                   />
                 </div>
                 <label className="flex items-center gap-2 h-10 text-[13px] cursor-pointer">
-                  <input type="checkbox" checked={isFree} onChange={(e) => setIsFree(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <input type="checkbox" checked={isFree} onChange={(e) => setIsFree(e.target.checked)} className="accent-[#222224] dark:accent-white" />
                   <span>Publish as Free</span>
                 </label>
                 {!isFree && (
@@ -1705,7 +1781,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
                 {format !== 'ebook' && (
                   <div className="rounded-xl p-3.5 bg-white/75 dark:bg-[#131317]/90 border border-black/10 dark:border-white/10 flex items-start gap-2.5 text-[12.5px]">
-                    <MicOff className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] shrink-0 mt-0.5" />
+                    <MicOff className="h-4 w-4 text-[#5B5A55] dark:text-[#D4D4D4] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-bold">Live audio recording is coming soon.</span>{' '}
                       <span className="text-[#5A5E68] dark:text-[#B4B2BE]">
@@ -1723,7 +1799,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                           Chapter {idx + 1} {idx === 0 ? '· Free Preview' : ''}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
-                          <label className="h-7 px-2.5 rounded-lg bg-white dark:bg-[#1C1C23] border border-black/15 dark:border-white/15 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[#CF432E] dark:hover:border-[#F4B49C]">
+                          <label className="h-7 px-2.5 rounded-lg bg-white dark:bg-[#1C1C23] border border-black/15 dark:border-white/15 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[#222224] dark:hover:border-white/45">
                             <FileText className="h-3 w-3" />
                             <span>{ch.uploadingDoc ? 'Uploading...' : 'Upload Manuscript'}</span>
                             <input
@@ -1739,7 +1815,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             />
                           </label>
                           {chapters.length > 1 && (
-                            <button type="button" onClick={() => removeChapter(idx)} className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 cursor-pointer">
+                            <button type="button" onClick={() => removeChapter(idx)} className="text-[11px] text-[#5B5A55] dark:text-[#D4D4D4] inline-flex items-center gap-1 cursor-pointer">
                               <Trash2 className="h-3 w-3" /> Remove
                             </button>
                           )}
@@ -1777,11 +1853,11 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                         <div className="rounded-xl p-3 bg-[#F7F7FA] dark:bg-[#1A1A22] border border-black/8 dark:border-white/10 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-[12px] font-semibold">
-                              <Headphones className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C]" />
+                              <Headphones className="h-3.5 w-3.5 text-[#5B5A55] dark:text-[#D4D4D4]" />
                               <span>{ch.audioFileName ? ch.audioFileName : 'Chapter Audio File'}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <label className="h-8 px-3 rounded-lg bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                              <label className="h-8 px-3 rounded-lg bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                                 <Upload className="h-3 w-3" />
                                 <span>{ch.uploadingAudio ? 'Uploading...' : ch.audioUrl ? 'Replace Audio' : 'Upload Audio File'}</span>
                                 <input
@@ -1800,7 +1876,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                                 <button
                                   type="button"
                                   onClick={() => updateChapter(idx, { audioUrl: undefined, audioFileName: undefined })}
-                                  className="h-8 px-2.5 rounded-lg border border-black/15 dark:border-white/15 text-[11px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer"
+                                  className="h-8 px-2.5 rounded-lg border border-black/15 dark:border-white/15 text-[11px] font-semibold text-[#5B5A55] dark:text-[#D4D4D4] cursor-pointer"
                                 >
                                   Remove
                                 </button>
@@ -1823,12 +1899,12 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                 </div>
               </div>
 
-              <label className="flex items-start gap-3 p-4 rounded-xl bg-[#FFFFFF] dark:bg-[#000000] border border-[#CF432E]/40 dark:border-[#F4B49C] cursor-pointer">
+              <label className="flex items-start gap-3 p-4 rounded-xl bg-[#FFFFFF] dark:bg-[#000000] border border-[#D8D6CF] dark:border-white/24 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={humanAuthoredAttestation}
                   onChange={(e) => setHumanAuthoredAttestation(e.target.checked)}
-                  className="mt-1 accent-[#CF432E] dark:accent-[#F4B49C]"
+                  className="mt-1 accent-[#222224] dark:accent-white"
                 />
                 <span className="text-[12.5px] leading-relaxed text-[#3D3D44] dark:text-[#FFFFFF]">
                   <strong>Human Authenticity &amp; Copyright Pledge (Required):</strong> I certify that this ebook or audiobook is 100% human-authored and human-narrated with zero AI-generated text or synthetic voices, and that I own full copyright.
@@ -1836,7 +1912,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               </label>
 
               <div className="flex flex-wrap gap-3">
-                <button type="submit" disabled={publishBusy} className="h-11 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#000000] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
+                <button type="submit" disabled={publishBusy} className="h-11 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
                   {publishBusy ? 'Submitting...' : 'Submit for Review'}
                 </button>
                 <button type="button" disabled={publishBusy} onClick={(e) => void handlePublish(e as unknown as React.FormEvent, true)} className="h-11 px-5 rounded-xl border border-black/20 dark:border-white/20 text-[13px] font-semibold cursor-pointer">
@@ -1886,13 +1962,13 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                     <div className="text-[13px]">
                       <span className="text-[#6C707A] dark:text-[#A19D97]">Live preview: </span>
                       <span className="font-mono-num line-through text-[#6C707A] mr-2">{formatMoney(selectedOfferPub.priceUsdCents, 'USD')}</span>
-                      <span className="font-mono-num font-bold text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(offerPreviewCents, 'USD')}</span>
+                      <span className="font-mono-num font-bold text-[#5B5A55] dark:text-[#D4D4D4]">{formatMoney(offerPreviewCents, 'USD')}</span>
                       <span className="text-[#6C707A] ml-2 font-mono-num">({formatMoney(Math.round(offerPreviewCents * settings.kesPerUsd), 'KES')})</span>
                     </div>
                   ) : (
                     <span />
                   )}
-                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer">
+                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer">
                     Launch Offer
                   </button>
                 </div>
@@ -1915,7 +1991,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                           <button type="button" onClick={() => void handleSetOfferStatus(off, off.status === 'active' ? 'paused' : 'active')} className="h-8 px-3 rounded-lg bg-white/80 dark:bg-black/30 border border-black/15 dark:border-white/15 text-[12px] font-semibold cursor-pointer">
                             {off.status === 'active' ? 'Pause' : 'Activate'}
                           </button>
-                          <button type="button" onClick={() => void handleSetOfferStatus(off, 'ended')} className="h-8 px-3 rounded-lg border border-black/15 dark:border-white/15 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer">
+                          <button type="button" onClick={() => void handleSetOfferStatus(off, 'ended')} className="h-8 px-3 rounded-lg border border-black/15 dark:border-white/15 text-[12px] font-semibold text-[#5B5A55] dark:text-[#D4D4D4] cursor-pointer">
                             End
                           </button>
                         </div>
@@ -1992,78 +2068,126 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                   <span className="text-[12px] text-[#6C707A] dark:text-[#A19D97]">
                     Tip: Save your default payout channel in Profile &amp; Settings so it pre-fills here.
                   </span>
-                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
+                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer">
                     Request Payout
                   </button>
                 </div>
               </form>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Paystack Payout Requests</div>
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Destination</th>
-                      <th className="py-3 px-4">Channel</th>
-                      <th className="py-3 px-4">Paystack Ref</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Amount</th>
-                      <th className="py-3 px-4 text-right">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                    {data.payouts.length === 0 ? (
-                      <tr><td colSpan={6} className="py-8 text-center text-[#6C707A]">No payout requests yet.</td></tr>
-                    ) : (
-                      data.payouts.map((py) => (
-                        <tr key={py.id}>
-                          <td className="py-3.5 px-4">{py.destination}</td>
-                          <td className="py-3.5 px-4 uppercase text-[11px] text-[#6C707A]">{py.paystackChannel || '—'}</td>
-                          <td className="py-3.5 px-4 font-mono-num text-[11.5px]">{py.paystackReference || 'Pending'}</td>
-                          <td className="py-3.5 px-4 capitalize font-medium">{py.status}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
-                          <td className="py-3.5 px-4 text-right text-[#6C707A] text-[12px]">
-                            {new Date(py.paystackPaidAt || py.requestedAt).toLocaleDateString()}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+              <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E2E1DC] dark:border-white/12 font-bold text-[14px]">Paystack Payout Requests</div>
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                  {data.payouts.length === 0 ? (
+                    <div className="py-8 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">No payout requests yet.</div>
+                  ) : (
+                    data.payouts.map((py) => (
+                      <div key={`m-wpy-${py.id}`} className="p-4 flex items-start justify-between gap-3 text-[12.5px]">
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#18181A] dark:text-white truncate">{py.destination}</div>
+                          <div className="text-[11px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                            {py.paystackReference || 'Pending ref'} · {new Date(py.paystackPaidAt || py.requestedAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(py.amountUsdCents, 'USD')}</div>
+                          <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${py.status === 'paid' ? 'console-badge-solid' : 'console-badge-soft'}`}>
+                            {py.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                        <th className="py-3 px-4">Destination</th>
+                        <th className="py-3 px-4">Channel</th>
+                        <th className="py-3 px-4">Paystack Ref</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Amount</th>
+                        <th className="py-3 px-4 text-right">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8 tabular-nums">
+                      {data.payouts.length === 0 ? (
+                        <tr><td colSpan={6} className="py-8 text-center text-[#7B7A74] dark:text-[#A3A3A3]">No payout requests yet.</td></tr>
+                      ) : (
+                        data.payouts.map((py) => (
+                          <tr key={py.id}>
+                            <td className="py-3.5 px-4">{py.destination}</td>
+                            <td className="py-3.5 px-4 uppercase text-[11px] text-[#7B7A74] dark:text-[#A3A3A3]">{py.paystackChannel || '—'}</td>
+                            <td className="py-3.5 px-4 font-mono-num text-[11.5px]">{py.paystackReference || 'Pending'}</td>
+                            <td className="py-3.5 px-4">
+                              <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${py.status === 'paid' ? 'console-badge-solid' : 'console-badge-soft'}`}>
+                                {py.status}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
+                            <td className="py-3.5 px-4 text-right text-[#7B7A74] dark:text-[#A3A3A3] text-[12px]">
+                              {new Date(py.paystackPaidAt || py.requestedAt).toLocaleDateString()}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] font-bold text-[14px]">Sales & Commission Ledger ({filteredSales.length})</div>
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Ref</th>
-                      <th className="py-3 px-4">Title</th>
-                      <th className="py-3 px-4">Channel</th>
-                      <th className="py-3 px-4 text-right">Paid</th>
-                      <th className="py-3 px-4 text-right">Fee</th>
-                      <th className="py-3 px-4 text-right">Your Share</th>
-                      <th className="py-3 px-4 text-right">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                    {filteredSales.length === 0 ? (
-                      <tr><td colSpan={7} className="py-8 text-center text-[#6C707A]">No sales recorded in this range.</td></tr>
-                    ) : (
-                      filteredSales.map((tx) => (
-                        <tr key={tx.id}>
-                          <td className="py-3.5 px-4 font-mono-num text-[12px]">{tx.reference}</td>
-                          <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
-                          <td className="py-3.5 px-4 text-[12px] text-[#6C707A]">{formatPaymentLabel(tx.paymentMethod)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num text-[#6C707A]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right text-[#6C707A]">{new Date(tx.createdAt).toLocaleDateString()}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+              <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E2E1DC] dark:border-white/12 font-bold text-[14px]">Sales & Commission Ledger ({filteredSales.length})</div>
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                  {filteredSales.length === 0 ? (
+                    <div className="py-8 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">No sales recorded in this range.</div>
+                  ) : (
+                    filteredSales.map((tx) => (
+                      <div key={`m-ws-${tx.id}`} className="p-4 flex items-start justify-between gap-3 text-[12.5px]">
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#18181A] dark:text-white truncate">{tx.publicationTitle}</div>
+                          <div className="text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">{formatPaymentLabel(tx.paymentMethod)} · {new Date(tx.createdAt).toLocaleDateString()}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(tx.writerEarningsCents, tx.currency)}</div>
+                          <div className="text-[10.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">Paid {formatMoney(tx.netPaidCents, tx.currency)}</div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                        <th className="py-3 px-4">Ref</th>
+                        <th className="py-3 px-4">Title</th>
+                        <th className="py-3 px-4">Channel</th>
+                        <th className="py-3 px-4 text-right">Paid</th>
+                        <th className="py-3 px-4 text-right">Fee</th>
+                        <th className="py-3 px-4 text-right">Your Share</th>
+                        <th className="py-3 px-4 text-right">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8 tabular-nums">
+                      {filteredSales.length === 0 ? (
+                        <tr><td colSpan={7} className="py-8 text-center text-[#7B7A74] dark:text-[#A3A3A3]">No sales recorded in this range.</td></tr>
+                      ) : (
+                        filteredSales.map((tx) => (
+                          <tr key={tx.id}>
+                            <td className="py-3.5 px-4 font-mono-num text-[12px]">{tx.reference}</td>
+                            <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
+                            <td className="py-3.5 px-4 text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">{formatPaymentLabel(tx.paymentMethod)}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
+                            <td className="py-3.5 px-4 text-right text-[#7B7A74] dark:text-[#A3A3A3]">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -2073,9 +2197,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               <h1 className="text-[26px] font-bold tracking-tight">Writer Subscription</h1>
               <div className="rounded-2xl card-tint-mint p-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="text-[12px] text-[#2A7254] dark:text-[#8BE0B7]">Current Plan</div>
+                  <div className="text-[12px] text-[#5B5A55] dark:text-[#D4D4D4]">Current Plan</div>
                   <div className="text-[22px] font-bold">{data.subscription?.packageName || 'Basic Writer'}</div>
-                  <div className="text-[13px] text-[#4E695E] dark:text-[#9BB5A8] capitalize">
+                  <div className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] capitalize">
                     Status: {data.subscription?.status || 'trial'} · Renews {data.subscription ? new Date(data.subscription.currentPeriodEnd).toLocaleDateString() : 'soon'}
                   </div>
                 </div>
@@ -2107,7 +2231,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                         type="button"
                         disabled={data.subscription?.packageCode === pkg.code}
                         onClick={() => void handleSwitchPlan(pkg.code)}
-                        className="mt-6 h-10 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold disabled:opacity-40 cursor-pointer"
+                        className="mt-6 h-10 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold disabled:opacity-40 cursor-pointer"
                       >
                         {data.subscription?.packageCode === pkg.code ? 'Active Plan' : `Switch to ${pkg.name}`}
                       </button>
@@ -2130,15 +2254,15 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                         <span className="font-bold">
                           {r.userName} · <span className="font-normal text-[#6C707A]">{r.targetTitle}</span>
-                          {r.verifiedPurchase && <span className="ml-2 text-[11px] font-normal text-[#CF432E] dark:text-[#F4B49C]">Verified reader</span>}
+                          {r.verifiedPurchase && <span className="ml-2 text-[11px] font-normal text-[#5B5A55] dark:text-[#D4D4D4]">Verified reader</span>}
                         </span>
-                        <span className="text-[#CF432E] dark:text-[#F4B49C]">{'★'.repeat(r.rating)}</span>
+                        <span className="text-[#5B5A55] dark:text-[#D4D4D4]">{'★'.repeat(r.rating)}</span>
                       </div>
                       {r.title && <div className="text-[14px] font-semibold">{r.title}</div>}
                       <p className="text-[14px] text-[#52525B] dark:text-[#C0BAC2]">{r.body}</p>
                       {r.authorReply ? (
                         <div className="rounded-xl p-3 bg-white/70 dark:bg-black/25 border border-black/8 dark:border-white/10 text-[13px]">
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#CF432E] dark:text-[#F4B49C]">
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B5A55] dark:text-[#D4D4D4]">
                             Your Reply {r.authorReplyAt && `· ${new Date(r.authorReplyAt).toLocaleDateString()}`}
                           </div>
                           <p className="mt-1">{r.authorReply}</p>
@@ -2156,7 +2280,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             type="button"
                             disabled={replyingId === r.id || !(replyDrafts[r.id] || '').trim()}
                             onClick={() => void handleReplySubmit(r.id)}
-                            className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold shrink-0 disabled:opacity-40 cursor-pointer"
+                            className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 disabled:opacity-40 cursor-pointer"
                           >
                             {replyingId === r.id ? 'Posting...' : 'Post Reply'}
                           </button>
@@ -2196,7 +2320,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                       type="button"
                       disabled={uploadingPortrait}
                       onClick={() => portraitInputRef.current?.click()}
-                      className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="h-9 px-4 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Camera className="h-3.5 w-3.5" />
                       <span>{uploadingPortrait ? 'Uploading…' : data.author.portraitUrl ? 'Change Portrait' : 'Upload Portrait'}</span>
@@ -2237,7 +2361,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                 <label className="block text-[12px] font-semibold mb-1.5">Website</label>
                 <input type="url" value={authorWebsite} onChange={(e) => setAuthorWebsite(e.target.value)} placeholder="https://" className={inputCls} />
               </div>
-              <button type="submit" disabled={savingProfile} className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={savingProfile} className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50">
                 {savingProfile ? 'Saving...' : 'Save Author Profile'}
               </button>
             </form>

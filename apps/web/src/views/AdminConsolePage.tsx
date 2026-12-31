@@ -503,6 +503,8 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const { user, isAdmin, theme, navigate, refreshBootstrap, toast } = useAqili();
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [sysData, setSysData] = useState<SystemStatusData | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   // Filters & drafts
   const [globalSearch, setGlobalSearch] = useState('');
@@ -582,8 +584,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const section = subPath.split('/')[0] || 'overview';
   const isSuperAdmin = Boolean(user?.roles.includes('super_admin'));
 
-  const load = async () => {
+  const load = async (silent = false) => {
     if (!user || !isAdmin) return;
+    if (!silent) setIsRefreshing(true);
     try {
       const [res, sys] = await Promise.all([
         apiFetch<AdminOverviewData>('/admin/overview'),
@@ -591,21 +594,43 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       ]);
       setData(res);
       setSysData(sys);
-      setPlatformName(res.settings.platformName);
-      setCommissionPct(res.settings.commissionRatePct);
-      setKesPerUsd(res.settings.kesPerUsd);
-      setDefaultTrialDays(res.settings.defaultTrialDays);
-      setOffersEnabled(res.settings.offersEnabled);
-      setAllowPublicUploads(res.settings.allowPublicUploads);
-      setHeroTitle(res.settings.homepageHeroTitle);
-      setHeroSubtitle(res.settings.homepageHeroSubtitle);
+      setLastUpdated(new Date());
+      if (!silent) {
+        setPlatformName(res.settings.platformName);
+        setCommissionPct(res.settings.commissionRatePct);
+        setKesPerUsd(res.settings.kesPerUsd);
+        setDefaultTrialDays(res.settings.defaultTrialDays);
+        setOffersEnabled(res.settings.offersEnabled);
+        setAllowPublicUploads(res.settings.allowPublicUploads);
+        setHeroTitle(res.settings.homepageHeroTitle);
+        setHeroSubtitle(res.settings.homepageHeroSubtitle);
+      }
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Unable to load Admin Console', 'error');
+      if (!silent) toast(err instanceof Error ? err.message : 'Unable to load Admin Console', 'error');
+    } finally {
+      if (!silent) setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
     void load();
+  }, [user?.id, isAdmin]);
+
+  useEffect(() => {
+    if (!user || !isAdmin) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void load(true);
+      }
+    }, 30000);
+    const onFocus = () => {
+      void load(true);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [user?.id, isAdmin]);
 
   const filteredUsers = useMemo(() => {
@@ -1023,18 +1048,33 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/admin' },
     {
-      key: 'group-activity',
-      label: 'Activity & Logs',
-      icon: Clock,
-      to: '/admin/system',
+      key: 'group-catalog',
+      label: 'Catalog',
+      icon: BookOpen,
+      to: '/admin/books',
       children: [
-        { key: 'system', label: 'System & Activity Logs', icon: Database, to: '/admin/system' },
-        { key: 'reports', label: 'Reports & Support', icon: Flag, to: '/admin/reports', badge: data?.metrics.openReports || 0 },
+        { key: 'books', label: 'Books & Ebooks', icon: BookOpen, to: '/admin/books', badge: data?.metrics.publishedBooks || 0 },
+        { key: 'audiobooks', label: 'Audiobooks', icon: Headphones, to: '/admin/audiobooks', badge: data?.metrics.publishedAudiobooks || 0 },
+        { key: 'moderation', label: 'Review & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
+        { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
+      ],
+    },
+    {
+      key: 'group-revenue',
+      label: 'Revenue',
+      icon: Wallet,
+      to: '/admin/payouts',
+      children: [
+        { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
+        { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
+        { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
+        { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
+        { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
       ],
     },
     {
       key: 'group-people',
-      label: 'People & Partners',
+      label: 'People',
       icon: Users,
       to: '/admin/users',
       children: [
@@ -1045,20 +1085,13 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       ],
     },
     {
-      key: 'group-commerce',
-      label: 'Commerce & Content',
-      icon: Wallet,
-      to: '/admin/books',
+      key: 'group-activity',
+      label: 'Activity',
+      icon: Clock,
+      to: '/admin/system',
       children: [
-        { key: 'books', label: 'Books & Ebooks', icon: BookOpen, to: '/admin/books', badge: data?.metrics.publishedBooks || 0 },
-        { key: 'audiobooks', label: 'Audiobooks', icon: Headphones, to: '/admin/audiobooks', badge: data?.metrics.publishedAudiobooks || 0 },
-        { key: 'moderation', label: 'Catalog & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
-        { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
-        { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
-        { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
-        { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
-        { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
-        { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
+        { key: 'system', label: 'System & Logs', icon: Database, to: '/admin/system' },
+        { key: 'reports', label: 'Reports & Support', icon: Flag, to: '/admin/reports', badge: data?.metrics.openReports || 0 },
       ],
     },
     {
@@ -1072,6 +1105,13 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
         { key: 'company', label: 'Company & Growth', icon: Building2, to: '/admin/company' },
       ],
     },
+  ];
+
+  const mobileDockItems: ConsoleNavItem[] = [
+    { key: 'overview', label: 'Home', icon: LayoutDashboard, to: '/admin' },
+    { key: 'books', label: 'Books', icon: BookOpen, to: '/admin/books' },
+    { key: 'audiobooks', label: 'Audio', icon: Headphones, to: '/admin/audiobooks' },
+    { key: 'payouts', label: 'Sales', icon: Wallet, to: '/admin/payouts' },
   ];
 
   const favourites: ConsoleFavourite[] = [
@@ -1186,9 +1226,13 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       searchValue={globalSearch}
       onSearchChange={setGlobalSearch}
       searchPlaceholder="Search users, catalog, or logs..."
+      onRefresh={() => load(false)}
+      isRefreshing={isRefreshing}
+      lastUpdated={lastUpdated}
+      mobileDockItems={mobileDockItems}
       topRightMeta={
         data
-          ? `Commission: ${data.settings.commissionRatePct}% · FX: ${data.settings.kesPerUsd} KES/$`
+          ? `Fee: ${data.settings.commissionRatePct}% · ${data.settings.kesPerUsd} KES/$`
           : 'Loading...'
       }
     >
@@ -1699,24 +1743,43 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 </div>
               </div>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <table className="w-full text-left text-[12.5px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Role</th>
-                      <th className="py-3 px-4">Create Admins & Roles</th>
-                      <th className="py-3 px-4">Global Settings</th>
-                      <th className="py-3 px-4">Payouts & Pricing</th>
-                      <th className="py-3 px-4">Catalog & Reports</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                    <tr><td className="py-3 px-4 font-bold">Super Admin</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
-                    <tr><td className="py-3 px-4 font-bold">Operations Admin</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">Limited</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
-                    <tr><td className="py-3 px-4 font-bold">Finance Admin</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td><td className="py-3 px-4 text-[#848894]">Read</td></tr>
-                    <tr><td className="py-3 px-4 font-bold">Content Moderator</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#848894]">—</td><td className="py-3 px-4 text-[#2A7254] dark:text-[#8BE0B7]">Full</td></tr>
-                  </tbody>
-                </table>
+              <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10 text-[12.5px]">
+                  {[
+                    { role: 'Super Admin', perms: ['Admins: Full', 'Settings: Full', 'Payouts: Full', 'Catalog: Full'] },
+                    { role: 'Operations Admin', perms: ['Admins: —', 'Settings: Limited', 'Payouts: Full', 'Catalog: Full'] },
+                    { role: 'Finance Admin', perms: ['Admins: —', 'Settings: —', 'Payouts: Full', 'Catalog: Read'] },
+                    { role: 'Content Moderator', perms: ['Admins: —', 'Settings: —', 'Payouts: —', 'Catalog: Full'] },
+                  ].map((row) => (
+                    <div key={row.role} className="p-4 space-y-2">
+                      <div className="font-bold text-[#18181A] dark:text-white">{row.role}</div>
+                      <div className="flex flex-wrap gap-1.5 text-[11px] text-[#5B5A55] dark:text-[#D4D4D4]">
+                        {row.perms.map((perm) => (
+                          <span key={perm} className="px-2 py-0.5 rounded-full console-badge-soft">{perm}</span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[12.5px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                        <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Create Admins & Roles</th>
+                        <th className="py-3 px-4">Global Settings</th>
+                        <th className="py-3 px-4">Payouts & Pricing</th>
+                        <th className="py-3 px-4">Catalog & Reports</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8">
+                      <tr><td className="py-3 px-4 font-bold">Super Admin</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td></tr>
+                      <tr><td className="py-3 px-4 font-bold">Operations Admin</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 text-[#7B7A74] dark:text-[#A3A3A3]">Limited</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td></tr>
+                      <tr><td className="py-3 px-4 font-bold">Finance Admin</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td><td className="py-3 px-4 text-[#7B7A74] dark:text-[#A3A3A3]">Read</td></tr>
+                      <tr><td className="py-3 px-4 font-bold">Content Moderator</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 text-[#8E8D87] dark:text-[#737373]">—</td><td className="py-3 px-4 font-semibold text-[#18181A] dark:text-white">Full</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -2688,38 +2751,22 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     ))}
                   </div>
                 </div>
-                <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                  <table className="w-full text-left text-[13px]">
-                    <thead>
-                      <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                        <th className="py-3 px-4">Writer</th>
-                        <th className="py-3 px-4">Destination</th>
-                        <th className="py-3 px-4">Channel</th>
-                        <th className="py-3 px-4">Paystack Ref / Code</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">Processed</th>
-                        <th className="py-3 px-4 text-right">Amount</th>
-                        <th className="py-3 px-4 text-right">Process</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                      {filteredPayouts.length === 0 ? (
-                        <tr><td colSpan={8} className="py-8 text-center text-[#6C707A]">No payouts match this filter.</td></tr>
-                      ) : (
-                        filteredPayouts.map((py) => (
-                          <tr key={py.id}>
-                            <td className="py-3.5 px-4 font-semibold whitespace-nowrap">{py.writerName}</td>
-                            <td className="py-3.5 px-4 text-[12px]">{py.destination}</td>
-                            <td className="py-3.5 px-4 uppercase text-[11px] text-[#6C707A]">{py.paystackChannel || '—'}</td>
-                            <td className="py-3.5 px-4 font-mono-num text-[11px]">
-                              <div>{py.paystackReference || '—'}</div>
-                              {py.paystackTransferCode && (
-                                <div className="text-[10px] text-[#848894]">{py.paystackTransferCode}</div>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4 capitalize text-[12px] font-semibold">
+                <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                  <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                    {filteredPayouts.length === 0 ? (
+                      <div className="py-8 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">No payouts match this filter.</div>
+                    ) : (
+                      filteredPayouts.map((py) => (
+                        <div key={`m-py-${py.id}`} className="p-4 space-y-2.5 text-[12.5px]">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="font-bold text-[#18181A] dark:text-white truncate">{py.writerName}</div>
+                              <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{py.destination}</div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(py.amountUsdCents, 'USD')}</div>
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${
+                                className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
                                   py.status === 'paid'
                                     ? 'console-badge-solid'
                                     : py.status === 'pending'
@@ -2731,63 +2778,143 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               >
                                 {py.status}
                               </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-[11.5px] text-[#6C707A] whitespace-nowrap">
-                              {py.paystackPaidAt || py.processedAt
-                                ? new Date(py.paystackPaidAt || py.processedAt!).toLocaleDateString()
-                                : '—'}
-                              {py.processedBy && <div className="text-[10px] text-[#848894]">{py.processedBy}</div>}
-                            </td>
-                            <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
-                            <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
-                              {(py.status === 'pending' || py.status === 'approved') && (
-                                <>
-                                  <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
-                                    Pay via Paystack
-                                  </button>
-                                  <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">
-                                    Reject
-                                  </button>
-                                </>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                            <span className="font-mono-num">{py.paystackReference || py.paystackChannel || 'Pending ref'}</span>
+                            {(py.status === 'pending' || py.status === 'approved') && (
+                              <div className="flex items-center gap-1.5">
+                                <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
+                                  Pay via Paystack
+                                </button>
+                                <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-outline text-[11px] font-semibold cursor-pointer">
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                          <th className="py-3 px-4">Writer</th>
+                          <th className="py-3 px-4">Destination</th>
+                          <th className="py-3 px-4">Channel</th>
+                          <th className="py-3 px-4">Paystack Ref / Code</th>
+                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4">Processed</th>
+                          <th className="py-3 px-4 text-right">Amount</th>
+                          <th className="py-3 px-4 text-right">Process</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8 tabular-nums">
+                        {filteredPayouts.length === 0 ? (
+                          <tr><td colSpan={8} className="py-8 text-center text-[#7B7A74] dark:text-[#A3A3A3]">No payouts match this filter.</td></tr>
+                        ) : (
+                          filteredPayouts.map((py) => (
+                            <tr key={py.id}>
+                              <td className="py-3.5 px-4 font-semibold whitespace-nowrap">{py.writerName}</td>
+                              <td className="py-3.5 px-4 text-[12px]">{py.destination}</td>
+                              <td className="py-3.5 px-4 uppercase text-[11px] text-[#7B7A74] dark:text-[#A3A3A3]">{py.paystackChannel || '—'}</td>
+                              <td className="py-3.5 px-4 font-mono-num text-[11px]">
+                                <div>{py.paystackReference || '—'}</div>
+                                {py.paystackTransferCode && (
+                                  <div className="text-[10px] text-[#8E8D87]">{py.paystackTransferCode}</div>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 capitalize text-[12px] font-semibold">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${
+                                    py.status === 'paid'
+                                      ? 'console-badge-solid'
+                                      : py.status === 'pending'
+                                        ? 'console-badge-accent'
+                                        : py.status === 'rejected'
+                                          ? 'console-badge-outline'
+                                          : 'console-badge-soft'
+                                  }`}
+                                >
+                                  {py.status}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] whitespace-nowrap">
+                                {py.paystackPaidAt || py.processedAt
+                                  ? new Date(py.paystackPaidAt || py.processedAt!).toLocaleDateString()
+                                  : '—'}
+                                {py.processedBy && <div className="text-[10px] text-[#8E8D87]">{py.processedBy}</div>}
+                              </td>
+                              <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(py.amountUsdCents, 'USD')}</td>
+                              <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                                {(py.status === 'pending' || py.status === 'approved') && (
+                                  <>
+                                    <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
+                                      Pay via Paystack
+                                    </button>
+                                    <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-full console-badge-outline text-[11px] font-semibold cursor-pointer">
+                                      Reject
+                                    </button>
+                                  </>
+                                )}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
               <div className="space-y-3">
                 <h2 className="text-[16px] font-bold">Transactions & Commissions ({filteredPurchases.length})</h2>
-                <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                  <table className="w-full text-left text-[13px]">
-                    <thead>
-                      <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                        <th className="py-3 px-4">Reference</th>
-                        <th className="py-3 px-4">Title</th>
-                        <th className="py-3 px-4">Buyer</th>
-                        <th className="py-3 px-4">Channel</th>
-                        <th className="py-3 px-4 text-right">Paid</th>
-                        <th className="py-3 px-4 text-right">Commission</th>
-                        <th className="py-3 px-4 text-right">Writer Net</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                      {filteredPurchases.map((tx) => (
-                        <tr key={tx.id}>
-                          <td className="py-3.5 px-4 font-mono-num text-[11px]">{tx.reference}</td>
-                          <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
-                          <td className="py-3.5 px-4 text-[#6C707A] dark:text-[#9E9AA4]">{tx.userName}</td>
-                          <td className="py-3.5 px-4 uppercase text-[11px]">{tx.paymentMethod.replace('_', ' ')}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num text-[#5B5A55] dark:text-[#D4D4D4]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
+                <div className="rounded-2xl card-tint-neutral overflow-hidden">
+                  <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                    {filteredPurchases.map((tx) => (
+                      <div key={`m-tx-${tx.id}`} className="p-4 flex items-start justify-between gap-3 text-[12.5px]">
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#18181A] dark:text-white truncate">{tx.publicationTitle}</div>
+                          <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{tx.userName} · {tx.paymentMethod.replace('_', ' ')}</div>
+                          <div className="text-[10.5px] font-mono-num text-[#8E8D87] mt-0.5">{tx.reference}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(tx.netPaidCents, tx.currency)}</div>
+                          <div className="text-[10.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">Net {formatMoney(tx.writerEarningsCents, tx.currency)}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-[#E2E1DC] dark:border-white/12 text-[#7B7A74] dark:text-[#A3A3A3]">
+                          <th className="py-3 px-4">Reference</th>
+                          <th className="py-3 px-4">Title</th>
+                          <th className="py-3 px-4">Buyer</th>
+                          <th className="py-3 px-4">Channel</th>
+                          <th className="py-3 px-4 text-right">Paid</th>
+                          <th className="py-3 px-4 text-right">Commission</th>
+                          <th className="py-3 px-4 text-right">Writer Net</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#E8E7E1] dark:divide-white/8 tabular-nums">
+                        {filteredPurchases.map((tx) => (
+                          <tr key={tx.id}>
+                            <td className="py-3.5 px-4 font-mono-num text-[11px]">{tx.reference}</td>
+                            <td className="py-3.5 px-4 font-medium">{tx.publicationTitle}</td>
+                            <td className="py-3.5 px-4 text-[#7B7A74] dark:text-[#A3A3A3]">{tx.userName}</td>
+                            <td className="py-3.5 px-4 uppercase text-[11px]">{tx.paymentMethod.replace('_', ' ')}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num text-[#5B5A55] dark:text-[#D4D4D4]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
+                            <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             </div>
