@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   LogOut,
   Menu,
@@ -13,11 +16,9 @@ import {
   ShieldCheck,
   Star,
   Sun,
-  BookOpen,
   X,
 } from 'lucide-react';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { AqiliLogo } from './AqiliLogo.tsx';
 import { ScrollDotsRail } from './StyledPickers.tsx';
 
 export type FolderTint = 'lavender' | 'sky' | 'peach' | 'mint' | 'amber' | 'rose';
@@ -28,6 +29,7 @@ export interface ConsoleNavItem {
   icon: React.ComponentType<{ className?: string }>;
   to: string;
   badge?: number;
+  children?: ConsoleNavItem[];
 }
 
 export interface ConsoleFavourite {
@@ -51,12 +53,23 @@ interface ConsoleShellProps {
   children: React.ReactNode;
 }
 
-const SIDEBAR_STORAGE_KEY = 'aqili_console_sidebar_collapsed';
+const SIDEBAR_STORAGE_KEY = 'aqili_console_sidebar_collapsed_v2';
+
+function getItemBadgeTotal(item: ConsoleNavItem): number {
+  const self = item.badge || 0;
+  const childSum = (item.children || []).reduce((acc, c) => acc + (c.badge || 0), 0);
+  return self + childSum;
+}
+
+function isItemActive(item: ConsoleNavItem, activeSection: string): boolean {
+  if (item.key === activeSection) return true;
+  if (item.children?.some((c) => c.key === activeSection)) return true;
+  return false;
+}
 
 /**
- * Isolated full-viewport console shell.
- * Keeps users strictly inside the active console until they explicitly click "Visit Public Page".
- * Supports collapsible desktop sidebar, mobile slide-over menu, and a quick workspace/account drawer.
+ * Isolated full-viewport console shell matching the floating pill-rail reference
+ * in light mode and strict black-and-white liquid glassmorphism in dark mode.
  */
 export function ConsoleShell({
   portalLabel,
@@ -68,7 +81,7 @@ export function ConsoleShell({
   topRightMeta,
   searchValue = '',
   onSearchChange,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder = 'Search me...',
   children,
 }: ConsoleShellProps) {
   const { user, isAdmin, isWriter, activateWriter, theme, toggleTheme, navigate, logout, toast } = useAqili();
@@ -76,13 +89,35 @@ export function ConsoleShell({
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [confirmPublicOpen, setConfirmPublicOpen] = useState(false);
   const [activatingWriter, setActivatingWriter] = useState(false);
+  const [openFlyoutKey, setOpenFlyoutKey] = useState<string | null>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+      const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (stored === '0') return false;
+      return true;
     } catch {
-      return false;
+      return true;
     }
   });
+
+  const activeParentKey = useMemo(() => {
+    const match = navItems.find((item) => item.children?.some((c) => c.key === activeSection));
+    return match?.key || null;
+  }, [navItems, activeSection]);
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    if (activeParentKey) initial[activeParentKey] = true;
+    return initial;
+  });
+
+  useEffect(() => {
+    if (activeParentKey) {
+      setOpenGroups((prev) => (prev[activeParentKey] ? prev : { ...prev, [activeParentKey]: true }));
+    }
+  }, [activeParentKey]);
 
   useEffect(() => {
     try {
@@ -90,10 +125,33 @@ export function ConsoleShell({
     } catch {
       // Ignore storage restrictions
     }
+    if (!collapsed) setOpenFlyoutKey(null);
   }, [collapsed]);
+
+  useEffect(() => {
+    if (!openFlyoutKey) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (railRef.current && !railRef.current.contains(e.target as Node)) {
+        setOpenFlyoutKey(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenFlyoutKey(null);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openFlyoutKey]);
 
   const handleToggleCollapse = () => {
     setCollapsed((prev) => !prev);
+  };
+
+  const handleToggleGroup = (key: string) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleLogout = () => {
@@ -121,34 +179,19 @@ export function ConsoleShell({
     }
   };
 
-  const sidebarContent = (isMobile = false) => {
-    const isMini = !isMobile && collapsed;
-    return (
-      <div className="flex h-full flex-col bg-white dark:bg-[#000000] text-[#18191D] dark:text-[#FFFFFF]">
-        {/* Brand Row */}
-        <div
-          className={`flex h-16 items-center border-b border-[#ECEEF3] dark:border-[#23232A] ${
-            isMini ? 'justify-center px-2' : 'justify-between px-4'
-          }`}
-        >
-          {!isMini && (
-            <button
-              type="button"
-              onClick={() => {
-                if (navItems[0]?.to) navigate(navItems[0].to);
-                setMobileOpen(false);
-              }}
-              className="flex items-center gap-2 cursor-pointer min-w-0"
-              title={`Stay in ${portalLabel}`}
-            >
-              <AqiliLogo variant="full" size="sm" />
-            </button>
-          )}
+  const renderExpandedNav = (isMobile = false) => (
+    <div className="flex flex-col h-full gap-3">
+      {/* Main Capsule Panel */}
+      <div className="console-rail flex-1 rounded-[26px] p-3 flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-2 pb-3 mb-2 border-b border-white/10">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/60 truncate">
+            {portalLabel}
+          </span>
           {isMobile ? (
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#6C707A] hover:bg-[#F3F4F7] dark:hover:bg-[#22222A] cursor-pointer"
+              className="h-7 w-7 rounded-full flex items-center justify-center text-white/75 hover:bg-white/12 cursor-pointer"
               aria-label="Close sidebar"
             >
               <X className="h-4 w-4" />
@@ -157,98 +200,121 @@ export function ConsoleShell({
             <button
               type="button"
               onClick={handleToggleCollapse}
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#6C707A] hover:bg-[#F3F4F7] dark:hover:bg-[#22222A] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
-              title={isMini ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={isMini ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!isMini}
+              className="h-7 w-7 rounded-full flex items-center justify-center text-white/75 hover:bg-white/12 cursor-pointer"
+              title="Collapse sidebar to icon rail"
+              aria-label="Collapse sidebar"
             >
-              {isMini ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              <PanelLeftClose className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        {/* Scrollable Navigation */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
-          <div className="space-y-0.5">
-            {!isMini && (
-              <div className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#9296A1] dark:text-[#6E6C78]">
-                {portalLabel}
-              </div>
-            )}
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeSection === item.key;
+        <nav className="flex-1 overflow-y-auto pr-0.5 space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const hasChildren = Boolean(item.children?.length);
+            const active = isItemActive(item, activeSection);
+            const isOpen = Boolean(openGroups[item.key]);
+            const badgeTotal = getItemBadgeTotal(item);
+
+            if (!hasChildren) {
               return (
                 <button
                   key={item.key}
                   type="button"
-                  title={isMini ? item.label : undefined}
-                  aria-label={item.label}
                   onClick={() => {
                     navigate(item.to);
                     setMobileOpen(false);
                   }}
-                  className={`relative w-full flex items-center rounded-xl text-[13px] font-medium transition-colors cursor-pointer ${
-                    isMini ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
-                  } ${
-                    active
-                      ? 'bg-[#F1F2F7] text-[#141519] dark:bg-[#F4B49C] dark:text-[#000000] font-semibold'
-                      : 'text-[#5A5E68] hover:bg-[#F6F7FA] dark:text-[#A4A1AA] dark:hover:bg-[#1B1B22]'
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                    active ? 'console-rail-active font-semibold' : 'text-white/75 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="h-[17px] w-[17px] shrink-0" />
-                  {!isMini && <span className="truncate flex-1 text-left">{item.label}</span>}
-                  {typeof item.badge === 'number' && item.badge > 0 && (
-                    isMini ? (
-                      <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-[#CF432E] dark:bg-[#F4B49C]" />
-                    ) : (
-                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#E63946] dark:bg-[#F4B49C] text-white dark:text-[#111115] text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center">
-                        {item.badge}
-                      </span>
-                    )
+                  <span className="truncate flex-1 text-left">{item.label}</span>
+                  {badgeTotal > 0 && (
+                    <span
+                      className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center ${
+                        active ? 'bg-[#18181A] text-white dark:bg-black dark:text-white' : 'bg-white/18 text-white'
+                      }`}
+                    >
+                      {badgeTotal}
+                    </span>
                   )}
                 </button>
               );
-            })}
-          </div>
+            }
 
-          {/* Notifications Row */}
-          {notificationTo && (
-            <div className="pt-3 border-t border-[#ECEEF3] dark:border-[#23232A]">
-              <button
-                type="button"
-                title={isMini ? 'Notifications' : undefined}
-                aria-label="Notifications"
-                onClick={() => {
-                  navigate(notificationTo);
-                  setMobileOpen(false);
-                }}
-                className={`relative w-full flex items-center rounded-xl text-[13px] font-medium text-[#5A5E68] hover:bg-[#F6F7FA] dark:text-[#A4A1AA] dark:hover:bg-[#1B1B22] cursor-pointer ${
-                  isMini ? 'justify-center px-0 py-2.5' : 'justify-between px-3 py-2.5'
-                }`}
-              >
-                <span className="inline-flex items-center gap-3">
-                  <Bell className="h-[17px] w-[17px] shrink-0" />
-                  {!isMini && <span>Notifications</span>}
-                </span>
-                {notificationCount > 0 && (
-                  isMini ? (
-                    <span className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-[#CF432E]" />
-                  ) : (
-                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#E63946] dark:bg-[#F4B49C] text-white dark:text-[#111115] text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center">
-                      {notificationCount}
+            return (
+              <div key={item.key} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleToggleGroup(item.key)}
+                  aria-expanded={isOpen}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                    active && !isOpen
+                      ? 'console-rail-active font-semibold'
+                      : active
+                        ? 'bg-white/14 text-white font-semibold'
+                        : 'text-white/75 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="h-[17px] w-[17px] shrink-0" />
+                  <span className="truncate flex-1 text-left">{item.label}</span>
+                  {badgeTotal > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-white/18 text-white text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                      {badgeTotal}
                     </span>
-                  )
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="pl-5 pr-1 py-1 space-y-0.5 border-l border-white/12 ml-5">
+                    {item.children!.map((sub) => {
+                      const SubIcon = sub.icon;
+                      const subActive = activeSection === sub.key;
+                      return (
+                        <button
+                          key={sub.key}
+                          type="button"
+                          onClick={() => {
+                            navigate(sub.to);
+                            setMobileOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[12.5px] font-medium transition-all cursor-pointer ${
+                            subActive
+                              ? 'console-rail-active font-semibold'
+                              : 'text-white/68 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <SubIcon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                          <span className="truncate flex-1 text-left">{sub.label}</span>
+                          {typeof sub.badge === 'number' && sub.badge > 0 && (
+                            <span
+                              className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
+                                subActive ? 'bg-[#18181A] text-white' : 'bg-white/18 text-white'
+                              }`}
+                            >
+                              {sub.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
-            </div>
-          )}
+              </div>
+            );
+          })}
 
-          {/* Favourites / Quick Access */}
-          {!isMini && favourites.length > 0 && (
-            <div className="pt-3 border-t border-[#ECEEF3] dark:border-[#23232A] space-y-1">
-              <div className="px-3 pb-1 text-[11px] font-semibold text-[#9296A1] dark:text-[#6E6C78]">
-                Favourites
+          {favourites.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
+              <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/45">
+                Quick Access
               </div>
               {favourites.map((fav) => (
                 <button
@@ -258,166 +324,271 @@ export function ConsoleShell({
                     navigate(fav.to);
                     setMobileOpen(false);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-[#3B3E47] dark:text-[#D5D3DC] hover:bg-[#F6F7FA] dark:hover:bg-[#1B1B22] cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-full text-[12px] font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer"
                 >
                   <span
-                    className="h-5 w-5 rounded-md shrink-0 flex items-center justify-center text-[10px] font-bold text-white"
-                    style={{ backgroundColor: fav.color }}
+                    className="h-4.5 w-4.5 rounded-full shrink-0 flex items-center justify-center text-[9.5px] font-bold text-white dark:text-black dark:bg-white"
+                    style={theme === 'dark' ? undefined : { backgroundColor: fav.color }}
                   >
                     {fav.label.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="truncate flex-1 text-left">{fav.label}</span>
                   {fav.starred !== false && (
-                    <Star className="h-3.5 w-3.5 fill-[#F5C542] text-[#F5C542] shrink-0" />
+                    <Star className="h-3 w-3 shrink-0 text-white/45 fill-white/45" />
                   )}
                 </button>
               ))}
             </div>
           )}
-        </div>
-
-        {/* Bottom Actions: Visit Public Page, Theme Toggle, Log Out */}
-        <div className="p-2.5 border-t border-[#ECEEF3] dark:border-[#23232A] space-y-1">
-          <button
-            type="button"
-            title={isMini ? 'Visit Public Page' : undefined}
-            aria-label="Visit Public Page"
-            onClick={() => setConfirmPublicOpen(true)}
-            className={`w-full flex items-center rounded-xl text-[12.5px] font-medium text-[#5A5E68] hover:bg-[#F6F7FA] dark:text-[#A4A1AA] dark:hover:bg-[#1B1B22] cursor-pointer ${
-              isMini ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-2'
-            }`}
-          >
-            <ExternalLink className="h-4 w-4 shrink-0" />
-            {!isMini && <span>Visit Public Page</span>}
-          </button>
-          <button
-            type="button"
-            title={isMini ? (theme === 'dark' ? 'Light Mode' : 'Dark Mode') : undefined}
-            aria-label="Toggle theme"
-            onClick={toggleTheme}
-            className={`w-full flex items-center rounded-xl text-[12.5px] font-medium text-[#5A5E68] hover:bg-[#F6F7FA] dark:text-[#A4A1AA] dark:hover:bg-[#1B1B22] cursor-pointer ${
-              isMini ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-2'
-            }`}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
-            {!isMini && <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>}
-          </button>
-          <button
-            type="button"
-            title={isMini ? 'Log Out' : undefined}
-            aria-label="Log Out"
-            onClick={handleLogout}
-            className={`w-full flex items-center rounded-xl text-[12.5px] font-semibold text-[#C93B2B] dark:text-[#F4B49C] hover:bg-[#FDEEEF] dark:hover:bg-[#F4B49C]/12 cursor-pointer ${
-              isMini ? 'justify-center px-0 py-2' : 'gap-3 px-3 py-2'
-            }`}
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            {!isMini && <span>Log Out</span>}
-          </button>
-        </div>
+        </nav>
       </div>
-    );
-  };
+
+      {/* Bottom Utility Capsule */}
+      <div className="console-rail rounded-[24px] p-2 space-y-1">
+        <button
+          type="button"
+          onClick={() => setConfirmPublicOpen(true)}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-white/78 hover:text-white hover:bg-white/10 cursor-pointer"
+        >
+          <ExternalLink className="h-4 w-4 shrink-0" />
+          <span>Visit Public Page</span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-white/78 hover:text-white hover:bg-white/10 cursor-pointer"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+          <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-semibold text-white hover:bg-white/14 cursor-pointer"
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span>Log Out</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderCollapsedRail = () => (
+    <div ref={railRef} className="flex flex-col items-center justify-between h-full py-1 gap-4">
+      {/* Main Floating Vertical Pill Rail */}
+      <div className="console-rail rounded-full p-2 flex flex-col items-center gap-2 relative">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const hasChildren = Boolean(item.children?.length);
+          const active = isItemActive(item, activeSection);
+          const flyoutOpen = openFlyoutKey === item.key;
+          const badgeTotal = getItemBadgeTotal(item);
+
+          return (
+            <div key={item.key} className="relative">
+              <button
+                type="button"
+                title={item.label}
+                aria-label={item.label}
+                aria-expanded={hasChildren ? flyoutOpen : undefined}
+                onClick={() => {
+                  if (hasChildren) {
+                    setOpenFlyoutKey((prev) => (prev === item.key ? null : item.key));
+                  } else {
+                    setOpenFlyoutKey(null);
+                    navigate(item.to);
+                  }
+                }}
+                className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                  active || flyoutOpen
+                    ? 'console-rail-active'
+                    : 'text-white/72 hover:text-white hover:bg-white/12'
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+                {badgeTotal > 0 && !active && (
+                  <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-white ring-2 ring-[#222224] dark:ring-black" />
+                )}
+              </button>
+
+              {hasChildren && flyoutOpen && (
+                <div className="console-popover absolute left-[calc(100%+14px)] top-0 z-50 w-56 rounded-2xl p-2 space-y-0.5">
+                  <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/50">
+                    {item.label}
+                  </div>
+                  {item.children!.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const subActive = activeSection === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        onClick={() => {
+                          setOpenFlyoutKey(null);
+                          navigate(sub.to);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
+                          subActive
+                            ? 'bg-white text-[#18181A] dark:text-black font-semibold'
+                            : 'text-white/80 hover:text-white hover:bg-white/10'
+                        }`}
+                      >
+                        <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate flex-1 text-left">{sub.label}</span>
+                        {typeof sub.badge === 'number' && sub.badge > 0 && (
+                          <span
+                            className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
+                              subActive ? 'bg-[#18181A] text-white' : 'bg-white/18 text-white'
+                            }`}
+                          >
+                            {sub.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Bottom Floating Utility Pill */}
+      <div className="console-rail rounded-full p-2 flex flex-col items-center gap-2">
+        <button
+          type="button"
+          onClick={handleToggleCollapse}
+          title="Expand sidebar"
+          aria-label="Expand sidebar"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+        >
+          <PanelLeftOpen className="h-[17px] w-[17px]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirmPublicOpen(true)}
+          title="Visit Public Page"
+          aria-label="Visit Public Page"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+        >
+          <ExternalLink className="h-[17px] w-[17px]" />
+        </button>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Log Out"
+          aria-label="Log Out"
+          className="h-10 w-10 rounded-full flex items-center justify-center text-white/72 hover:text-white hover:bg-white/12 cursor-pointer"
+        >
+          <LogOut className="h-[17px] w-[17px]" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen flex bg-[#F4F5F8] dark:bg-[#000000] text-[#18191D] dark:text-[#FFFFFF] p-0 sm:p-2.5 lg:p-3 gap-0 lg:gap-3">
+    <div className="console-shell console-canvas min-h-screen text-[#18181A] dark:text-white p-0 sm:p-3 lg:p-5 flex justify-center">
       <ScrollDotsRail count={5} />
 
-      {/* Desktop Sidebar (collapsible) */}
-      <aside
-        className={`hidden lg:block shrink-0 rounded-2xl overflow-hidden border border-[#E6E8EF] dark:border-[#262626] sticky top-3 h-[calc(100vh-24px)] transition-[width] duration-200 ease-out ${
-          collapsed ? 'w-[72px]' : 'w-[248px]'
-        }`}
-      >
-        {sidebarContent(false)}
-      </aside>
-
-      {/* Mobile Sidebar Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-[268px] max-w-[85vw] h-full border-r border-[#E6E8EF] dark:border-[#262626] shadow-2xl">
-            {sidebarContent(true)}
-          </aside>
-        </div>
-      )}
-
-      {/* Main Workspace Frame */}
-      <div className="flex-1 min-w-0 flex flex-col bg-white dark:bg-[#000000] sm:rounded-2xl border-0 sm:border border-[#E6E8EF] dark:border-[#262626] overflow-x-clip">
-        {/* Top Utility Bar */}
-        <header className="h-16 px-4 sm:px-7 border-b border-[#ECEEF3] dark:border-[#262626] flex items-center justify-between gap-4 sticky top-0 z-30 bg-white dark:bg-[#000000]">
-          <div className="flex items-center gap-3 flex-1 max-w-md">
+      <div className="console-frame w-full max-w-[1520px] min-h-screen sm:min-h-[calc(100vh-40px)] sm:rounded-[32px] flex flex-col px-4 sm:px-6 lg:px-7 py-4 sm:py-5 gap-5">
+        {/* Top Bar matching reference image */}
+        <header className="flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden h-9 w-9 rounded-xl flex items-center justify-center border border-[#E6E8EF] dark:border-[#2B2B34] cursor-pointer"
+              className="lg:hidden h-10 w-10 rounded-full border border-[#D8D6CF] dark:border-white/20 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
               aria-label="Open console menu"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-4.5 w-4.5" />
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (navItems[0]?.to) navigate(navItems[0].to);
+              }}
+              className="flex items-center gap-3 text-left cursor-pointer min-w-0 group"
+              title={`Stay in ${portalLabel}`}
+            >
+              <span className="h-11 w-11 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black flex items-center justify-center font-serif-read font-bold text-[19px] shrink-0 shadow-sm">
+                A
+              </span>
+              <span className="min-w-0 hidden sm:block">
+                <span className="block text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
+                  {portalLabel}
+                </span>
+                <span className="block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
+                  Aqili
+                </span>
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={handleToggleCollapse}
-              className="hidden lg:inline-flex h-9 w-9 rounded-xl items-center justify-center border border-[#E6E8EF] dark:border-[#2B2B34] hover:bg-[#F6F7FA] dark:hover:bg-[#22222A] cursor-pointer shrink-0"
+              className="hidden lg:inline-flex h-9 w-9 ml-1 rounded-full border border-[#DCDBD5] dark:border-white/15 items-center justify-center text-[#5A5954] dark:text-[#D4D4D4] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!collapsed}
             >
               {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
-            <div className="relative flex-1">
-              <Search className="h-4 w-4 text-[#9296A1] absolute left-3 top-1/2 -translate-y-1/2" />
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {topRightMeta && (
+              <div className="hidden xl:block text-[12px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mr-1 whitespace-nowrap">
+                {topRightMeta}
+              </div>
+            )}
+
+            {notificationTo && (
+              <button
+                type="button"
+                onClick={() => navigate(notificationTo)}
+                className="relative h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white cursor-pointer"
+                aria-label="Notifications"
+                title="Notifications"
+              >
+                <Bell className="h-[17px] w-[17px]" />
+                {notificationCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#6C86C2] dark:bg-white" />
+                )}
+              </button>
+            )}
+
+            <div className="relative flex items-center">
+              <span className="h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 flex items-center justify-center text-[#18181A] dark:text-white pointer-events-none shrink-0">
+                <Search className="h-[17px] w-[17px]" />
+              </span>
               <input
                 type="text"
                 value={searchValue}
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full h-9 pl-9 pr-14 rounded-xl bg-[#F6F7FA] dark:bg-[#1E1E26] border border-[#E6E8EF] dark:border-[#2A2A34] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
+                aria-label={searchPlaceholder}
+                className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-2 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
               />
-              <span className="hidden sm:inline-flex items-center gap-0.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[10.5px] font-mono-num text-[#9296A1]">
-                <kbd className="px-1 py-0.5 rounded border border-[#E0E2E9] dark:border-[#32323E] bg-white dark:bg-[#16161B]">⌘</kbd>
-                <kbd className="px-1 py-0.5 rounded border border-[#E0E2E9] dark:border-[#32323E] bg-white dark:bg-[#16161B]">F</kbd>
-              </span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {topRightMeta && (
-              <div className="hidden md:block text-[12px] text-[#6C707A] dark:text-[#9E9AA4] font-mono-num whitespace-nowrap">
-                {topRightMeta}
-              </div>
-            )}
             <button
               type="button"
               onClick={toggleTheme}
-              className="h-9 w-9 rounded-xl border border-[#E6E8EF] dark:border-[#2B2B34] hover:bg-[#F6F7FA] dark:hover:bg-[#22222A] inline-flex items-center justify-center cursor-pointer"
+              className="h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer"
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-label="Toggle theme"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmPublicOpen(true)}
-              className="hidden sm:inline-flex h-9 px-3 rounded-xl border border-[#E6E8EF] dark:border-[#2B2B34] hover:bg-[#F6F7FA] dark:hover:bg-[#22222A] items-center gap-1.5 text-[12px] font-medium cursor-pointer"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>Visit Public Page</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="hidden sm:inline-flex h-9 px-3 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] items-center gap-1.5 text-[12px] font-semibold cursor-pointer hover:opacity-90"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Log Out</span>
-            </button>
+
             {user && (
               <button
                 type="button"
                 onClick={() => setAccountDrawerOpen(true)}
-                className="h-9 w-9 rounded-full bg-[#24242C] dark:bg-[#F4B49C] text-white dark:text-[#111115] text-[12px] font-bold flex items-center justify-center shrink-0 cursor-pointer hover:ring-2 hover:ring-[#CF432E]/40 transition-all"
-                title="Open account & console switcher drawer"
+                className="h-11 w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
+                title="Open account & console switcher"
                 aria-label="Open account drawer"
               >
                 {user.initials}
@@ -426,10 +597,32 @@ export function ConsoleShell({
           </div>
         </header>
 
-        {/* Console Content Body */}
-        <main className="flex-1 p-5 sm:p-7 lg:p-8 space-y-8 overflow-x-hidden">
-          {children}
-        </main>
+        {/* Body Layout: Floating Pill Rail + Main Canvas */}
+        <div className="flex-1 flex gap-5 lg:gap-7 min-h-0">
+          {/* Desktop Rail / Collapsible Sidebar */}
+          <aside
+            className={`hidden lg:flex flex-col shrink-0 sticky top-5 self-start transition-[width] duration-200 ease-out ${
+              collapsed ? 'w-[60px] min-h-[calc(100vh-148px)]' : 'w-[248px] max-h-[calc(100vh-132px)]'
+            }`}
+          >
+            {collapsed ? renderCollapsedRail() : renderExpandedNav(false)}
+          </aside>
+
+          {/* Mobile Sidebar Drawer */}
+          {mobileOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden flex">
+              <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
+              <aside className="relative z-10 w-[276px] max-w-[85vw] h-full p-3 bg-[#E8E7E3] dark:bg-black">
+                {renderExpandedNav(true)}
+              </aside>
+            </div>
+          )}
+
+          {/* Main Content Area */}
+          <main className="flex-1 min-w-0 space-y-6 pb-4 overflow-x-hidden">
+            {children}
+          </main>
+        </div>
       </div>
 
       {/* Quick Account & Workspace Switcher Drawer */}
@@ -446,7 +639,7 @@ export function ConsoleShell({
               {user.roles.map((r) => (
                 <span
                   key={r}
-                  className="px-2.5 py-1 rounded-md bg-[#F2F3F7] dark:bg-[#222226] text-[11px] font-semibold capitalize text-[#3F434D] dark:text-[#D4D4D8]"
+                  className="px-2.5 py-1 rounded-md bg-[#EAE9E4] dark:bg-white/10 text-[11px] font-semibold capitalize text-[#3D3C38] dark:text-[#E5E5E5]"
                 >
                   {r.replace(/_/g, ' ')}
                 </span>
@@ -454,7 +647,7 @@ export function ConsoleShell({
             </div>
 
             <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#8B8F9A]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#8B8A84] dark:text-[#8E8E8E]">
                 Switch Console
               </div>
               <button
@@ -463,9 +656,9 @@ export function ConsoleShell({
                   setAccountDrawerOpen(false);
                   navigate('/reader');
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-[#E6E8EF] dark:border-[#26262F] hover:bg-[#F6F7FA] dark:hover:bg-[#1B1B22] text-left text-[13px] font-semibold cursor-pointer"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
               >
-                <BookOpen className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                <BookOpen className="h-4 w-4 text-[#6C86C2] dark:text-white" />
                 <span>Reader Portal</span>
               </button>
               {isWriter ? (
@@ -475,9 +668,9 @@ export function ConsoleShell({
                     setAccountDrawerOpen(false);
                     navigate('/writer');
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-[#E6E8EF] dark:border-[#26262F] hover:bg-[#F6F7FA] dark:hover:bg-[#1B1B22] text-left text-[13px] font-semibold cursor-pointer"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
                 >
-                  <PenTool className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                  <PenTool className="h-4 w-4 text-[#6C86C2] dark:text-white" />
                   <span>Writer Studio</span>
                 </button>
               ) : (
@@ -485,13 +678,13 @@ export function ConsoleShell({
                   type="button"
                   disabled={activatingWriter}
                   onClick={() => void handleBecomeWriter()}
-                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-[#F0B8A8] bg-[#FFF8F6] dark:bg-[#221614] dark:border-[#6A3B2F] text-left text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-[#CFD7E8] bg-[#EEF2FA] dark:bg-white/10 dark:border-white/24 text-left text-[13px] font-semibold cursor-pointer disabled:opacity-60"
                 >
                   <span className="inline-flex items-center gap-3">
-                    <PenTool className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                    <PenTool className="h-4 w-4 text-[#5C75AE] dark:text-white" />
                     <span>{activatingWriter ? 'Activating...' : 'Become a Writer'}</span>
                   </span>
-                  <span className="text-[11px] font-bold text-[#CF432E] dark:text-[#F4B49C]">Toggle</span>
+                  <span className="text-[11px] font-bold text-[#5C75AE] dark:text-white">Toggle</span>
                 </button>
               )}
               {isAdmin && (
@@ -501,19 +694,19 @@ export function ConsoleShell({
                     setAccountDrawerOpen(false);
                     navigate('/admin');
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-[#E6E8EF] dark:border-[#26262F] hover:bg-[#F6F7FA] dark:hover:bg-[#1B1B22] text-left text-[13px] font-semibold cursor-pointer"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
                 >
-                  <ShieldCheck className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                  <ShieldCheck className="h-4 w-4 text-[#6C86C2] dark:text-white" />
                   <span>Admin Console</span>
                 </button>
               )}
             </div>
 
-            <div className="pt-4 border-t border-[#ECEEF3] dark:border-[#23232A] space-y-2">
+            <div className="pt-4 border-t border-[#E2E1DC] dark:border-white/12 space-y-2">
               <button
                 type="button"
                 onClick={handleVisitPublic}
-                className="w-full h-10 px-4 rounded-xl border border-[#E6E8EF] dark:border-[#2B2B34] hover:bg-[#F6F7FA] dark:hover:bg-[#1E1E24] text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/18 hover:bg-black/5 dark:hover:bg-white/10 text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ExternalLink className="h-4 w-4" />
                 <span>Visit Public Page</span>
@@ -521,7 +714,7 @@ export function ConsoleShell({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full h-10 px-4 rounded-xl bg-[#FEF3F2] dark:bg-[#2B1416] border border-[#F5C2C0] dark:border-[#5E2326] text-[#B42318] dark:text-[#FCA5A5] text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full h-10 px-4 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Log Out</span>
@@ -543,14 +736,14 @@ export function ConsoleShell({
           <button
             type="button"
             onClick={() => setConfirmPublicOpen(false)}
-            className="h-10 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold cursor-pointer"
+            className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[13px] font-semibold cursor-pointer"
           >
             Stay in Console
           </button>
           <button
             type="button"
             onClick={handleVisitPublic}
-            className="h-10 px-5 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>Visit Public Page</span>
@@ -558,6 +751,217 @@ export function ConsoleShell({
         </div>
       </ConsoleModal>
     </div>
+  );
+}
+
+/**
+ * Reusable vertical pill bar chart matching the Balance Statistics card in the reference.
+ * Strictly monochrome in dark mode.
+ */
+export function ConsolePillBarChart({
+  data,
+  height = 84,
+}: {
+  data: { label: string; value: number }[];
+  height?: number;
+}) {
+  const maxVal = Math.max(1, ...data.map((d) => d.value));
+  return (
+    <div className="flex items-end justify-between gap-2.5 pt-2" style={{ minHeight: height + 24 }}>
+      {data.map((item, idx) => {
+        const pct = Math.max(18, Math.round((item.value / maxVal) * 100));
+        return (
+          <div key={`${item.label}-${idx}`} className="flex-1 flex flex-col items-center gap-2 min-w-0">
+            <div className="w-full flex items-end justify-center" style={{ height }}>
+              <div
+                title={`${item.label}: ${item.value}`}
+                className="w-4 sm:w-5 rounded-full transition-all duration-300 bg-[#7D94C4] dark:bg-white"
+                style={{
+                  height: `${pct}%`,
+                  opacity: idx === data.length - 1 ? 1 : 0.78,
+                }}
+              />
+            </div>
+            <span className="text-[10.5px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] truncate max-w-full">
+              {item.label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Semi-circular multi-segment SVG arc gauge matching the Analytics card in the reference.
+ * Soft periwinkle/sand/blush in light mode; strict white/silver/charcoal in dark mode.
+ */
+export function ConsoleArcGauge({
+  percentage,
+  centerLabel,
+  segments,
+}: {
+  percentage: number;
+  centerLabel: string;
+  segments: { label: string; value: number; lightColor: string; darkShade: string }[];
+}) {
+  const { theme } = useAqili();
+  const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
+  const total = Math.max(1, segments.reduce((s, seg) => s + Math.max(0, seg.value), 0));
+  const radius = 58;
+  const cx = 74;
+  const cy = 70;
+  const arcLen = Math.PI * radius;
+
+  let offset = 0;
+  return (
+    <div className="flex flex-col items-center">
+      <div className="space-y-1 self-start mb-2">
+        {segments.map((seg) => (
+          <div key={seg.label} className="flex items-center gap-2 text-[11.5px] text-[#5B5A55] dark:text-[#B5B5B5]">
+            <span
+              className="h-2 w-2 rounded-full shrink-0"
+              style={{ backgroundColor: theme === 'dark' ? seg.darkShade : seg.lightColor }}
+            />
+            <span>{seg.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="relative w-[148px] h-[82px]">
+        <svg viewBox="0 0 148 82" className="w-full h-full overflow-visible">
+          <path
+            d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
+            fill="none"
+            stroke={theme === 'dark' ? 'rgba(255,255,255,0.12)' : '#E4E3DD'}
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          {segments.map((seg) => {
+            const frac = Math.max(0, seg.value) / total;
+            const len = Math.max(0, frac * arcLen);
+            const dashOffset = -offset;
+            offset += len;
+            if (len < 1) return null;
+            return (
+              <path
+                key={seg.label}
+                d={`M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`}
+                fill="none"
+                stroke={theme === 'dark' ? seg.darkShade : seg.lightColor}
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeDasharray={`${len} ${arcLen}`}
+                strokeDashoffset={dashOffset}
+              />
+            );
+          })}
+        </svg>
+        <div className="absolute inset-x-0 bottom-0.5 text-center">
+          <div className="text-[22px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+            {clamped}%
+          </div>
+          <div className="text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">{centerLabel}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Rounded pill strip of overlapping avatars/monograms + trailing chevron button,
+ * directly matching the greeting-row pill in the reference image.
+ */
+export function ConsoleAvatarStrip({
+  items,
+  onClick,
+  ariaLabel = 'View directory',
+}: {
+  items: { key: string; label: string; initials: string; imageUrl?: string }[];
+  onClick?: () => void;
+  ariaLabel?: string;
+}) {
+  const lightBgs = ['#5B6C8F', '#8B7968', '#526D67', '#7F6886', '#9B7664', '#4B5563', '#6C86C2'];
+  const darkBgs = ['#262626', '#404040', '#525252', '#171717', '#333333', '#737373', '#1F1F1F'];
+  const { theme } = useAqili();
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className="console-card h-[58px] pl-3.5 pr-3 rounded-full inline-flex items-center gap-2.5 cursor-pointer hover:opacity-95 transition-opacity max-w-full"
+    >
+      <div className="flex items-center -space-x-2 sm:-space-x-1.5 overflow-hidden">
+        {items.slice(0, 7).map((item, idx) => (
+          <span
+            key={item.key}
+            title={item.label}
+            className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border-2 border-[#F4F3EF] dark:border-[#121212] shrink-0 overflow-hidden inline-flex items-center justify-center text-[11px] font-bold text-white"
+            style={{ backgroundColor: theme === 'dark' ? darkBgs[idx % darkBgs.length] : lightBgs[idx % lightBgs.length] }}
+          >
+            {item.imageUrl ? (
+              <img src={item.imageUrl} alt={item.label} className="h-full w-full object-cover dark:grayscale" />
+            ) : (
+              item.initials
+            )}
+          </span>
+        ))}
+      </div>
+      <ChevronRight className="h-4 w-4 text-[#5B5A55] dark:text-[#D4D4D4] shrink-0" />
+    </button>
+  );
+}
+
+/**
+ * Clean collapsible accordion card for combined Admin logs, settings, and system checks.
+ */
+export function ConsoleCollapsibleSection({
+  title,
+  subtitle,
+  count,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  count?: number;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="console-card rounded-[24px] overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[15px] font-bold text-[#18181A] dark:text-white truncate">{title}</h2>
+            {typeof count === 'number' && (
+              <span className="h-5 min-w-[22px] px-1.5 rounded-full bg-[#E8E7E1] dark:bg-white/12 text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#54534E] dark:text-[#E5E5E5]">
+                {count}
+              </span>
+            )}
+          </div>
+          {subtitle && (
+            <p className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5 truncate">{subtitle}</p>
+          )}
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 text-[#5B5A55] dark:text-[#D4D4D4] shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+      {open && (
+        <div className="border-t border-[#E2E1DC] dark:border-white/10 p-5">
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -593,25 +997,25 @@ export function ConsoleDrawer({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="fixed inset-0 bg-black/55 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className={`relative z-10 w-full ${widthClass} h-full bg-white dark:bg-[#111115] border-l border-[#E6E8EF] dark:border-[#26262F] shadow-2xl flex flex-col`}>
-        <div className="p-6 border-b border-[#ECEEF3] dark:border-[#24242D] flex items-start justify-between gap-4">
+      <div className="fixed inset-0 bg-black/55 backdrop-blur-[3px]" onClick={onClose} />
+      <aside className={`console-glass-modal relative z-10 w-full ${widthClass} h-full border-l flex flex-col shadow-2xl`}>
+        <div className="p-6 border-b border-[#E2E1DC] dark:border-white/12 flex items-start justify-between gap-4">
           <div className="min-w-0">
             {eyebrow && (
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C] mb-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6C86C2] dark:text-[#A3A3A3] mb-1">
                 {eyebrow}
               </div>
             )}
-            <h2 className="text-[20px] font-extrabold tracking-tight truncate">{title}</h2>
+            <h2 className="text-[20px] font-extrabold tracking-tight truncate text-[#18181A] dark:text-white">{title}</h2>
             {subtitle && (
-              <p className="text-[12.5px] text-[#6C707A] dark:text-[#9E9AA4] mt-0.5 truncate">{subtitle}</p>
+              <p className="text-[12.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5 truncate">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="h-9 w-9 rounded-xl border border-[#E6E8EF] dark:border-[#2B2B34] hover:bg-[#F6F7FA] dark:hover:bg-[#1E1E26] flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-9 w-9 rounded-full border border-[#D8D6CF] dark:border-white/18 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -654,33 +1058,33 @@ export function ConsoleModal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl bg-white dark:bg-[#141418] border border-[#E6E8EF] dark:border-[#26262F] p-6 space-y-4 shadow-2xl`}
+        className={`console-glass-modal w-full ${maxWidthClass} rounded-[28px] p-6 space-y-4 shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#ECEEF3] dark:border-[#24242D] pb-3.5">
+        <div className="flex items-start justify-between gap-4 border-b border-[#E2E1DC] dark:border-white/12 pb-3.5">
           <div>
             {eyebrow && (
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C] mb-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6C86C2] dark:text-[#A3A3A3] mb-1">
                 {eyebrow}
               </div>
             )}
-            <h2 className="text-[19px] font-extrabold tracking-tight">{title}</h2>
+            <h2 className="text-[19px] font-extrabold tracking-tight text-[#18181A] dark:text-white">{title}</h2>
             {description && (
-              <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4] mt-1">{description}</p>
+              <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close popup"
-            className="h-8 w-8 rounded-lg text-[#6C707A] hover:bg-[#F6F7FA] dark:hover:bg-[#1E1E26] flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-8 w-8 rounded-full text-[#7B7A74] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -692,7 +1096,7 @@ export function ConsoleModal({
 }
 
 /**
- * Signature Floe-style pastel Folder Card with raised rounded top-left tab.
+ * Folder Card styled for Fenco light palette & B&W liquid glass in dark mode.
  */
 export function FolderCard({
   tint,
@@ -711,6 +1115,7 @@ export function FolderCard({
   extraCount?: number;
   onClick?: () => void;
 }) {
+  const { theme } = useAqili();
   return (
     <button
       type="button"
@@ -725,7 +1130,7 @@ export function FolderCard({
         }}
       />
       <div
-        className="rounded-b-2xl rounded-tr-2xl border p-4 sm:p-5 flex flex-col justify-between min-h-[126px]"
+        className="rounded-b-[22px] rounded-tr-[22px] border p-4 sm:p-5 flex flex-col justify-between min-h-[126px]"
         style={{
           backgroundColor: 'var(--folder-bg)',
           borderColor: 'var(--folder-border)',
@@ -736,11 +1141,11 @@ export function FolderCard({
             <div className="font-mono-num text-[13px] font-semibold tracking-[-0.01em]" style={{ color: 'var(--folder-ink)' }}>
               {title}
             </div>
-            <div className="text-[26px] font-extrabold font-mono-num mt-1 leading-none text-[#18191D] dark:text-white">
+            <div className="text-[26px] font-extrabold font-mono-num mt-1 leading-none text-[#18181A] dark:text-white">
               {value}
             </div>
           </div>
-          <span className="h-7 w-7 rounded-full bg-white/70 dark:bg-black/25 flex items-center justify-center text-[#5A5E68] dark:text-[#C5C3CE]">
+          <span className="h-7 w-7 rounded-full bg-white/70 dark:bg-white/10 flex items-center justify-center text-[#5A5954] dark:text-white/80">
             <MoreVertical className="h-3.5 w-3.5" />
           </span>
         </div>
@@ -750,19 +1155,24 @@ export function FolderCard({
             {initials.map((ini, i) => (
               <span
                 key={i}
-                className="h-6 w-6 rounded-full border-2 border-white dark:border-[#16161B] text-[9.5px] font-bold flex items-center justify-center text-white"
-                style={{ backgroundColor: ['#4A5568', '#C95D3A', '#3B6E8C', '#6B4F9E'][i % 4] }}
+                className="h-6 w-6 rounded-full border-2 border-white dark:border-black text-[9.5px] font-bold flex items-center justify-center text-white"
+                style={{
+                  backgroundColor:
+                    theme === 'dark'
+                      ? ['#262626', '#404040', '#525252', '#737373'][i % 4]
+                      : ['#6C86C2', '#8B7968', '#526D67', '#7F6886'][i % 4],
+                }}
               >
                 {ini}
               </span>
             ))}
             {typeof extraCount === 'number' && extraCount > 0 && (
-              <span className="h-6 px-1.5 rounded-full bg-white/85 dark:bg-black/40 border border-black/10 dark:border-white/15 text-[10px] font-mono-num font-semibold flex items-center justify-center text-[#3B3E47] dark:text-[#E5E3EC]">
+              <span className="h-6 px-1.5 rounded-full bg-white/85 dark:bg-white/15 border border-black/10 dark:border-white/20 text-[10px] font-mono-num font-semibold flex items-center justify-center text-[#3B3A36] dark:text-white">
                 +{extraCount}
               </span>
             )}
           </div>
-          <span className="text-[11.5px] font-medium text-[#626670] dark:text-[#B4B2BE] font-mono-num">
+          <span className="text-[11.5px] font-medium text-[#6B6A64] dark:text-[#B3B3B3] font-mono-num">
             {meta}
           </span>
         </div>
@@ -772,7 +1182,7 @@ export function FolderCard({
 }
 
 /**
- * Signature Floe-style layered showcase card.
+ * Layered showcase card styled for light reference & strict B&W glass in dark mode.
  */
 export function LayeredShowcaseCard({
   bannerStyle,
@@ -806,35 +1216,35 @@ export function LayeredShowcaseCard({
             }
           : undefined
       }
-      className={`rounded-2xl overflow-hidden border border-[#E6E8EF] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] flex flex-col transition-transform duration-200 hover:-translate-y-0.5 ${
+      className={`console-card rounded-[24px] overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
       <div
-        className="h-20 relative bg-cover bg-center"
+        className="h-20 relative bg-cover bg-center dark:grayscale"
         style={{
           backgroundImage: bannerImage
             ? `url(${bannerImage})`
-            : bannerStyle || 'linear-gradient(135deg, #2d3e6f 0%, #6b72a8 50%, #e4b6a4 100%)',
+            : bannerStyle || 'linear-gradient(135deg, #8BA6DC 0%, #6C86C2 100%)',
         }}
       >
-        <div className="absolute inset-0 bg-black/15" />
-        <span className="absolute top-2.5 right-2.5 h-6 px-2 rounded-full bg-white dark:bg-[#000000] text-[#3B3E47] dark:text-[#F4B49C] inline-flex items-center justify-center">
+        <div className="absolute inset-0 bg-black/15 dark:bg-black/45" />
+        <span className="absolute top-2.5 right-2.5 h-6 px-2 rounded-full bg-white dark:bg-black/75 text-[#3B3A36] dark:text-white inline-flex items-center justify-center border border-transparent dark:border-white/20">
           <MoreVertical className="h-3 w-3" />
         </span>
       </div>
 
-      <div className="relative -mt-5 rounded-t-2xl bg-white dark:bg-[#0A0A0A] p-4 flex-1 flex flex-col justify-between gap-3">
+      <div className="relative -mt-5 rounded-t-[20px] bg-[#F7F6F3] dark:bg-[#101010]/95 p-4 flex-1 flex flex-col justify-between gap-3">
         <div>
-          <div className="text-[11px] font-medium text-[#848894] dark:text-[#B5B5B5] font-mono-num">
+          <div className="text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] font-mono-num">
             {eyebrow}
           </div>
-          <div className="text-[14.5px] font-bold font-mono-num leading-snug mt-1 text-[#18191D] dark:text-[#FFFFFF] line-clamp-1">
+          <div className="text-[14.5px] font-bold font-mono-num leading-snug mt-1 text-[#18181A] dark:text-white line-clamp-1">
             {title}
           </div>
         </div>
         {(footerLeft || footerRight) && (
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F0F1F5] dark:border-[#262630] text-[11.5px]">
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E2E1DC] dark:border-white/10 text-[11.5px]">
             <div className="min-w-0 truncate">{footerLeft}</div>
             <div className="shrink-0">{footerRight}</div>
           </div>

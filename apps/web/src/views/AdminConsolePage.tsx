@@ -12,11 +12,13 @@ import {
 } from 'recharts';
 import {
   AlertCircle,
+  ArrowUpRight,
   BadgeCheck,
   Ban,
   Building2,
   Check,
   CheckCircle2,
+  Clock,
   CreditCard,
   Crown,
   Database,
@@ -29,11 +31,13 @@ import {
   Lock,
   Megaphone,
   Moon,
+  MoreVertical,
   Package,
   Plus,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
   Trophy,
@@ -54,6 +58,7 @@ import {
   type MonetizationApplication,
   type PackagePlan,
   type PartnerApplication,
+  type PayoutChannel,
   type PayoutRequest,
   type PlatformSettings,
   type Publication,
@@ -80,8 +85,12 @@ import {
   type ChartConfig,
 } from '../components/ui/chart.tsx';
 import {
+  ConsoleArcGauge,
+  ConsoleAvatarStrip,
+  ConsoleCollapsibleSection,
   ConsoleDrawer,
   ConsoleModal,
+  ConsolePillBarChart,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -489,7 +498,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
   // Paystack payout settlement modal
   const [settlingPayout, setSettlingPayout] = useState<PayoutRequest | null>(null);
-  const [settleChannel, setSettleChannel] = useState<'mpesa' | 'bank' | 'mobile_money'>('mpesa');
+  const [settleChannel, setSettleChannel] = useState<PayoutChannel>('mpesa');
   const [settleRef, setSettleRef] = useState('');
   const [settleRecipient, setSettleRecipient] = useState('');
   const [settleNote, setSettleNote] = useState('');
@@ -541,6 +550,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [allowPublicUploads, setAllowPublicUploads] = useState(true);
   const [heroTitle, setHeroTitle] = useState('');
   const [heroSubtitle, setHeroSubtitle] = useState('');
+
+  // Combined activity logs filter tab
+  const [logTab, setLogTab] = useState<'all' | 'logins' | 'visits' | 'audits' | 'system'>('all');
 
   const section = subPath.split('/')[0] || 'overview';
   const isSuperAdmin = Boolean(user?.roles.includes('super_admin'));
@@ -652,7 +664,17 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
   const openSettleModal = (py: PayoutRequest) => {
     setSettlingPayout(py);
-    setSettleChannel(py.paystackChannel || (py.destination.toLowerCase().includes('m-pesa') ? 'mpesa' : 'bank'));
+    const destLower = py.destination.toLowerCase();
+    const inferred: PayoutChannel =
+      py.paystackChannel ||
+      (destLower.includes('airtel')
+        ? 'airtel_money'
+        : destLower.includes('buy goods') || destLower.includes('till')
+        ? 'buy_goods'
+        : destLower.includes('m-pesa') || destLower.includes('mpesa')
+        ? 'mpesa'
+        : 'bank');
+    setSettleChannel(inferred);
     setSettleRef(py.paystackReference || '');
     setSettleRecipient(py.paystackRecipientCode || '');
     setSettleNote(py.note || '');
@@ -940,31 +962,86 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/admin' },
-    { key: 'admins', label: 'Admins & Roles', icon: ShieldCheck, to: '/admin/admins' },
-    { key: 'users', label: 'Clients & Users', icon: Users, to: '/admin/users' },
-    { key: 'authors', label: 'Authors', icon: BadgeCheck, to: '/admin/authors' },
-    { key: 'moderation', label: 'Catalog & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
-    { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
-    { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
-    { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
-    { key: 'partners', label: 'Partners', icon: Handshake, to: '/admin/partners', badge: data?.metrics.pendingPartners || 0 },
-    { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
-    { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
-    { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
-    { key: 'reports', label: 'Reports & Support', icon: Flag, to: '/admin/reports' },
-    { key: 'company', label: 'Company & Growth', icon: Building2, to: '/admin/company' },
-    { key: 'system', label: 'System & Database', icon: Database, to: '/admin/system' },
-    { key: 'settings', label: 'Global Settings', icon: Settings, to: '/admin/settings' },
-    { key: 'account', label: 'Account & Billing', icon: CreditCard, to: '/admin/account' },
-    { key: 'audit-logs', label: 'Audit Logs', icon: FileText, to: '/admin/audit-logs' },
+    {
+      key: 'group-activity',
+      label: 'Activity & Logs',
+      icon: Clock,
+      to: '/admin/system',
+      children: [
+        { key: 'system', label: 'System & Activity Logs', icon: Database, to: '/admin/system' },
+        { key: 'reports', label: 'Reports & Support', icon: Flag, to: '/admin/reports', badge: data?.metrics.openReports || 0 },
+      ],
+    },
+    {
+      key: 'group-people',
+      label: 'People & Partners',
+      icon: Users,
+      to: '/admin/users',
+      children: [
+        { key: 'users', label: 'Clients & Users', icon: Users, to: '/admin/users' },
+        { key: 'authors', label: 'Authors', icon: BadgeCheck, to: '/admin/authors' },
+        { key: 'admins', label: 'Admins & Roles', icon: ShieldCheck, to: '/admin/admins' },
+        { key: 'partners', label: 'Partners', icon: Handshake, to: '/admin/partners', badge: data?.metrics.pendingPartners || 0 },
+      ],
+    },
+    {
+      key: 'group-commerce',
+      label: 'Commerce & Content',
+      icon: Wallet,
+      to: '/admin/moderation',
+      children: [
+        { key: 'moderation', label: 'Catalog & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
+        { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
+        { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
+        { key: 'ads', label: 'Ads & Sponsors', icon: Megaphone, to: '/admin/ads', badge: data?.metrics.pendingAdCampaigns || 0 },
+        { key: 'packages', label: 'Packages & Tiers', icon: Package, to: '/admin/packages' },
+        { key: 'subscriptions', label: 'Subscriptions', icon: CreditCard, to: '/admin/subscriptions' },
+        { key: 'payouts', label: 'Payouts & Sales', icon: Wallet, to: '/admin/payouts', badge: data?.metrics.pendingPayouts || 0 },
+      ],
+    },
+    {
+      key: 'group-settings',
+      label: 'Settings',
+      icon: Settings,
+      to: '/admin/settings',
+      children: [
+        { key: 'settings', label: 'Global Settings', icon: Settings, to: '/admin/settings' },
+        { key: 'account', label: 'Profile & Billing', icon: CreditCard, to: '/admin/account' },
+        { key: 'company', label: 'Company & Growth', icon: Building2, to: '/admin/company' },
+      ],
+    },
   ];
 
   const favourites: ConsoleFavourite[] = [
-    { label: 'Catalog Moderation', color: '#4B5E99', to: '/admin/moderation' },
-    { label: 'Awards & Voting', color: '#C88D2E', to: '/admin/awards' },
-    { label: 'Paystack Payouts', color: '#2F7D63', to: '/admin/payouts' },
-    { label: 'Admins & RBAC', color: '#B8543A', to: '/admin/admins' },
+    { label: 'Catalog Moderation', color: '#6C86C2', to: '/admin/moderation' },
+    { label: 'System & Logs', color: '#8B7968', to: '/admin/system' },
+    { label: 'Paystack Payouts', color: '#526D67', to: '/admin/payouts' },
+    { label: 'Admins & RBAC', color: '#4B5563', to: '/admin/admins' },
   ];
+
+  const loginLogs = filteredAudits.filter((l) => l.action === 'auth.login');
+  const visitLogs = filteredAudits.filter((l) => l.action === 'page.visit');
+  const actionAuditLogs = filteredAudits.filter((l) => l.action !== 'page.visit' && l.action !== 'auth.login');
+
+  const firstName = (user?.name || 'Admin').split(' ')[0];
+  const fullPubCount = Math.max(1, data?.metrics.totalPublications || 1);
+  const publishedPct = Math.round(((data?.metrics.publishedBooks || 0) + (data?.metrics.publishedAudiobooks || 0)) / fullPubCount * 100);
+  const pillBarData = (() => {
+    const base = (data?.purchases || []).slice(0, 5).reverse();
+    if (base.length >= 2) {
+      return base.map((tx) => ({
+        label: new Date(tx.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        value: Math.max(1, Math.round(tx.netPaidCents / 100)),
+      }));
+    }
+    return [
+      { label: 'Books', value: Math.max(1, data?.metrics.publishedBooks || 0) },
+      { label: 'Audio', value: Math.max(1, data?.metrics.publishedAudiobooks || 0) },
+      { label: 'Queue', value: Math.max(1, data?.metrics.pendingSubmissions || 0) },
+      { label: 'Users', value: Math.max(1, data?.metrics.totalUsers || 0) },
+      { label: 'Plans', value: Math.max(1, data?.metrics.activeSubscriptions || 0) },
+    ];
+  })();
 
   const revTotal = Math.max(1, data?.metrics.grossSalesUsdCents || 1);
   const writerSharePct = Math.round(((data?.metrics.writerEarningsUsdCents || 0) / revTotal) * 100);
@@ -1050,245 +1127,298 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       ) : (
         <>
           {section === 'overview' && (
-            <div className="space-y-8">
-              {/* Heading + Rounded Pill Filter Bar matching Floe reference */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-[28px] font-bold tracking-tight">Operations Console</h1>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/admins')}
-                    className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" /> Add Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/packages')}
-                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#23232C]"
-                  >
-                    Pricing: <strong className="font-semibold ml-1">{data.packages.length} tiers</strong>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/moderation')}
-                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#23232C]"
-                  >
-                    Queue: <strong className="font-semibold font-mono-num ml-1">{data.metrics.pendingSubmissions} pending</strong>
-                  </button>
+            <div className="space-y-6">
+              {/* Greeting Row + Avatar Strip matching reference image */}
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                <div>
+                  <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
+                    Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{firstName}</span>
+                  </h1>
+                  <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
+                    Monitor revenue, catalog quality, and team activity from one place.
+                  </p>
                 </div>
+                <ConsoleAvatarStrip
+                  items={data.users.slice(0, 7).map((u) => ({
+                    key: u.id,
+                    label: `${u.name} (${u.email})`,
+                    initials: u.initials,
+                  }))}
+                  onClick={() => navigate('/admin/users')}
+                  ariaLabel="Open Clients & Users"
+                />
               </div>
 
-              {/* Signature Floe Pastel Folders Row */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-bold">Folders</h2>
-                  <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                    4
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <FolderCard
-                    tint="lavender"
-                    title="Total Clients"
-                    value={data.metrics.totalUsers}
-                    meta={`${data.metrics.readers}R · ${data.metrics.writers}W`}
-                    initials={data.users.slice(0, 3).map((u) => u.initials)}
-                    extraCount={Math.max(0, data.users.length - 3)}
-                    onClick={() => navigate('/admin/users')}
-                  />
-                  <FolderCard
-                    tint="sky"
-                    title="Gross Sales"
-                    value={formatMoney(data.metrics.grossSalesUsdCents, 'USD')}
-                    meta={`${data.metrics.totalPurchases} orders`}
-                    initials={['PS', 'MP']}
-                    onClick={() => navigate('/admin/payouts')}
-                  />
-                  <FolderCard
-                    tint="peach"
-                    title="Platform Revenue"
-                    value={formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
-                    meta={`${data.settings.commissionRatePct}% fee`}
-                    initials={adminUsers.slice(0, 2).map((u) => u.initials)}
-                    onClick={() => navigate('/admin/settings')}
-                  />
-                  <FolderCard
-                    tint="mint"
-                    title="Writer Earnings"
-                    value={formatMoney(data.metrics.writerEarningsUsdCents, 'USD')}
-                    meta={`${data.metrics.pendingPayouts} pending`}
-                    initials={data.authors.slice(0, 3).map((a) => a.initials)}
-                    extraCount={Math.max(0, data.authors.length - 3)}
-                    onClick={() => navigate('/admin/payouts')}
-                  />
-                </div>
-              </div>
-
-              {/* Layered Showcase Cards Row — Catalog Highlights */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-[15px] font-bold">Catalog Showcase</h2>
-                    <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                      {data.publications.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin/moderation')}
-                    className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer"
-                  >
-                    Manage all
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {data.publications.slice(0, 6).map((pub, idx) => (
-                    <LayeredShowcaseCard
-                      key={pub.id}
-                      bannerImage={pub.coverUrl}
-                      bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
-                      eyebrow={`${pub.format.toUpperCase()} · ${pub.status.replace('_', ' ')}`}
-                      title={pub.title}
-                      onClick={() => navigate('/admin/moderation')}
-                      footerLeft={
-                        <span className="text-[#626670] dark:text-[#A4A1AA]">
-                          {pub.authorName}
-                        </span>
-                      }
-                      footerRight={
-                        <span className="font-mono-num font-semibold text-[#18191D] dark:text-[#F4B49C]">
-                          {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
-                        </span>
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Modern shadcn Recharts Analytics Row */}
-              <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+              {/* 3-Column Bento Row: Balance Statistics | Focal Balance Card | Analytics Arc Gauge */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="xl:col-span-3 rounded-2xl card-tint-neutral p-6"
+                  transition={{ duration: 0.3 }}
+                  className="lg:col-span-5 console-card rounded-[26px] p-6 flex flex-col justify-between gap-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div>
-                      <h2 className="text-[15px] font-bold">Revenue & Commission Flow</h2>
-                      <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">
-                        Writer Net ({writerSharePct}%) vs Platform Fee ({platformSharePct}%) across orders
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Revenue Statistics</div>
+                    <div className="flex items-baseline gap-2.5 mt-2 flex-wrap">
+                      <span className="text-[32px] sm:text-[36px] font-extrabold font-mono-num tracking-tight leading-none text-[#18181A] dark:text-white">
+                        {formatMoney(data.metrics.grossSalesUsdCents, 'USD')}
+                      </span>
+                      <span className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">Total volume</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
+                    <div className="sm:col-span-2 space-y-2">
+                      <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#18181A] dark:text-white">
+                        <span className="h-6 w-6 rounded-full border border-[#C9C8C2] dark:border-white/25 inline-flex items-center justify-center">
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="font-mono-num">{platformSharePct}% fee</span>
+                      </div>
+                      <p className="text-[11.5px] text-[#7B7A74] dark:text-[#8E8E8E] leading-relaxed">
+                        {data.metrics.totalPurchases} orders across {data.metrics.totalUsers} accounts
                       </p>
                     </div>
+                    <div className="sm:col-span-3">
+                      <ConsolePillBarChart data={pillBarData} height={82} />
+                    </div>
                   </div>
-                  <ChartContainer config={SALES_CHART_CONFIG} className="h-[240px] w-full">
-                    <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="admNetGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#F4B49C" stopOpacity={0.5} />
-                          <stop offset="95%" stopColor="#F4B49C" stopOpacity={0.04} />
-                        </linearGradient>
-                        <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#CF432E" stopOpacity={0.4} />
-                          <stop offset="95%" stopColor="#CF432E" stopOpacity={0.03} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
-                      <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                      <YAxis tickLine={false} axisLine={false} />
-                      <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
-                      <ChartLegend content={<ChartLegendContent />} />
-                      <Area type="monotone" dataKey="writerNet" stackId="1" stroke="#F4B49C" strokeWidth={2} fill="url(#admNetGrad)" />
-                      <Area type="monotone" dataKey="commission" stackId="1" stroke="#CF432E" strokeWidth={2} fill="url(#admCommGrad)" />
-                    </AreaChart>
-                  </ChartContainer>
                 </motion.div>
 
                 <motion.div
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: 0.06 }}
-                  className="xl:col-span-2 rounded-2xl card-tint-neutral p-6"
+                  transition={{ duration: 0.3, delay: 0.05 }}
+                  onClick={() => navigate('/admin/payouts')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') navigate('/admin/payouts');
+                  }}
+                  className="lg:col-span-4 console-hero-card rounded-[26px] p-6 flex flex-col justify-between min-h-[214px] relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
                 >
-                  <div className="mb-4">
-                    <h2 className="text-[15px] font-bold">Catalog Format Mix</h2>
-                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">
-                      {data.metrics.publishedBooks} books · {data.metrics.publishedAudiobooks} audio · {data.metrics.pendingSubmissions} pending
-                    </p>
+                  <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/15 blur-xl" />
+                  <div className="flex items-start justify-between gap-3 relative z-10">
+                    <div>
+                      <div className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/80">
+                        AQILI PLATFORM LEDGER
+                      </div>
+                      <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none">
+                        {formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
+                      </div>
+                    </div>
+                    <div className="h-8 w-11 rounded-md bg-white/25 dark:bg-white/15 border border-white/30 backdrop-blur-sm shrink-0" />
                   </div>
-                  <ChartContainer config={CATALOG_CHART_CONFIG} className="h-[240px] w-full">
-                    <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
-                      <XAxis dataKey="name" tickLine={false} axisLine={false} />
-                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                      <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `${v} titles`} />} />
-                      <Bar dataKey="count" radius={[10, 10, 0, 0]} maxBarSize={38}>
-                        {catalogBreakdownData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.fill} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ChartContainer>
+                  <div className="space-y-2 relative z-10">
+                    <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-white/90">
+                      <span>••••</span>
+                      <span>••••</span>
+                      <span>••••</span>
+                      <span className="tracking-normal font-semibold">{String(data.metrics.pendingPayouts).padStart(4, '0')}</span>
+                    </div>
+                    <div className="flex items-end justify-between gap-2 pt-2">
+                      <div>
+                        <div className="text-[10.5px] text-white/75">Writer Net · Pending Payouts</div>
+                        <div className="text-[14px] font-semibold font-mono-num">
+                          {formatMoney(data.metrics.writerEarningsUsdCents, 'USD')} · {data.metrics.pendingPayouts} open
+                        </div>
+                      </div>
+                      <div className="flex items-center -space-x-2">
+                        <span className="h-6 w-6 rounded-full bg-white/70 dark:bg-white/40" />
+                        <span className="h-6 w-6 rounded-full bg-white/35 dark:bg-white/20" />
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.08 }}
+                  className="lg:col-span-3 console-card rounded-[26px] p-6 flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Analytics</div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/moderation')}
+                      aria-label="Open catalog moderation"
+                      className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <ConsoleArcGauge
+                    percentage={Math.min(100, publishedPct)}
+                    centerLabel="Published"
+                    segments={[
+                      { label: 'Books', value: data.metrics.publishedBooks, lightColor: '#7D94C4', darkShade: '#FFFFFF' },
+                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#E3CE91', darkShade: '#A3A3A3' },
+                      { label: 'Pending', value: Math.max(0, data.metrics.pendingSubmissions), lightColor: '#DE949C', darkShade: '#525252' },
+                    ]}
+                  />
                 </motion.div>
               </div>
 
-              {/* Revenue Split & Recent Activity */}
-              <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
-                <div className="xl:col-span-2 rounded-2xl card-tint-neutral p-6 space-y-4">
-                  <div className="flex items-center justify-between text-[13px] font-bold">
-                    <span>Platform Snapshot</span>
-                    <span className="font-mono-num text-[#CF432E] dark:text-[#F4B49C]">
-                      {data.metrics.totalAwardVotes || 0} votes
-                    </span>
+              {/* 2-Column Bento Row: Recent Activity & Transactions | Split Share + Dark CTA Card */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-7 console-card rounded-[26px] p-6 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-[16px] font-bold text-[#18181A] dark:text-white">Recent Transactions & Activity</h2>
+                      <p className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E]">
+                        Latest orders, sign-ins, and moderation events
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/system')}
+                      className="text-[12px] font-semibold text-[#6C86C2] dark:text-white hover:underline cursor-pointer"
+                    >
+                      View logs
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-[12px]">
-                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
-                      <div className="text-[#848894]">Published Books</div>
-                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.publishedBooks}</div>
-                    </div>
-                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
-                      <div className="text-[#848894]">Audiobooks</div>
-                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.publishedAudiobooks}</div>
-                    </div>
-                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
-                      <div className="text-[#848894]">Active Plans</div>
-                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.activeSubscriptions}</div>
-                    </div>
-                    <div className="rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1E1E26]">
-                      <div className="text-[#848894]">Open Awards</div>
-                      <div className="text-[18px] font-bold font-mono-num mt-0.5">{data.metrics.openAwards || 0}</div>
-                    </div>
+                  <div className="divide-y divide-[#E6E5DF] dark:divide-white/10">
+                    {(data.purchases || []).slice(0, 4).map((tx) => (
+                      <div key={tx.id} className="py-3.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="h-10 w-10 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black font-bold text-[12px] flex items-center justify-center shrink-0">
+                            {tx.userName.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[13.5px] font-semibold text-[#18181A] dark:text-white truncate">
+                              {tx.publicationTitle}
+                            </div>
+                            <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                              {tx.userName} · {new Date(tx.createdAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-[14px] font-bold font-mono-num text-[#18181A] dark:text-white">
+                            {formatMoney(tx.netPaidCents, tx.currency)}
+                          </div>
+                          <div className="text-[10.5px] text-[#7B7A74] dark:text-[#8E8E8E] capitalize">{tx.status}</div>
+                        </div>
+                      </div>
+                    ))}
+                    {data.purchases.length === 0 && (
+                      <div className="py-6 text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                        No completed transactions recorded yet.
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="xl:col-span-3 rounded-2xl card-tint-neutral overflow-hidden">
-                  <div className="px-5 py-4 border-b border-[#ECEEF3] dark:border-[#24242D] flex items-center justify-between">
-                    <h2 className="text-[14px] font-bold">Recent Audit Activity</h2>
+                <div className="lg:col-span-5 flex flex-col gap-5">
+                  <div className="console-card rounded-[26px] p-6 flex flex-col justify-between flex-1 gap-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15px] font-bold text-[#18181A] dark:text-white">Writer & Platform Split</h2>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/settings')}
+                        aria-label="Adjust split"
+                        className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="flex items-end justify-between gap-4">
+                      <div>
+                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                          {writerSharePct}%
+                        </div>
+                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Writer Share</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                          {platformSharePct}%
+                        </div>
+                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Platform Fee</div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 h-8">
+                      <div
+                        className="rounded-xl bg-[#7D94C4] dark:bg-white transition-all"
+                        style={{ width: `${Math.max(12, writerSharePct)}%` }}
+                      />
+                      <div
+                        className="rounded-xl bg-[#E8D59A] dark:bg-white/25 transition-all"
+                        style={{ width: `${Math.max(12, platformSharePct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="console-cta-card rounded-[26px] p-5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span className="h-11 w-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
+                        <Sparkles className="h-5 w-5 text-white" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-bold text-white truncate">Activity & Settings</div>
+                        <div className="text-[12px] text-white/70 truncate">
+                          {loginLogs.length} logins · {visitLogs.length} visits tracked
+                        </div>
+                      </div>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => navigate('/admin/audit-logs')}
-                      className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer"
+                      onClick={() => navigate('/admin/system')}
+                      className="h-10 px-4 rounded-full bg-white text-[#18181A] dark:text-black text-[12.5px] font-semibold shrink-0 cursor-pointer hover:opacity-90"
                     >
-                      View full log
+                      Open Logs
                     </button>
-                  </div>
-                  <div className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                    {data.auditLogs.slice(0, 6).map((l) => (
-                      <div key={l.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-                        <span>
-                          <strong className="font-mono-num text-[#CF432E] dark:text-[#F4B49C]">{l.action}</strong>
-                          <span className="mx-1.5 text-[#A0A4B0]">·</span>
-                          {l.detail}
-                        </span>
-                        <span className="text-[#848894] font-mono-num text-[11.5px]">
-                          {l.actorName} · {new Date(l.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                    ))}
                   </div>
                 </div>
               </div>
+
+              {/* Collapsible Detailed Charts Section */}
+              <ConsoleCollapsibleSection
+                title="Detailed Revenue & Format Analytics"
+                subtitle="Expand to inspect time-series revenue flow and catalog mix"
+                defaultOpen={false}
+              >
+                <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
+                  <div className="xl:col-span-3 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
+                    <ChartContainer config={SALES_CHART_CONFIG} className="h-[220px] w-full">
+                      <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="admNetGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#7D94C4" stopOpacity={0.4} />
+                            <stop offset="95%" stopColor="#7D94C4" stopOpacity={0.04} />
+                          </linearGradient>
+                          <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#E3CE91" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#E3CE91" stopOpacity={0.04} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                        <YAxis tickLine={false} axisLine={false} />
+                        <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
+                        <ChartLegend content={<ChartLegendContent />} />
+                        <Area type="monotone" dataKey="writerNet" stackId="1" stroke="#7D94C4" strokeWidth={2} fill="url(#admNetGrad)" />
+                        <Area type="monotone" dataKey="commission" stackId="1" stroke="#C7AC63" strokeWidth={2} fill="url(#admCommGrad)" />
+                      </AreaChart>
+                    </ChartContainer>
+                  </div>
+
+                  <div className="xl:col-span-2 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
+                    <ChartContainer config={CATALOG_CHART_CONFIG} className="h-[220px] w-full">
+                      <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
+                        <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                        <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                        <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `${v} titles`} />} />
+                        <Bar dataKey="count" radius={[10, 10, 0, 0]} maxBarSize={38}>
+                          {catalogBreakdownData.map((entry) => (
+                            <Cell key={entry.name} fill={entry.fill} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ChartContainer>
+                  </div>
+                </div>
+              </ConsoleCollapsibleSection>
             </div>
           )}
 
@@ -2509,68 +2639,191 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             </div>
           )}
 
-          {section === 'system' && sysData && (
-            <div className="space-y-8">
-              <div>
-                <h1 className="text-[26px] font-bold tracking-tight">System Readiness & Database Migrations</h1>
-                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
-                  Builds do not run migrations. PostgreSQL schema changes are applied separately; application data is stored on the API's persistent volume.
-                </p>
+          {(section === 'system' || section === 'audit-logs') && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-[28px] font-bold tracking-tight text-[#18181A] dark:text-white">
+                    System & Activity Logs
+                  </h1>
+                  <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">
+                    Track user sign-in times, page visits, administrative audit events, and environment readiness in one place.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { key: 'all', label: 'All' },
+                    { key: 'logins', label: `Logins (${loginLogs.length})` },
+                    { key: 'visits', label: `Page Visits (${visitLogs.length})` },
+                    { key: 'audits', label: `Audit (${actionAuditLogs.length})` },
+                    { key: 'system', label: 'Readiness' },
+                  ] as const).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setLogTab(tab.key)}
+                      className={`h-8 px-3.5 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
+                        logTab === tab.key
+                          ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                          : 'border border-[#D8D6CF] dark:border-white/15 text-[#54534E] dark:text-[#D4D4D4] hover:bg-black/5 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  { label: `Active Store: ${sysData.storeMode === 'postgres' ? 'PostgreSQL' : 'JSON (local dev/test)'}`, ok: sysData.storeMode === 'postgres', env: 'DATABASE_URL' },
-              { label: 'Persistent storage path', ok: sysData.integrations.storagePathConfigured, env: 'AQILI_STORAGE_DIR' },
-                  { label: 'Website origin', ok: sysData.integrations.appUrlConfigured, env: 'APP_URL' },
-                  { label: 'PostgreSQL schema (optional)', ok: sysData.integrations.postgresConfigured, env: 'DATABASE_URL' },
-                  { label: 'Redis (optional)', ok: sysData.integrations.redisConfigured, env: 'REDIS_URL' },
-                  { label: 'Paystack Live Keys', ok: sysData.integrations.paystackConfigured, env: 'PAYSTACK_SECRET_KEY' },
-                  { label: 'Paystack Webhook Signature', ok: sysData.integrations.paystackWebhookSignatureConfigured, env: 'PAYSTACK_SECRET_KEY' },
-                  { label: 'SMTP Email', ok: sysData.integrations.smtpConfigured, env: 'SMTP_HOST / SMTP_USER' },
-                  { label: 'Custom Session Secret', ok: sysData.integrations.sessionSecretCustom, env: 'SESSION_SECRET' },
-                ].map((item) => (
-                  <div key={item.label} className={`rounded-2xl ${item.ok ? 'card-tint-mint' : 'card-tint-amber'} p-4`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12.5px] font-bold">{item.label}</span>
-                      <span className={`text-[10.5px] font-semibold uppercase ${item.ok ? 'text-[#2A7254] dark:text-[#8BE0B7]' : 'text-[#8A611C] dark:text-[#E5C987]'}`}>
-                        {item.ok ? 'Configured' : 'Needs env'}
-                      </span>
+              {(logTab === 'all' || logTab === 'logins') && (
+                <ConsoleCollapsibleSection
+                  title="User Login Times"
+                  subtitle="Latest authenticated sign-ins across Reader, Writer, and Admin portals"
+                  count={loginLogs.length}
+                  defaultOpen={true}
+                >
+                  {loginLogs.length === 0 ? (
+                    <div className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                      No sign-ins recorded yet. New logins will appear here automatically.
                     </div>
-                    <div className="mt-1.5 font-mono-num text-[11px] text-[#626268] dark:text-[#A19D97] truncate">{item.env}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-2xl card-tint-lavender p-6 space-y-2">
-                <h2 className="text-[16px] font-bold">Database migrations</h2>
-                <p className="text-[12px] text-[#626268] dark:text-[#A19D97]">
-                  Migrations do not run during app builds. Run{' '}
-                  <code className="font-mono-num">{sysData.migrationCommand}</code> only when a release includes a PostgreSQL schema change. Application data stays in the API's persistent storage.
-                </p>
-              </div>
-
-              <div className="rounded-2xl card-tint-neutral p-6 space-y-2">
-                <h2 className="text-[16px] font-bold">First Super Admin</h2>
-                <p className="text-[12px] text-[#626268] dark:text-[#A19D97]">
-                  Set <code className="font-mono-num">BOOTSTRAP_ADMIN_EMAIL</code> and <code className="font-mono-num">BOOTSTRAP_ADMIN_PASSWORD</code> on the API service. If no active Super Admin exists, the API creates or promotes that account when it first loads the store; its password is set from this value.
-                </p>
-              </div>
-
-              <div className="rounded-2xl card-tint-neutral divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                <div className="px-5 py-4 font-bold text-[14px]">Tracked Database Migrations</div>
-                {sysData.migrations.map((m) => (
-                  <div key={m.file} className="p-4 flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                    <div>
-                      <div className="font-mono-num text-[12.5px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">{m.file}</div>
-                      <div className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4] mt-0.5">{m.description}</div>
+                  ) : (
+                    <div className="divide-y divide-[#E6E5DF] dark:divide-white/10 -my-2">
+                      {loginLogs.slice(0, 60).map((log) => (
+                        <div key={log.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                          <div className="min-w-0">
+                            <span className="font-semibold text-[#18181A] dark:text-white">{log.actorName}</span>
+                            <span className="mx-1.5 text-[#A3A29B]">·</span>
+                            <span className="text-[12px] capitalize text-[#7B7A74] dark:text-[#A3A3A3]">
+                              {log.actorRole.replace(/_/g, ' ')}
+                            </span>
+                            <div className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E] truncate">{log.detail}</div>
+                          </div>
+                          <span className="font-mono-num text-[11.5px] text-[#54534E] dark:text-[#D4D4D4]">
+                            {new Date(log.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2A7254] dark:text-[#8BE0B7]">
-                      <Check className="h-3.5 w-3.5" /> Included
-                    </span>
+                  )}
+                </ConsoleCollapsibleSection>
+              )}
+
+              {(logTab === 'all' || logTab === 'visits') && (
+                <ConsoleCollapsibleSection
+                  title="Page Visits"
+                  subtitle="Recent pages opened by authenticated users (deduplicated per route)"
+                  count={visitLogs.length}
+                  defaultOpen={logTab === 'visits'}
+                >
+                  {visitLogs.length === 0 ? (
+                    <div className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                      No page visits recorded yet. Navigation activity appears here as signed-in users browse.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#E6E5DF] dark:divide-white/10 -my-2">
+                      {visitLogs.slice(0, 80).map((log) => (
+                        <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">
+                              {log.entityId}
+                            </span>
+                            <span className="text-[#A3A29B]">·</span>
+                            <span className="text-[12.5px] text-[#54534E] dark:text-[#B5B5B5]">{log.actorName}</span>
+                          </div>
+                          <span className="font-mono-num text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                            {new Date(log.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ConsoleCollapsibleSection>
+              )}
+
+              {(logTab === 'all' || logTab === 'audits') && (
+                <ConsoleCollapsibleSection
+                  title="Administrative Audit Trail"
+                  subtitle="Approvals, payouts, role changes, and moderation decisions"
+                  count={actionAuditLogs.length}
+                  defaultOpen={logTab === 'audits'}
+                >
+                  {actionAuditLogs.length === 0 ? (
+                    <div className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">No audit events match your search.</div>
+                  ) : (
+                    <div className="divide-y divide-[#E6E5DF] dark:divide-white/10 -my-2">
+                      {actionAuditLogs.slice(0, 100).map((log) => (
+                        <div key={log.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                          <div className="min-w-0">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">
+                              {log.action}
+                            </span>
+                            <span className="mx-2 text-[#A3A29B]">·</span>
+                            <span className="font-medium text-[#18181A] dark:text-[#E5E5E5]">{log.detail}</span>
+                          </div>
+                          <span className="text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] font-mono-num">
+                            {log.actorName} ({log.actorRole}) · {new Date(log.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ConsoleCollapsibleSection>
+              )}
+
+              {(logTab === 'all' || logTab === 'system') && sysData && (
+                <ConsoleCollapsibleSection
+                  title="System Readiness & Database Migrations"
+                  subtitle={`Store mode: ${sysData.storeMode === 'postgres' ? 'PostgreSQL / Supabase' : 'JSON (local dev/test)'}`}
+                  count={sysData.migrations.length}
+                  defaultOpen={logTab === 'system'}
+                >
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {[
+                        { label: 'Active Store', ok: sysData.storeMode === 'postgres', env: sysData.storeMode === 'postgres' ? 'PostgreSQL' : 'JSON (local dev)' },
+                        { label: 'Persistent storage path', ok: sysData.integrations.storagePathConfigured, env: 'AQILI_STORAGE_DIR' },
+                        { label: 'Website origin', ok: sysData.integrations.appUrlConfigured, env: 'APP_URL' },
+                        { label: 'PostgreSQL schema', ok: sysData.integrations.postgresConfigured, env: 'DATABASE_URL' },
+                        { label: 'Redis (optional)', ok: sysData.integrations.redisConfigured, env: 'REDIS_URL' },
+                        { label: 'Paystack Live Keys', ok: sysData.integrations.paystackConfigured, env: 'PAYSTACK_SECRET_KEY' },
+                        { label: 'Paystack Webhook Signature', ok: sysData.integrations.paystackWebhookSignatureConfigured, env: 'PAYSTACK_SECRET_KEY' },
+                        { label: 'SMTP Email', ok: sysData.integrations.smtpConfigured, env: 'SMTP_HOST / SMTP_USER' },
+                        { label: 'Custom Session Secret', ok: sysData.integrations.sessionSecretCustom, env: 'SESSION_SECRET' },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white/60 dark:bg-white/[0.04] p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[12.5px] font-bold text-[#18181A] dark:text-white">{item.label}</span>
+                            <span className="text-[10.5px] font-semibold uppercase text-[#54534E] dark:text-[#D4D4D4]">
+                              {item.ok ? 'Configured' : 'Needs env'}
+                            </span>
+                          </div>
+                          <div className="mt-1 font-mono-num text-[11px] text-[#7B7A74] dark:text-[#8E8E8E] truncate">{item.env}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white/50 dark:bg-white/[0.03] p-4 text-[12px] text-[#5B5A55] dark:text-[#B5B5B5] space-y-1.5">
+                      <div className="font-bold text-[#18181A] dark:text-white">Migrations command</div>
+                      <p>
+                        Builds do not run migrations. Apply schema updates manually with <code className="font-mono-num">{sysData.migrationCommand}</code>.
+                      </p>
+                    </div>
+
+                    <div className="divide-y divide-[#E6E5DF] dark:divide-white/10">
+                      {sysData.migrations.map((m) => (
+                        <div key={m.file} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+                          <div>
+                            <div className="font-mono-num text-[12px] font-semibold text-[#6C86C2] dark:text-white">{m.file}</div>
+                            <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">{m.description}</div>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#54534E] dark:text-[#D4D4D4]">
+                            <Check className="h-3.5 w-3.5" /> Included
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </div>
+                </ConsoleCollapsibleSection>
+              )}
             </div>
           )}
 
@@ -2730,23 +2983,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             </div>
           )}
 
-          {section === 'audit-logs' && (
-            <div className="space-y-6">
-              <h1 className="text-[26px] font-bold tracking-tight">Administrative Audit Trail ({filteredAudits.length})</h1>
-              <div className="rounded-2xl card-tint-neutral divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                {filteredAudits.map((log) => (
-                  <div key={log.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-[13px]">
-                    <div>
-                      <span className="font-mono-num text-[12px] text-[#CF432E] dark:text-[#F4B49C]">{log.action}</span>
-                      <span className="mx-2 text-[#A0A4B0]">·</span>
-                      <span className="font-medium">{log.detail}</span>
-                    </div>
-                    <span className="text-[11px] text-[#6C707A] font-mono-num">{log.actorName} ({log.actorRole}) · {new Date(log.createdAt).toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* audit-logs is unified into the collapsible System & Activity Logs view above */}
         </>
       )}
 
@@ -2807,9 +3044,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <label className="block text-[11.5px] font-semibold mb-1.5">Paystack Channel</label>
                 <AqiliSelect
                   value={settleChannel}
-                  onChange={(v) => setSettleChannel(v)}
+                  onChange={(v) => setSettleChannel(v as PayoutChannel)}
                   options={[
                     { value: 'mpesa', label: 'M-Pesa' },
+                    { value: 'airtel_money', label: 'Airtel Money' },
+                    { value: 'buy_goods', label: 'Buy Goods (Till)' },
                     { value: 'bank', label: 'Bank Transfer' },
                     { value: 'mobile_money', label: 'Mobile Money' },
                   ]}

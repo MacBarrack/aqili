@@ -306,8 +306,10 @@ export async function proxyApiRequest(
     }
 
     const responseHeaders = new Headers();
+    const keepContentLength = prefix === '/uploads' || upstream.status === 206;
     upstream.headers.forEach((value, name) => {
-      if (!blockedResponseHeaders.has(name.toLowerCase())) {
+      const lower = name.toLowerCase();
+      if (!blockedResponseHeaders.has(lower) || (lower === 'content-length' && keepContentLength)) {
         responseHeaders.set(name, value);
       }
     });

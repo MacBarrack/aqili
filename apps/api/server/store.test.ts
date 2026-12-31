@@ -274,6 +274,72 @@ test('provisions a bootstrap administrator into an existing store with a usable 
       assert.equal(adminApproveRes.status, 200);
       const approvedData = (await adminApproveRes.json()) as { application: { status: string } };
       assert.equal(approvedData.application.status, 'approved');
+
+      // Profile billing preference accepts airtel_money & buy_goods and masks long numbers
+      const prefRes = await fetch(`${base}/auth/profile`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sharedLoginData.token}`,
+        },
+        body: JSON.stringify({
+          billingContact: {
+            payoutPreference: 'buy_goods',
+            payoutProvider: 'Savannah Books Till',
+            payoutMask: '5512349988',
+          },
+        }),
+      });
+      assert.equal(prefRes.status, 200);
+      const prefData = (await prefRes.json()) as {
+        user: { billingContact?: { payoutPreference?: string; payoutProvider?: string; payoutMask?: string } };
+      };
+      assert.equal(prefData.user.billingContact?.payoutPreference, 'buy_goods');
+      assert.equal(prefData.user.billingContact?.payoutProvider, 'Savannah Books Till');
+      assert.ok(prefData.user.billingContact?.payoutMask?.endsWith('9988'));
+      assert.ok(!prefData.user.billingContact?.payoutMask?.includes('5512349988'));
+
+      // Writer audio upload rejects invalid extensions with 400
+      const badAudioRes = await fetch(`${base}/writer/uploads/audio`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sharedLoginData.token}`,
+          'Content-Type': 'application/octet-stream',
+          'X-File-Name': 'malware.exe',
+        },
+        body: Buffer.from('not audio'),
+      });
+      assert.equal(badAudioRes.status, 400);
+
+      // Writer audio upload accepts mp3 and returns /uploads/audio/... URL
+      const okAudioRes = await fetch(`${base}/writer/uploads/audio`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sharedLoginData.token}`,
+          'Content-Type': 'audio/mpeg',
+          'X-File-Name': 'chapter-1.mp3',
+        },
+        body: Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00mockmp3bytes'),
+      });
+      assert.equal(okAudioRes.status, 201);
+      const okAudioData = (await okAudioRes.json()) as { audioUrl: string; format: string };
+      assert.match(okAudioData.audioUrl, /^\/uploads\/audio\/[0-9a-f-]+\.mp3$/i);
+      assert.equal(okAudioData.format, 'MP3');
+
+      // Writer manuscript upload extracts plain text from .txt file
+      const okDocRes = await fetch(`${base}/writer/uploads/manuscript`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sharedLoginData.token}`,
+          'Content-Type': 'text/plain',
+          'X-File-Name': 'chapter-1.txt',
+        },
+        body: Buffer.from('Morning light spilled across Nairobi.'),
+      });
+      assert.equal(okDocRes.status, 201);
+      const okDocData = (await okDocRes.json()) as { extractedText: string; fileUrl: string };
+      assert.match(okDocData.fileUrl, /^\/uploads\/manuscripts\/[0-9a-f-]+\.txt$/i);
+      assert.equal(okDocData.extractedText, 'Morning light spilled across Nairobi.');
     } finally {
       server.closeAllConnections?.();
       server.close();

@@ -3,25 +3,29 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bell,
+  Building2,
   CheckCircle2,
   CreditCard,
+  ExternalLink,
   KeyRound,
   LogOut,
   Receipt,
   ShieldCheck,
+  Smartphone,
+  Store,
   User as UserIcon,
   Wallet,
 } from 'lucide-react';
 import {
   formatMoney,
   type AccountBillingSummary,
+  type BillingPayoutPreference,
   type CurrencyCode,
   type NotificationPrefs,
   type PublicUser,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
-import { ExternalLink } from 'lucide-react';
 import { PasswordInput } from './PasswordInput.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
 import { ConsoleModal } from './ConsoleShell.tsx';
@@ -70,9 +74,10 @@ export function AccountSettingsPanel({
   const [companyName, setCompanyName] = useState(user?.billingContact?.companyName || '');
   const [billingEmail, setBillingEmail] = useState(user?.billingContact?.billingEmail || user?.email || '');
   const [country, setCountry] = useState(user?.billingContact?.country || 'Kenya');
-  const [payoutPreference, setPayoutPreference] = useState<'mpesa' | 'bank' | 'card'>(
+  const [payoutPreference, setPayoutPreference] = useState<BillingPayoutPreference>(
     user?.billingContact?.payoutPreference || 'mpesa'
   );
+  const [payoutProvider, setPayoutProvider] = useState(user?.billingContact?.payoutProvider || '');
   const [payoutMask, setPayoutMask] = useState(user?.billingContact?.payoutMask || '');
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -101,6 +106,7 @@ export function AccountSettingsPanel({
     setBillingEmail(user.billingContact?.billingEmail || user.email || '');
     setCountry(user.billingContact?.country || 'Kenya');
     setPayoutPreference(user.billingContact?.payoutPreference || 'mpesa');
+    setPayoutProvider(user.billingContact?.payoutProvider || '');
     setPayoutMask(user.billingContact?.payoutMask || '');
   }, [user, currency]);
 
@@ -188,6 +194,7 @@ export function AccountSettingsPanel({
               billingEmail: billingEmail.trim(),
               country: country.trim(),
               payoutPreference,
+              payoutProvider: payoutProvider.trim(),
               payoutMask: payoutMask.trim(),
             },
           }),
@@ -195,6 +202,9 @@ export function AccountSettingsPanel({
       );
       if (res.user?.billingContact?.payoutMask !== undefined) {
         setPayoutMask(res.user.billingContact.payoutMask || '');
+      }
+      if (res.user?.billingContact?.payoutProvider !== undefined) {
+        setPayoutProvider(res.user.billingContact.payoutProvider || '');
       }
       if (res?.user) updateUser(res.user);
       toast('Billing account details saved.', 'success');
@@ -610,29 +620,97 @@ export function AccountSettingsPanel({
                   className={inputClass}
                 />
               </div>
-              <div>
-                <label className="block text-[12px] font-semibold mb-1.5">Preferred Method</label>
-                <AqiliSelect
-                  value={payoutPreference}
-                  onChange={(v) =>
-                    setPayoutPreference(v === 'bank' || v === 'card' ? v : 'mpesa')
-                  }
-                  options={[
-                    { value: 'mpesa', label: 'M-Pesa (Paystack Mobile Money)' },
-                    { value: 'bank', label: 'Bank Account' },
-                    { value: 'card', label: 'Card (Paystack Hosted Checkout)' },
-                  ]}
-                />
-              </div>
               <div className="md:col-span-2">
+                <label className="block text-[12px] font-semibold mb-2">Preferred Payout / Billing Channel</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                  {(
+                    [
+                      { id: 'mpesa', label: 'M-Pesa', hint: 'Mobile Money', icon: Smartphone },
+                      { id: 'airtel_money', label: 'Airtel Money', hint: 'Mobile Money', icon: Smartphone },
+                      { id: 'buy_goods', label: 'Buy Goods', hint: 'Till Number', icon: Store },
+                      { id: 'bank', label: 'Bank', hint: 'Bank Transfer', icon: Building2 },
+                      { id: 'card', label: 'Card', hint: 'Hosted Checkout', icon: CreditCard },
+                    ] as const
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    const active = payoutPreference === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPayoutPreference(opt.id)}
+                        className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#CF432E] dark:border-[#F4B49C] bg-[#FDF1ED] dark:bg-[#261C19]'
+                            : 'border-[#E2E2E6] dark:border-[#2A2A2E] bg-[#F8F9FB] dark:bg-[#111113] hover:border-[#C7CAD3] dark:hover:border-[#3D3D46]'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-4 w-4 mb-1.5 ${
+                            active ? 'text-[#CF432E] dark:text-[#F4B49C]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
+                          }`}
+                        />
+                        <div className="text-[12.5px] font-bold leading-tight">{opt.label}</div>
+                        <div className="text-[10.5px] text-[#6E6E74] dark:text-[#A1A1AA] mt-0.5">{opt.hint}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {(payoutPreference === 'bank' ||
+                payoutPreference === 'buy_goods' ||
+                payoutPreference === 'mpesa' ||
+                payoutPreference === 'airtel_money') && (
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1.5">
+                    {payoutPreference === 'bank'
+                      ? 'Bank Name'
+                      : payoutPreference === 'buy_goods'
+                      ? 'Business / Till Name'
+                      : 'Registered Account Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={payoutProvider}
+                    onChange={(e) => setPayoutProvider(e.target.value)}
+                    placeholder={
+                      payoutPreference === 'bank'
+                        ? 'e.g. Equity Bank, KCB, Co-op Bank'
+                        : payoutPreference === 'buy_goods'
+                        ? 'e.g. Nairobi Book House'
+                        : payoutPreference === 'airtel_money'
+                        ? 'Name on Airtel Money line'
+                        : 'Name on M-Pesa line'
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              )}
+              <div className={payoutPreference === 'card' ? 'md:col-span-2' : ''}>
                 <label className="block text-[12px] font-semibold mb-1.5">
-                  Masked Account Label (last 4 digits only)
+                  {payoutPreference === 'buy_goods'
+                    ? 'Till Number (masked to last 4 digits on save)'
+                    : payoutPreference === 'bank'
+                    ? 'Account Number (masked to last 4 digits on save)'
+                    : payoutPreference === 'card'
+                    ? 'Card Label (last 4 digits only)'
+                    : 'Phone Number (masked to last 4 digits on save)'}
                 </label>
                 <input
                   type="text"
                   value={payoutMask}
                   onChange={(e) => setPayoutMask(e.target.value)}
-                  placeholder="e.g. M-Pesa •••• 7890 or Equity Bank •••• 4321"
+                  placeholder={
+                    payoutPreference === 'bank'
+                      ? 'e.g. •••• 4321'
+                      : payoutPreference === 'buy_goods'
+                      ? 'e.g. Till •••• 5678'
+                      : payoutPreference === 'airtel_money'
+                      ? 'e.g. Airtel •••• 7890'
+                      : payoutPreference === 'card'
+                      ? 'e.g. Visa •••• 4242'
+                      : 'e.g. M-Pesa •••• 7890'
+                  }
                   className={inputClass}
                 />
               </div>

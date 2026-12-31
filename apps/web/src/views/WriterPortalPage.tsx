@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import {
   AlertCircle,
+  ArrowUpRight,
   BarChart3,
   BookOpen,
   Camera,
@@ -18,9 +19,13 @@ import {
   Clock,
   CreditCard,
   ExternalLink,
+  FileText,
+  Headphones,
   LayoutDashboard,
   MessageSquare,
+  MicOff,
   Moon,
+  MoreVertical,
   Pencil,
   PenTool,
   Plus,
@@ -30,17 +35,20 @@ import {
   Sun,
   Tag,
   Trash2,
+  Upload,
   UserCircle,
   Wallet,
   X,
 } from 'lucide-react';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
+import { AqiliWrappedModal } from '../components/AqiliWrappedModal.tsx';
 import { PasswordInput } from '../components/PasswordInput.tsx';
 import {
   BOOK_CATEGORIES,
   formatMoney,
   type AuthorProfile,
   type Offer,
+  type PayoutChannel,
   type PayoutRequest,
   type Publication,
   type PublicationFormat,
@@ -49,7 +57,7 @@ import {
   type SubscriptionRecord,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch, isSafeCheckoutUrl } from '../lib/api.ts';
+import { apiFetch, getStoredToken, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import { WriterMonetizationPanel } from '../components/WriterMonetizationPanel.tsx';
@@ -62,6 +70,10 @@ import {
   type ChartConfig,
 } from '../components/ui/chart.tsx';
 import {
+  ConsoleArcGauge,
+  ConsoleAvatarStrip,
+  ConsoleCollapsibleSection,
+  ConsolePillBarChart,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -116,6 +128,11 @@ interface DraftChapter {
   title: string;
   content: string;
   durationMin: string;
+  audioUrl?: string;
+  audioFileName?: string;
+  uploadingAudio?: boolean;
+  manuscriptName?: string;
+  uploadingDoc?: boolean;
 }
 
 const BANNER_GRADIENTS = [
@@ -476,8 +493,19 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
   // Payout form & filter
   const [payoutAmt, setPayoutAmt] = useState('');
-  const [payoutDest, setPayoutDest] = useState('Paystack · M-Pesa');
+  const [payoutChannel, setPayoutChannel] = useState<PayoutChannel>(
+    user?.billingContact?.payoutPreference && user.billingContact.payoutPreference !== 'card'
+      ? user.billingContact.payoutPreference
+      : 'mpesa'
+  );
+  const [payoutDest, setPayoutDest] = useState(() => {
+    const prov = user?.billingContact?.payoutProvider || '';
+    const mask = user?.billingContact?.payoutMask || '';
+    if (prov && mask) return `${prov} · ${mask}`;
+    return mask || prov || '';
+  });
   const [salesFromDate, setSalesFromDate] = useState('');
+  const [wrappedOpen, setWrappedOpen] = useState(false);
 
   // Review reply drafts
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -661,6 +689,101 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     setChapters((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
   };
 
+  const handleChapterManuscriptUpload = async (index: number, file: File | null) => {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      toast('Manuscript file must be 15 MB or smaller.', 'error');
+      return;
+    }
+    updateChapter(index, { uploadingDoc: true });
+    try {
+      const token = getStoredToken();
+      const res = await fetch('/api/v1/writer/uploads/manuscript', {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-File-Name': file.name,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: file,
+      });
+      const json = (await res.json().catch(() => null)) as {
+        extractedText?: string;
+        format?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        throw new Error(json?.error || `Upload failed (${res.status})`);
+      }
+      updateChapter(index, {
+        manuscriptName: file.name,
+        uploadingDoc: false,
+        ...(json?.extractedText
+          ? { content: json.extractedText }
+          : {}),
+      });
+      toast(
+        json?.extractedText
+          ? `Imported text from ${file.name}`
+          : `${file.name} attached to Chapter ${index + 1}`,
+        'success'
+      );
+    } catch (err) {
+      updateChapter(index, { uploadingDoc: false });
+      toast(err instanceof Error ? err.message : 'Manuscript upload failed', 'error');
+    }
+  };
+
+  const handleChapterAudioUpload = async (index: number, file: File | null) => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      toast('Audio file must be 25 MB or smaller.', 'error');
+      return;
+    }
+    updateChapter(index, { uploadingAudio: true });
+    try {
+      const token = getStoredToken();
+      const res = await fetch('/api/v1/writer/uploads/audio', {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'audio/mpeg',
+          'X-File-Name': file.name,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: file,
+      });
+      const json = (await res.json().catch(() => null)) as {
+        audioUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.audioUrl) {
+        throw new Error(json?.error || `Audio upload failed (${res.status})`);
+      }
+      const audioUrl = json.audioUrl;
+      updateChapter(index, {
+        audioUrl,
+        audioFileName: file.name,
+        uploadingAudio: false,
+      });
+
+      // Auto-detect real audio duration in browser
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      probe.src = audioUrl;
+      probe.onloadedmetadata = () => {
+        if (Number.isFinite(probe.duration) && probe.duration > 0) {
+          const mins = Math.max(0.5, Number((probe.duration / 60).toFixed(1)));
+          updateChapter(index, { durationMin: String(mins) });
+        }
+      };
+
+      toast(`Audio uploaded: ${file.name}. Listen below to preview!`, 'success');
+    } catch (err) {
+      updateChapter(index, { uploadingAudio: false });
+      toast(err instanceof Error ? err.message : 'Audio upload failed', 'error');
+    }
+  };
+
   const handlePublish = async (e: React.FormEvent, asDraft = false) => {
     e.preventDefault();
     setPublishBusy(true);
@@ -680,7 +803,8 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
           chapters: chapters.map((ch, idx) => ({
             title: ch.title.trim() || `Chapter ${idx + 1}`,
             content: ch.content.trim() || description,
-            durationSec: Math.max(60, Math.round((Number(ch.durationMin) || 15) * 60)),
+            durationSec: Math.max(15, Math.round((Number(ch.durationMin) || 15) * 60)),
+            ...(ch.audioUrl ? { audioUrl: ch.audioUrl } : {}),
           })),
         }),
       });
@@ -740,17 +864,31 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
   const handlePayoutRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const channelLabel =
+        payoutChannel === 'mpesa'
+          ? 'M-Pesa'
+          : payoutChannel === 'airtel_money'
+          ? 'Airtel Money'
+          : payoutChannel === 'buy_goods'
+          ? 'Buy Goods (Till)'
+          : 'Bank Transfer';
+      const normalizedDest = payoutDest.trim()
+        ? `${channelLabel} · ${payoutDest.trim()}`
+        : `${channelLabel} · ${user?.billingContact?.payoutMask || ''}`.trim();
+      const isLocalMobile =
+        payoutChannel === 'mpesa' || payoutChannel === 'airtel_money' || payoutChannel === 'buy_goods';
       await apiFetch('/writer/payouts', {
         method: 'POST',
         body: JSON.stringify({
           amountUsd: Number(payoutAmt),
-          destination: payoutDest,
-          currency: payoutDest.toLowerCase().includes('m-pesa') ? 'KES' : 'USD',
+          destination: normalizedDest,
+          channel: payoutChannel,
+          currency: isLocalMobile ? 'KES' : 'USD',
         }),
       });
       setPayoutAmt('');
       await loadDashboard();
-      toast('Paystack payout request submitted for review', 'success');
+      toast(`${channelLabel} payout request submitted for review`, 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Payout request failed', 'error');
     }
@@ -864,16 +1002,48 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
 
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/writer' },
-    { key: 'books', label: 'My Publications', icon: BookOpen, to: '/writer/books' },
-    { key: 'publish', label: 'Publish New', icon: Plus, to: '/writer/publish' },
-    { key: 'offers', label: 'Offers', icon: Tag, to: '/writer/offers' },
-    { key: 'analytics', label: 'Analytics', icon: BarChart3, to: '/writer/analytics' },
-    { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet, to: '/writer/earnings' },
-    { key: 'monetization', label: 'Monetization', icon: ShieldCheck, to: '/writer/monetization' },
-    { key: 'subscription', label: 'Subscription', icon: CreditCard, to: '/writer/subscription' },
-    { key: 'reviews', label: 'Reviews', icon: MessageSquare, to: '/writer/reviews' },
-    { key: 'profile', label: 'Author Profile', icon: UserCircle, to: '/writer/profile' },
-    { key: 'account', label: 'Account & Billing', icon: Settings, to: '/writer/account' },
+    {
+      key: 'group-catalog',
+      label: 'Catalog & Growth',
+      icon: BookOpen,
+      to: '/writer/books',
+      children: [
+        { key: 'books', label: 'My Publications', icon: BookOpen, to: '/writer/books' },
+        { key: 'publish', label: 'Publish New', icon: Plus, to: '/writer/publish' },
+        { key: 'offers', label: 'Offers', icon: Tag, to: '/writer/offers' },
+      ],
+    },
+    {
+      key: 'group-audience',
+      label: 'Audience & Reviews',
+      icon: BarChart3,
+      to: '/writer/analytics',
+      children: [
+        { key: 'analytics', label: 'Analytics', icon: BarChart3, to: '/writer/analytics' },
+        { key: 'reviews', label: 'Reviews', icon: MessageSquare, to: '/writer/reviews' },
+      ],
+    },
+    {
+      key: 'group-earnings',
+      label: 'Earnings',
+      icon: Wallet,
+      to: '/writer/earnings',
+      children: [
+        { key: 'earnings', label: 'Earnings & Payouts', icon: Wallet, to: '/writer/earnings' },
+        { key: 'monetization', label: 'Monetization', icon: ShieldCheck, to: '/writer/monetization' },
+        { key: 'subscription', label: 'Subscription', icon: CreditCard, to: '/writer/subscription' },
+      ],
+    },
+    {
+      key: 'group-settings',
+      label: 'Settings',
+      icon: Settings,
+      to: '/writer/profile',
+      children: [
+        { key: 'profile', label: 'Author Profile', icon: UserCircle, to: '/writer/profile' },
+        { key: 'account', label: 'Account & Billing', icon: CreditCard, to: '/writer/account' },
+      ],
+    },
   ];
 
   const favourites: ConsoleFavourite[] = topTitles.slice(0, 3).map((pub, idx) => ({
@@ -881,6 +1051,26 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
     color: FAV_COLORS[idx % FAV_COLORS.length],
     to: `/writer/books`,
   }));
+
+  const writerFirstName = (data?.author?.name || user?.name || 'Author').split(' ')[0];
+  const writerPubTotal = Math.max(1, data?.metrics.totalPublications || 1);
+  const writerPublishedPct = Math.round(((data?.metrics.publishedCount || 0) / writerPubTotal) * 100);
+  const writerPillData = (purchaseTrend.slice(-5).length >= 2
+    ? purchaseTrend.slice(-5).map((pt) => ({ label: pt.label, value: Math.max(1, pt.purchases) }))
+    : [
+        { label: 'Views', value: Math.max(1, data?.metrics.totalViews || 0) },
+        { label: 'Unique', value: Math.max(1, data?.metrics.uniqueVisitors || 0) },
+        { label: 'Saved', value: Math.max(1, data?.metrics.totalAcquisitions || 0) },
+        { label: 'Paid', value: Math.max(1, data?.metrics.totalPurchases || 0) },
+        { label: 'Audio', value: Math.max(1, data?.metrics.totalListeningHours || 0) },
+      ]);
+  const writerEbookCount = (data?.publications || []).filter((p) => p.format === 'ebook').length;
+  const writerAudioCount = (data?.publications || []).filter((p) => p.format !== 'ebook').length;
+  const writerDraftCount = Math.max(0, (data?.metrics.totalPublications || 0) - (data?.metrics.publishedCount || 0));
+  const netSharePct = data && data.metrics.grossUsdCents > 0
+    ? Math.round((data.metrics.netEarnedUsdCents / data.metrics.grossUsdCents) * 100)
+    : 85;
+  const feeSharePct = Math.max(0, 100 - netSharePct);
 
   const conversionRate =
     data && data.metrics.totalViews > 0
@@ -917,146 +1107,272 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
       ) : data ? (
         <>
           {section === 'overview' && (
-            <div className="space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-[28px] font-bold tracking-tight">Author Studio</h1>
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-6">
+              {/* Greeting Row + Publications Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                <div>
+                  <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
+                    Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{writerFirstName}</span>
+                  </h1>
+                  <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
+                    Track your readership, royalties, and active releases here.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => navigate('/writer/publish')}
-                    className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setWrappedOpen(true)}
+                    className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Publish New
+                    <Sparkles className="h-3.5 w-3.5" /> My Wrapped
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/writer/books')}
-                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
-                  >
-                    Published: <strong className="font-mono-num ml-1">{data.metrics.publishedCount}/{data.metrics.totalPublications}</strong>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/writer/offers')}
-                    className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
-                  >
-                    Offers: <strong className="font-mono-num ml-1">{data.metrics.activeOffers} active</strong>
-                  </button>
+                  {topTitles.length > 0 && (
+                    <ConsoleAvatarStrip
+                      items={topTitles.slice(0, 6).map((p) => ({
+                        key: p.id,
+                        label: p.title,
+                        initials: p.title.slice(0, 2).toUpperCase(),
+                        imageUrl: p.coverUrl,
+                      }))}
+                      onClick={() => navigate('/writer/books')}
+                      ariaLabel="Open My Publications"
+                    />
+                  )}
                 </div>
               </div>
 
-              {/* Floe Pastel Folders Row */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[15px] font-bold">Folders</h2>
-                  <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                    4
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <FolderCard
-                    tint="sky"
-                    title="Total Views"
-                    value={data.metrics.totalViews.toLocaleString()}
-                    meta={`${data.metrics.uniqueVisitors.toLocaleString()} unique`}
-                    onClick={() => navigate('/writer/analytics')}
-                  />
-                  <FolderCard
-                    tint="lavender"
-                    title="Acquisitions"
-                    value={data.metrics.totalAcquisitions.toLocaleString()}
-                    meta={`${data.metrics.totalPurchases} paid`}
-                    onClick={() => navigate('/writer/earnings')}
-                  />
-                  <FolderCard
-                    tint="mint"
-                    title="Listening Hours"
-                    value={`${data.metrics.totalListeningHours}h`}
-                    meta={`${data.metrics.avgRating.toFixed(1)} ★ rating`}
-                    onClick={() => navigate('/writer/reviews')}
-                  />
-                  <FolderCard
-                    tint="peach"
-                    title="Available Balance"
-                    value={formatMoney(data.metrics.availableUsdCents, 'USD')}
-                    meta={`Net ${formatMoney(data.metrics.netEarnedUsdCents, 'USD')}`}
-                    onClick={() => navigate('/writer/earnings')}
-                  />
-                </div>
-              </div>
-
-              {/* Layered Showcase Cards — Top Titles */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-[15px] font-bold">Top Performing Titles</h2>
-                    <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                      {topTitles.length}
-                    </span>
-                  </div>
-                  <button type="button" onClick={() => navigate('/writer/books')} className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer">
-                    Manage all
-                  </button>
-                </div>
-                {topTitles.length === 0 ? (
-                  <div className="rounded-2xl card-tint-neutral p-10 text-center text-[13.5px] text-[#6C707A]">
-                    Publish your first title to see performance cards here.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {topTitles.map((p, idx) => (
-                      <LayeredShowcaseCard
-                        key={p.id}
-                        bannerImage={p.coverUrl}
-                        bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
-                        eyebrow={`${p.format.toUpperCase()} · ${p.status.replace('_', ' ')}`}
-                        title={p.title}
-                        onClick={() => navigate('/writer/books')}
-                        footerLeft={
-                          <span className="font-mono-num text-[#626670] dark:text-[#A4A1AA]">
-                            {p.viewsCount.toLocaleString()} views · {p.purchasesCount} sales
-                          </span>
-                        }
-                        footerRight={
-                          <span className="font-mono-num font-semibold text-[#18191D] dark:text-[#F4B49C]">
-                            {p.isFree ? 'Free' : formatMoney(p.priceUsdCents, 'USD')}
-                          </span>
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 7-Day completed-purchase trend */}
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35 }}
-                className="rounded-2xl card-tint-neutral p-6"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              {/* 3-Column Bento Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="lg:col-span-5 console-card rounded-[26px] p-6 flex flex-col justify-between gap-4"
+                >
                   <div>
-                    <h2 className="text-[16px] font-bold">7-Day Completed Purchases</h2>
-                    <p className="text-[12px] text-[#6C707A] dark:text-[#9E9AA4]">Transactions recorded for your publications</p>
+                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Earnings Statistics</div>
+                    <div className="flex items-baseline gap-2.5 mt-2 flex-wrap">
+                      <span className="text-[32px] sm:text-[36px] font-extrabold font-mono-num tracking-tight leading-none text-[#18181A] dark:text-white">
+                        {formatMoney(data.metrics.netEarnedUsdCents, 'USD')}
+                      </span>
+                      <span className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">Total earned</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
+                    <div className="sm:col-span-2 space-y-2">
+                      <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#18181A] dark:text-white">
+                        <span className="h-6 w-6 rounded-full border border-[#C9C8C2] dark:border-white/25 inline-flex items-center justify-center">
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="font-mono-num">{conversionRate}%</span>
+                      </div>
+                      <p className="text-[11.5px] text-[#7B7A74] dark:text-[#8E8E8E] leading-relaxed">
+                        {data.metrics.totalViews.toLocaleString()} views · {data.metrics.totalPurchases} paid
+                      </p>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <ConsolePillBarChart data={writerPillData} height={82} />
+                    </div>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.05 }}
+                  onClick={() => navigate('/writer/earnings')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') navigate('/writer/earnings');
+                  }}
+                  className="lg:col-span-4 console-hero-card rounded-[26px] p-6 flex flex-col justify-between min-h-[214px] relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
+                >
+                  <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/15 blur-xl" />
+                  <div className="flex items-start justify-between gap-3 relative z-10">
+                    <div>
+                      <div className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/80">
+                        AUTHOR PAYOUT WALLET
+                      </div>
+                      <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none">
+                        {formatMoney(data.metrics.availableUsdCents, 'USD')}
+                      </div>
+                    </div>
+                    <div className="h-8 w-11 rounded-md bg-white/25 dark:bg-white/15 border border-white/30 backdrop-blur-sm shrink-0" />
+                  </div>
+                  <div className="space-y-2 relative z-10">
+                    <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-white/90">
+                      <span>••••</span>
+                      <span>••••</span>
+                      <span>••••</span>
+                      <span className="tracking-normal font-semibold">{String(data.metrics.publishedCount).padStart(4, '0')}</span>
+                    </div>
+                    <div className="flex items-end justify-between gap-2 pt-2">
+                      <div>
+                        <div className="text-[10.5px] text-white/75">Plan · Rating</div>
+                        <div className="text-[14px] font-semibold">
+                          {data.subscription?.packageName || 'Trial'} · {data.metrics.avgRating.toFixed(1)} ★
+                        </div>
+                      </div>
+                      <div className="flex items-center -space-x-2">
+                        <span className="h-6 w-6 rounded-full bg-white/70 dark:bg-white/40" />
+                        <span className="h-6 w-6 rounded-full bg-white/35 dark:bg-white/20" />
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.08 }}
+                  className="lg:col-span-3 console-card rounded-[26px] p-6 flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Analytics</div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/analytics')}
+                      aria-label="Open analytics"
+                      className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <ConsoleArcGauge
+                    percentage={Math.min(100, writerPublishedPct)}
+                    centerLabel="Published"
+                    segments={[
+                      { label: 'Ebooks', value: writerEbookCount, lightColor: '#7D94C4', darkShade: '#FFFFFF' },
+                      { label: 'Audio / Mix', value: writerAudioCount, lightColor: '#E3CE91', darkShade: '#A3A3A3' },
+                      { label: 'Draft / Queue', value: writerDraftCount, lightColor: '#DE949C', darkShade: '#525252' },
+                    ]}
+                  />
+                </motion.div>
+              </div>
+
+              {/* 2-Column Bento Row: Top Performing Titles | Split + Publish CTA */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="lg:col-span-7 console-card rounded-[26px] p-6 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h2 className="text-[16px] font-bold text-[#18181A] dark:text-white">Top Performing Titles</h2>
+                      <p className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E]">
+                        Views, sales, and live pricing across your catalog
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/books')}
+                      className="text-[12px] font-semibold text-[#6C86C2] dark:text-white hover:underline cursor-pointer"
+                    >
+                      Manage all
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[#E6E5DF] dark:divide-white/10">
+                    {topTitles.length === 0 ? (
+                      <div className="py-6 text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                        Publish your first title to see performance rows here.
+                      </div>
+                    ) : (
+                      topTitles.slice(0, 4).map((p) => (
+                        <div key={p.id} className="py-3.5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="h-10 w-10 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black overflow-hidden flex items-center justify-center font-bold text-[12px] shrink-0">
+                              {p.coverUrl ? (
+                                <img src={p.coverUrl} alt={p.title} className="h-full w-full object-cover dark:grayscale" />
+                              ) : (
+                                p.title.slice(0, 2).toUpperCase()
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-semibold text-[#18181A] dark:text-white truncate">{p.title}</div>
+                              <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                                {p.viewsCount.toLocaleString()} views · {p.purchasesCount} sales · {p.status.replace('_', ' ')}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-[14px] font-bold font-mono-num text-[#18181A] dark:text-white shrink-0">
+                            {p.isFree ? 'Free' : formatMoney(p.priceUsdCents, 'USD')}
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
-                <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[240px] w-full">
+
+                <div className="lg:col-span-5 flex flex-col gap-5">
+                  <div className="console-card rounded-[26px] p-6 flex flex-col justify-between flex-1 gap-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15px] font-bold text-[#18181A] dark:text-white">Royalty & Fee Split</h2>
+                      <span className="text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                        {data.metrics.totalListeningHours}h listened
+                      </span>
+                    </div>
+                    <div className="flex items-end justify-between gap-4">
+                      <div>
+                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                          {netSharePct}%
+                        </div>
+                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Your Net</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                          {feeSharePct}%
+                        </div>
+                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Platform Fee</div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 h-8">
+                      <div className="rounded-xl bg-[#7D94C4] dark:bg-white transition-all" style={{ width: `${Math.max(12, netSharePct)}%` }} />
+                      <div className="rounded-xl bg-[#E8D59A] dark:bg-white/25 transition-all" style={{ width: `${Math.max(12, feeSharePct)}%` }} />
+                    </div>
+                  </div>
+
+                  <div className="console-cta-card rounded-[26px] p-5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <span className="h-11 w-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
+                        <Plus className="h-5 w-5 text-white" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-bold text-white truncate">Ready to publish?</div>
+                        <div className="text-[12px] text-white/70 truncate">
+                          {data.metrics.activeOffers} active offers running
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/writer/publish')}
+                      className="h-10 px-4 rounded-full bg-white text-[#18181A] dark:text-black text-[12.5px] font-semibold shrink-0 cursor-pointer hover:opacity-90"
+                    >
+                      Publish New
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <ConsoleCollapsibleSection
+                title="7-Day Completed Purchases"
+                subtitle="Transactions recorded for your publications"
+                defaultOpen={false}
+              >
+                <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[220px] w-full">
                   <AreaChart data={purchaseTrend} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                     <defs>
                       <linearGradient id="writerPurchasesGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#CF432E" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#CF432E" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="#7D94C4" stopOpacity={0.4} />
+                        <stop offset="95%" stopColor="#7D94C4" stopOpacity={0.04} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} />
                     <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                     <ChartTooltip content={<ChartTooltipContent />} />
-                    <Area type="monotone" dataKey="purchases" stroke="#CF432E" strokeWidth={2.2} fill="url(#writerPurchasesGrad)" />
+                    <Area type="monotone" dataKey="purchases" stroke="#7D94C4" strokeWidth={2.2} fill="url(#writerPurchasesGrad)" />
                   </AreaChart>
                 </ChartContainer>
-              </motion.div>
+              </ConsoleCollapsibleSection>
             </div>
           )}
 
@@ -1375,35 +1691,133 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               </div>
 
               <div className="pt-5 border-t border-black/10 dark:border-white/10 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[14px] font-bold">Chapters ({chapters.length})</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[14px] font-bold">Chapters ({chapters.length})</h2>
+                    <p className="text-[12px] text-[#6C707A] dark:text-[#A19D97]">
+                      Write directly below or upload manuscript files (.txt, .md, .html, .pdf, .epub) from your device.
+                    </p>
+                  </div>
                   <button type="button" onClick={addChapter} className="h-8 px-3 rounded-lg bg-white/85 dark:bg-black/30 border border-black/15 dark:border-white/15 text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer">
                     <Plus className="h-3.5 w-3.5" /> Add Chapter
                   </button>
                 </div>
+
+                {format !== 'ebook' && (
+                  <div className="rounded-xl p-3.5 bg-white/75 dark:bg-[#131317]/90 border border-black/10 dark:border-white/10 flex items-start gap-2.5 text-[12.5px]">
+                    <MicOff className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold">Live audio recording is coming soon.</span>{' '}
+                      <span className="text-[#5A5E68] dark:text-[#B4B2BE]">
+                        For now, upload your recorded audio files from your device (MP3, M4A, WAV, OGG, AAC, or WebM · max 25 MB per chapter) and play them below to verify before submitting.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-4">
                   {chapters.map((ch, idx) => (
-                    <div key={idx} className="rounded-xl p-4 bg-white/70 dark:bg-[#131317]/80 border border-black/8 dark:border-white/10 space-y-3">
-                      <div className="flex items-center justify-between gap-3">
+                    <div key={idx} className="rounded-xl p-4 bg-white/75 dark:bg-[#131317]/85 border border-black/10 dark:border-white/10 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6C707A]">
                           Chapter {idx + 1} {idx === 0 ? '· Free Preview' : ''}
                         </span>
-                        {chapters.length > 1 && (
-                          <button type="button" onClick={() => removeChapter(idx)} className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 cursor-pointer">
-                            <Trash2 className="h-3 w-3" /> Remove
-                          </button>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="h-7 px-2.5 rounded-lg bg-white dark:bg-[#1C1C23] border border-black/15 dark:border-white/15 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[#CF432E] dark:hover:border-[#F4B49C]">
+                            <FileText className="h-3 w-3" />
+                            <span>{ch.uploadingDoc ? 'Uploading...' : 'Upload Manuscript'}</span>
+                            <input
+                              type="file"
+                              accept=".txt,.md,.html,.pdf,.epub,text/plain,text/markdown,text/html,application/pdf,application/epub+zip"
+                              className="hidden"
+                              disabled={ch.uploadingDoc}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0] || null;
+                                void handleChapterManuscriptUpload(idx, file);
+                                e.currentTarget.value = '';
+                              }}
+                            />
+                          </label>
+                          {chapters.length > 1 && (
+                            <button type="button" onClick={() => removeChapter(idx)} className="text-[11px] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 cursor-pointer">
+                              <Trash2 className="h-3 w-3" /> Remove
+                            </button>
+                          )}
+                        </div>
                       </div>
+
+                      {ch.manuscriptName && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E9F7F1] dark:bg-[#173028] text-[#1A6B52] dark:text-[#7EE8C7] text-[11.5px] font-medium">
+                          <FileText className="h-3 w-3" />
+                          <span>Attached: {ch.manuscriptName}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateChapter(idx, { manuscriptName: undefined })}
+                            className="ml-1 hover:opacity-70 cursor-pointer"
+                            aria-label="Clear manuscript badge"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <input type="text" value={ch.title} onChange={(e) => updateChapter(idx, { title: e.target.value })} placeholder={`Chapter ${idx + 1} title`} className="sm:col-span-3 h-9 px-3 rounded-lg bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
                         {format !== 'ebook' && (
                           <div className="relative">
-                            <input type="number" min="1" max="300" value={ch.durationMin} onChange={(e) => updateChapter(idx, { durationMin: e.target.value })} className="w-full h-9 px-3 pr-10 rounded-lg font-mono-num bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
+                            <input type="number" step="0.1" min="0.5" max="300" value={ch.durationMin} onChange={(e) => updateChapter(idx, { durationMin: e.target.value })} className="w-full h-9 px-3 pr-10 rounded-lg font-mono-num bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px]" />
                             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#6C707A]">min</span>
                           </div>
                         )}
                       </div>
-                      <textarea rows={3} value={ch.content} onChange={(e) => updateChapter(idx, { content: e.target.value })} placeholder="Chapter prose or audio transcript..." className="w-full p-3 rounded-lg bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] font-serif-read" />
+
+                      <textarea rows={3} value={ch.content} onChange={(e) => updateChapter(idx, { content: e.target.value })} placeholder="Write chapter prose here, or upload a manuscript file from your device above..." className="w-full p-3 rounded-lg bg-white dark:bg-[#19191E] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] font-serif-read" />
+
+                      {format !== 'ebook' && (
+                        <div className="rounded-xl p-3 bg-[#F7F7FA] dark:bg-[#1A1A22] border border-black/8 dark:border-white/10 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-[12px] font-semibold">
+                              <Headphones className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C]" />
+                              <span>{ch.audioFileName ? ch.audioFileName : 'Chapter Audio File'}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <label className="h-8 px-3 rounded-lg bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                                <Upload className="h-3 w-3" />
+                                <span>{ch.uploadingAudio ? 'Uploading...' : ch.audioUrl ? 'Replace Audio' : 'Upload Audio File'}</span>
+                                <input
+                                  type="file"
+                                  accept=".mp3,.m4a,.wav,.ogg,.aac,.webm,audio/*"
+                                  className="hidden"
+                                  disabled={ch.uploadingAudio}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0] || null;
+                                    void handleChapterAudioUpload(idx, file);
+                                    e.currentTarget.value = '';
+                                  }}
+                                />
+                              </label>
+                              {ch.audioUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateChapter(idx, { audioUrl: undefined, audioFileName: undefined })}
+                                  className="h-8 px-2.5 rounded-lg border border-black/15 dark:border-white/15 text-[11px] font-semibold text-[#CF432E] dark:text-[#F4B49C] cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {ch.audioUrl && (
+                            <div className="space-y-1">
+                              <audio controls preload="metadata" src={ch.audioUrl} className="w-full h-9" />
+                              <div className="text-[11px] text-[#6C707A] dark:text-[#A19D97]">
+                                Preview your uploaded recording before publishing. Duration auto-syncs to your audiobook player.
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1527,18 +1941,61 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                 <FolderCard tint="peach" title="Available" value={formatMoney(data.metrics.availableUsdCents, 'USD')} meta={`Pend. ${formatMoney(data.metrics.pendingPayoutUsdCents, 'USD')}`} />
               </div>
 
-              <form onSubmit={handlePayoutRequest} className="rounded-2xl card-tint-amber p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1.5">Amount (USD)</label>
-                  <input type="number" step="0.01" min="1" required value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} placeholder="5.00" className={`${inputCls} font-mono-num`} />
+              <form onSubmit={handlePayoutRequest} className="rounded-2xl card-tint-amber p-6 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Payout Channel</label>
+                    <AqiliSelect
+                      value={payoutChannel}
+                      onChange={(v) => setPayoutChannel(v as PayoutChannel)}
+                      options={[
+                        { value: 'mpesa', label: 'M-Pesa' },
+                        { value: 'airtel_money', label: 'Airtel Money' },
+                        { value: 'buy_goods', label: 'Buy Goods (Till)' },
+                        { value: 'bank', label: 'Bank Transfer' },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">Amount (USD)</label>
+                    <input type="number" step="0.01" min="1" required value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} placeholder="5.00" className={`${inputCls} font-mono-num`} />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1.5">
+                      {payoutChannel === 'buy_goods'
+                        ? 'Till Number / Business Name'
+                        : payoutChannel === 'bank'
+                        ? 'Bank & Account (masked)'
+                        : payoutChannel === 'airtel_money'
+                        ? 'Airtel Money Number'
+                        : 'M-Pesa Phone Number'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={payoutDest}
+                      onChange={(e) => setPayoutDest(e.target.value)}
+                      placeholder={
+                        payoutChannel === 'buy_goods'
+                          ? 'Till 556789 · Bookshop'
+                          : payoutChannel === 'bank'
+                          ? 'Equity Bank · •••• 4321'
+                          : payoutChannel === 'airtel_money'
+                          ? '+254 73X XXX XXX'
+                          : '+254 7XX XXX XXX'
+                      }
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[12px] font-semibold mb-1.5">Paystack Destination (M-Pesa / Bank)</label>
-                  <input type="text" required value={payoutDest} onChange={(e) => setPayoutDest(e.target.value)} placeholder="Paystack · M-Pesa +254..." className={inputCls} />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[12px] text-[#6C707A] dark:text-[#A19D97]">
+                    Tip: Save your default payout channel in Profile &amp; Settings so it pre-fills here.
+                  </span>
+                  <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
+                    Request Payout
+                  </button>
                 </div>
-                <button type="submit" className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
-                  Request Paystack Payout
-                </button>
               </form>
 
               <div className="rounded-2xl card-tint-neutral overflow-x-auto">
@@ -1791,6 +2248,13 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
           )}
         </>
       ) : null}
+      <AqiliWrappedModal
+        open={wrappedOpen}
+        onClose={() => setWrappedOpen(false)}
+        mode="writer"
+        writerMetrics={data?.metrics}
+        writerTopTitle={topTitles[0]?.title}
+      />
     </ConsoleShell>
   );
 }

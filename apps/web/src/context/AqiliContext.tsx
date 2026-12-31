@@ -17,12 +17,20 @@ import type {
 } from '@shared/types';
 import { apiFetch, getStoredToken, isSafeCheckoutUrl, setStoredToken } from '../lib/api.ts';
 
+export type AudioRepeatMode = 'off' | 'all' | 'one';
+
 export interface AudioPlayerState {
   publication: Publication | null;
   chapterIndex: number;
   isPlaying: boolean;
   elapsedSec: number;
+  durationSec: number | null;
+  hasRealAudio: boolean;
   speed: number;
+  volume: number;
+  muted: boolean;
+  shuffle: boolean;
+  repeatMode: AudioRepeatMode;
   sleepMinutes: number | null; // null = off, -1 = end of chapter
   sleepEndsAt: number | null;
   expanded: boolean;
@@ -97,6 +105,10 @@ interface AqiliContextValue {
   skipAudio: (deltaSec: number) => void;
   selectAudioChapter: (idx: number) => void;
   setAudioSpeed: (speed: number) => void;
+  setAudioVolume: (volume: number) => void;
+  toggleAudioMute: () => void;
+  toggleAudioShuffle: () => void;
+  cycleAudioRepeat: () => void;
   setAudioSleep: (minutes: number | null) => void;
   setAudioExpanded: (expanded: boolean) => void;
   closeAudioPlayer: () => void;
@@ -175,7 +187,13 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     chapterIndex: 0,
     isPlaying: false,
     elapsedSec: 0,
+    durationSec: null,
+    hasRealAudio: false,
     speed: 1,
+    volume: 0.85,
+    muted: false,
+    shuffle: false,
+    repeatMode: 'off',
     sleepMinutes: null,
     sleepEndsAt: null,
     expanded: false,
@@ -236,6 +254,38 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     }
   }, [stopAmbientAudio]);
 
+  // Real HTMLAudioElement for writer-uploaded audio files
+  const mediaAudioRef = useRef<HTMLAudioElement | null>(null);
+  const mediaSrcRef = useRef<string>('');
+  const audioRef = useRef<AudioPlayerState>(audio);
+  const entitlementsRef = useRef<Entitlement[]>(library.entitlements);
+
+  useEffect(() => {
+    audioRef.current = audio;
+  }, [audio]);
+
+  useEffect(() => {
+    entitlementsRef.current = library.entitlements;
+  }, [library.entitlements]);
+
+  const stopMediaAudio = useCallback(() => {
+    const el = mediaAudioRef.current;
+    if (el) {
+      el.pause();
+    }
+  }, []);
+
+  const ensureMediaAudio = useCallback(() => {
+    if (typeof window === 'undefined') return null;
+    if (!mediaAudioRef.current) {
+      const el = new Audio();
+      el.preload = 'metadata';
+      el.crossOrigin = 'anonymous';
+      mediaAudioRef.current = el;
+    }
+    return mediaAudioRef.current;
+  }, []);
+
   // Hydrate client URL path and saved preferences after mount
   useEffect(() => {
     setPath(window.location.pathname || '/');
@@ -286,6 +336,20 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     setPath(to);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+
+  const lastVisitedRef = useRef<string>('');
+  useEffect(() => {
+    if (!user?.id || !path || !prefsHydratedRef.current) return;
+    const cleanPath = path.split('?')[0].split('#')[0].slice(0, 120);
+    if (!cleanPath.startsWith('/')) return;
+    const key = `${user.id}:${cleanPath}`;
+    if (lastVisitedRef.current === key) return;
+    lastVisitedRef.current = key;
+    void apiFetch('/activity/visit', {
+      method: 'POST',
+      body: JSON.stringify({ path: cleanPath }),
+    }).catch(() => undefined);
+  }, [path, user?.id]);
 
   const openAuthorProfile = useCallback(
     (authorOrKey: AuthorProfile | string) => {
@@ -377,56 +441,207 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshBootstrap, refreshLibrary]);
 
-  // Audiobook tick & sleep timer
+  // Sync real HTMLAudioElement when playing uploaded audio URLs
   useEffect(() => {
-    if (!audio.isPlaying || !audio.publication) return;
+    const el = mediaAudioRef.current;
+    const chapter = audio.publication?.chapters[audio.chapterIndex];
+    const url = chapter?.audioUrl;
+
+    if (!audio.publication || !url) {
+      if (el) {
+        el.pause();
+        mediaSrcRef.current = '';
+      }
+      return;
+    }
+
+    const activeEl = ensureMediaAudio();
+    if (!activeEl) return;
+
+    if (mediaSrcRef.current !== url) {
+      activeEl.src = url;
+      mediaSrcRef.current = url;
+      activeEl.currentTime = Math.max(0, audio.elapsedSec);
+    }
+
+    activeEl.playbackRate = audio.speed;
+    activeEl.volume = audio.muted ? 0 : Math.min(1, Math.max(0, audio.volume));
+    activeEl.muted = audio.muted;
+
+    if (audio.isPlaying) {
+      stopAmbientAudio();
+      activeEl.play().catch(() => {
+        // Fallback smoothly if browser blocks autoplay
+      });
+    } else {
+      activeEl.pause();
+    }
+  }, [
+    audio.publication,
+    audio.chapterIndex,
+    audio.isPlaying,
+    audio.speed,
+    audio.volume,
+    audio.muted,
+    ensureMediaAudio,
+    stopAmbientAudio,
+  ]);
+
+  // Wire real HTMLAudioElement metadata, timeupdate, and ended handlers once
+  useEffect(() => {
+    const el = ensureMediaAudio();
+    if (!el) return;
+
+    const handleLoaded = () => {
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        setAudio((prev) => ({ ...prev, durationSec: el.duration, hasRealAudio: true }));
+      }
+    };
+
+    const handleTime = () => {
+      const current = audioRef.current;
+      if (current.sleepEndsAt && Date.now() >= current.sleepEndsAt) {
+        el.pause();
+        setAudio((prev) => ({ ...prev, isPlaying: false, sleepMinutes: null, sleepEndsAt: null }));
+        return;
+      }
+      setAudio((prev) =>
+        prev.hasRealAudio ? { ...prev, elapsedSec: el.currentTime } : prev
+      );
+    };
+
+    const handleEnded = () => {
+      setAudio((prev) => {
+        if (!prev.publication) return prev;
+        if (prev.sleepMinutes === -1) {
+          return { ...prev, isPlaying: false, sleepMinutes: null, sleepEndsAt: null };
+        }
+        if (prev.repeatMode === 'one') {
+          el.currentTime = 0;
+          el.play().catch(() => undefined);
+          return { ...prev, elapsedSec: 0, isPlaying: true };
+        }
+        const total = prev.publication.chapters.length;
+        let nextIdx = prev.chapterIndex + 1;
+        if (prev.shuffle && total > 1) {
+          const candidates = Array.from({ length: total }, (_, i) => i).filter(
+            (i) => i !== prev.chapterIndex
+          );
+          nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+        } else if (nextIdx >= total) {
+          if (prev.repeatMode === 'all' && total > 0) {
+            nextIdx = 0;
+          } else {
+            return { ...prev, isPlaying: false };
+          }
+        }
+        const nextCh = prev.publication.chapters[nextIdx];
+        if (!nextCh?.audioUrl) {
+          startAmbientAudio(nextCh?.toneHz || 220);
+        }
+        return {
+          ...prev,
+          chapterIndex: nextIdx,
+          elapsedSec: 0,
+          durationSec: null,
+          hasRealAudio: Boolean(nextCh?.audioUrl),
+        };
+      });
+    };
+
+    const handleError = () => {
+      const current = audioRef.current;
+      const ch = current.publication?.chapters[current.chapterIndex];
+      if (current.isPlaying && ch) {
+        startAmbientAudio(ch.toneHz || 220);
+      }
+      setAudio((prev) => ({ ...prev, hasRealAudio: false }));
+    };
+
+    el.addEventListener('loadedmetadata', handleLoaded);
+    el.addEventListener('timeupdate', handleTime);
+    el.addEventListener('ended', handleEnded);
+    el.addEventListener('error', handleError);
+    return () => {
+      el.removeEventListener('loadedmetadata', handleLoaded);
+      el.removeEventListener('timeupdate', handleTime);
+      el.removeEventListener('ended', handleEnded);
+      el.removeEventListener('error', handleError);
+    };
+  }, [ensureMediaAudio, startAmbientAudio]);
+
+  // Audiobook tick & sleep timer for demo ambient tracks without uploaded audioUrl
+  useEffect(() => {
+    if (!audio.isPlaying || !audio.publication || audio.hasRealAudio) return;
     const interval = setInterval(() => {
       setAudio((prev) => {
-        if (!prev.publication || !prev.isPlaying) return prev;
+        if (!prev.publication || !prev.isPlaying || prev.hasRealAudio) return prev;
         if (prev.sleepEndsAt && Date.now() >= prev.sleepEndsAt) {
           stopAmbientAudio();
           return { ...prev, isPlaying: false, sleepMinutes: null, sleepEndsAt: null };
         }
         const chapter = prev.publication.chapters[prev.chapterIndex];
-        const chDuration = chapter?.durationSec || 600;
+        const chDuration = prev.durationSec || chapter?.durationSec || 600;
         const nextSec = prev.elapsedSec + prev.speed;
         if (nextSec >= chDuration) {
           if (prev.sleepMinutes === -1) {
             stopAmbientAudio();
             return { ...prev, elapsedSec: chDuration, isPlaying: false, sleepMinutes: null, sleepEndsAt: null };
           }
-          if (prev.chapterIndex + 1 < prev.publication.chapters.length) {
-            const nextIdx = prev.chapterIndex + 1;
-            const nextCh = prev.publication.chapters[nextIdx];
-            startAmbientAudio(nextCh?.toneHz || 220);
-            return { ...prev, chapterIndex: nextIdx, elapsedSec: 0 };
+          if (prev.repeatMode === 'one') {
+            return { ...prev, elapsedSec: 0 };
           }
-          stopAmbientAudio();
-          return { ...prev, elapsedSec: chDuration, isPlaying: false };
+          const total = prev.publication.chapters.length;
+          let nextIdx = prev.chapterIndex + 1;
+          if (prev.shuffle && total > 1) {
+            const candidates = Array.from({ length: total }, (_, i) => i).filter((i) => i !== prev.chapterIndex);
+            nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+          } else if (nextIdx >= total) {
+            if (prev.repeatMode === 'all' && total > 0) {
+              nextIdx = 0;
+            } else {
+              stopAmbientAudio();
+              return { ...prev, elapsedSec: chDuration, isPlaying: false };
+            }
+          }
+          const nextCh = prev.publication.chapters[nextIdx];
+          if (!nextCh?.audioUrl) {
+            startAmbientAudio(nextCh?.toneHz || 220);
+          } else {
+            stopAmbientAudio();
+          }
+          return {
+            ...prev,
+            chapterIndex: nextIdx,
+            elapsedSec: 0,
+            durationSec: null,
+            hasRealAudio: Boolean(nextCh?.audioUrl),
+          };
         }
         return { ...prev, elapsedSec: nextSec };
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [audio.isPlaying, audio.publication, startAmbientAudio, stopAmbientAudio]);
+  }, [audio.isPlaying, audio.publication, audio.hasRealAudio, startAmbientAudio, stopAmbientAudio]);
 
-  // Periodic server sync for listening progress
+  // Periodic server sync for listening progress (uses refs so timer never resets each tick)
   useEffect(() => {
     if (!audio.isPlaying || !audio.publication || !user) return;
     const syncTimer = setInterval(() => {
-      if (!audio.publication) return;
-      if (!library.entitlements.some((e) => e.publicationId === audio.publication!.id)) return;
+      const current = audioRef.current;
+      if (!current.publication) return;
+      if (!entitlementsRef.current.some((e) => e.publicationId === current.publication!.id)) return;
       void apiFetch('/listening/progress', {
         method: 'POST',
         body: JSON.stringify({
-          publicationId: audio.publication.id,
-          chapterIndex: audio.chapterIndex,
-          seconds: Math.round(audio.elapsedSec),
+          publicationId: current.publication.id,
+          chapterIndex: current.chapterIndex,
+          seconds: Math.round(current.elapsedSec),
         }),
       }).catch(() => undefined);
     }, 12000);
     return () => clearInterval(syncTimer);
-  }, [audio.isPlaying, audio.publication, audio.chapterIndex, audio.elapsedSec, user, library.entitlements]);
+  }, [audio.isPlaying, audio.publication?.id, user?.id]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiFetch<{ token: string; user: PublicUser }>('/auth/login', {
@@ -600,19 +815,27 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
   const playAudiobook = useCallback(
     (pub: Publication, chapterIndex = 0, startSec = 0) => {
       const ch = pub.chapters[chapterIndex] || pub.chapters[0];
-      startAmbientAudio(ch?.toneHz || 220);
-      setAudio({
+      const hasUrl = Boolean(ch?.audioUrl);
+      if (hasUrl) {
+        stopAmbientAudio();
+      } else {
+        stopMediaAudio();
+        startAmbientAudio(ch?.toneHz || 220);
+      }
+      setAudio((prev) => ({
+        ...prev,
         publication: pub,
         chapterIndex,
         isPlaying: true,
         elapsedSec: startSec,
-        speed: 1,
+        durationSec: null,
+        hasRealAudio: hasUrl,
         sleepMinutes: null,
         sleepEndsAt: null,
         expanded: false,
-      });
+      }));
     },
-    [startAmbientAudio]
+    [startAmbientAudio, stopAmbientAudio, stopMediaAudio]
   );
 
   const toggleAudioPlay = useCallback(() => {
@@ -620,20 +843,31 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
       if (!prev.publication) return prev;
       if (prev.isPlaying) {
         stopAmbientAudio();
+        stopMediaAudio();
         return { ...prev, isPlaying: false };
       }
       const ch = prev.publication.chapters[prev.chapterIndex];
-      startAmbientAudio(ch?.toneHz || 220);
-      return { ...prev, isPlaying: true };
+      if (!ch?.audioUrl) {
+        startAmbientAudio(ch?.toneHz || 220);
+      }
+      return { ...prev, isPlaying: true, hasRealAudio: Boolean(ch?.audioUrl) };
     });
-  }, [startAmbientAudio, stopAmbientAudio]);
+  }, [startAmbientAudio, stopAmbientAudio, stopMediaAudio]);
 
   const seekAudio = useCallback((sec: number) => {
     setAudio((prev) => {
       if (!prev.publication) return prev;
       const ch = prev.publication.chapters[prev.chapterIndex];
-      const max = ch?.durationSec || 600;
-      return { ...prev, elapsedSec: Math.min(max, Math.max(0, sec)) };
+      const max = prev.durationSec || ch?.durationSec || 600;
+      const next = Math.min(max, Math.max(0, sec));
+      if (prev.hasRealAudio && mediaAudioRef.current) {
+        try {
+          mediaAudioRef.current.currentTime = next;
+        } catch {
+          // ignore if not seekable yet
+        }
+      }
+      return { ...prev, elapsedSec: next };
     });
   }, []);
 
@@ -641,8 +875,16 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     setAudio((prev) => {
       if (!prev.publication) return prev;
       const ch = prev.publication.chapters[prev.chapterIndex];
-      const max = ch?.durationSec || 600;
-      return { ...prev, elapsedSec: Math.min(max, Math.max(0, prev.elapsedSec + deltaSec)) };
+      const max = prev.durationSec || ch?.durationSec || 600;
+      const next = Math.min(max, Math.max(0, prev.elapsedSec + deltaSec));
+      if (prev.hasRealAudio && mediaAudioRef.current) {
+        try {
+          mediaAudioRef.current.currentTime = next;
+        } catch {
+          // ignore if not seekable yet
+        }
+      }
+      return { ...prev, elapsedSec: next };
     });
   }, []);
 
@@ -650,15 +892,58 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
     (idx: number) => {
       setAudio((prev) => {
         if (!prev.publication || !prev.publication.chapters[idx]) return prev;
-        if (prev.isPlaying) startAmbientAudio(prev.publication.chapters[idx]?.toneHz || 220);
-        return { ...prev, chapterIndex: idx, elapsedSec: 0 };
+        const ch = prev.publication.chapters[idx];
+        const hasUrl = Boolean(ch?.audioUrl);
+        if (hasUrl) {
+          stopAmbientAudio();
+        } else {
+          stopMediaAudio();
+          if (prev.isPlaying) startAmbientAudio(ch?.toneHz || 220);
+        }
+        return {
+          ...prev,
+          chapterIndex: idx,
+          elapsedSec: 0,
+          durationSec: null,
+          hasRealAudio: hasUrl,
+        };
       });
     },
-    [startAmbientAudio]
+    [startAmbientAudio, stopAmbientAudio, stopMediaAudio]
   );
 
   const setAudioSpeed = useCallback((speed: number) => {
     setAudio((prev) => ({ ...prev, speed }));
+  }, []);
+
+  const setAudioVolume = useCallback((volume: number) => {
+    const clamped = Math.min(1, Math.max(0, volume));
+    setAudio((prev) => ({ ...prev, volume: clamped, muted: clamped === 0 }));
+    if (gainRef.current) {
+      gainRef.current.gain.value = clamped * 0.035;
+    }
+  }, []);
+
+  const toggleAudioMute = useCallback(() => {
+    setAudio((prev) => {
+      const nextMuted = !prev.muted;
+      if (gainRef.current) {
+        gainRef.current.gain.value = nextMuted ? 0 : prev.volume * 0.035;
+      }
+      return { ...prev, muted: nextMuted };
+    });
+  }, []);
+
+  const toggleAudioShuffle = useCallback(() => {
+    setAudio((prev) => ({ ...prev, shuffle: !prev.shuffle }));
+  }, []);
+
+  const cycleAudioRepeat = useCallback(() => {
+    setAudio((prev) => {
+      const order: AudioRepeatMode[] = ['off', 'all', 'one'];
+      const next = order[(order.indexOf(prev.repeatMode) + 1) % order.length];
+      return { ...prev, repeatMode: next };
+    });
   }, []);
 
   const setAudioSleep = useCallback((minutes: number | null) => {
@@ -682,17 +967,22 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
 
   const closeAudioPlayer = useCallback(() => {
     stopAmbientAudio();
-    setAudio({
+    stopMediaAudio();
+    mediaSrcRef.current = '';
+    setAudio((prev) => ({
+      ...prev,
       publication: null,
       chapterIndex: 0,
       isPlaying: false,
       elapsedSec: 0,
+      durationSec: null,
+      hasRealAudio: false,
       speed: 1,
       sleepMinutes: null,
       sleepEndsAt: null,
       expanded: false,
-    });
-  }, [stopAmbientAudio]);
+    }));
+  }, [stopAmbientAudio, stopMediaAudio]);
 
   const isAdmin = Boolean(
     user?.roles.some((r) => ['admin', 'super_admin', 'finance_admin', 'content_moderator'].includes(r))
@@ -745,6 +1035,10 @@ export function AqiliProvider({ children }: { children: React.ReactNode }) {
         skipAudio,
         selectAudioChapter,
         setAudioSpeed,
+        setAudioVolume,
+        toggleAudioMute,
+        toggleAudioShuffle,
+        cycleAudioRepeat,
         setAudioSleep,
         setAudioExpanded,
         closeAudioPlayer,

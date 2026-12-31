@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Bell,
   BookOpen,
   Bookmark,
@@ -10,6 +11,7 @@ import {
   HelpCircle,
   LayoutGrid,
   Moon,
+  MoreVertical,
   PenTool,
   Receipt,
   Settings,
@@ -30,12 +32,16 @@ import {
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
+import { AqiliWrappedModal } from '../components/AqiliWrappedModal.tsx';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import { PasswordInput } from '../components/PasswordInput.tsx';
 import {
+  ConsoleArcGauge,
+  ConsoleAvatarStrip,
   ConsoleDrawer,
   ConsoleModal,
+  ConsolePillBarChart,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -104,6 +110,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
   const [settingsBio, setSettingsBio] = useState(user?.bio || '');
   const [savingSettings, setSavingSettings] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState<PurchaseRecord | null>(null);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
 
   // Inline Reader sign-in state (keeps unauthenticated gate self-contained inside /reader)
   const [loginEmail, setLoginEmail] = useState('');
@@ -283,15 +290,39 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
 
   const navItems: ConsoleNavItem[] = [
     { key: 'overview', label: 'Overview', icon: LayoutGrid, to: '/reader' },
-    { key: 'library', label: 'My Library', icon: BookOpen, to: '/reader/library' },
-    { key: 'wishlist', label: 'Wishlist', icon: Heart, to: '/reader/wishlist' },
-    { key: 'following', label: 'Following', icon: UserCheck, to: '/reader/following' },
-    { key: 'notes', label: 'Bookmarks & Notes', icon: Bookmark, to: '/reader/notes' },
-    { key: 'purchases', label: 'Purchases', icon: Receipt, to: '/reader/purchases' },
-    { key: 'support', label: 'Support', icon: HelpCircle, to: '/reader/support' },
-    { key: 'billing', label: 'Billing & Accounts', icon: Receipt, to: '/reader/billing' },
-    { key: 'settings', label: 'Profile & Settings', icon: Settings, to: '/reader/settings' },
-    { key: 'writer-switch', label: isWriter ? 'Writer Studio' : 'Become a Writer', icon: PenTool, to: '/writer' },
+    {
+      key: 'group-library',
+      label: 'Library',
+      icon: BookOpen,
+      to: '/reader/library',
+      children: [
+        { key: 'library', label: 'My Library', icon: BookOpen, to: '/reader/library' },
+        { key: 'wishlist', label: 'Wishlist', icon: Heart, to: '/reader/wishlist' },
+        { key: 'following', label: 'Following', icon: UserCheck, to: '/reader/following' },
+      ],
+    },
+    { key: 'notes', label: 'Notes & Highlights', icon: Bookmark, to: '/reader/notes' },
+    {
+      key: 'group-purchases',
+      label: 'Purchases',
+      icon: Receipt,
+      to: '/reader/purchases',
+      children: [
+        { key: 'purchases', label: 'Purchases', icon: Receipt, to: '/reader/purchases' },
+        { key: 'support', label: 'Support', icon: HelpCircle, to: '/reader/support' },
+      ],
+    },
+    {
+      key: 'group-settings',
+      label: 'Settings',
+      icon: Settings,
+      to: '/reader/settings',
+      children: [
+        { key: 'settings', label: 'Profile & Settings', icon: Settings, to: '/reader/settings' },
+        { key: 'billing', label: 'Billing & Accounts', icon: Receipt, to: '/reader/billing' },
+        { key: 'writer-switch', label: isWriter ? 'Writer Studio' : 'Become a Writer', icon: PenTool, to: '/writer' },
+      ],
+    },
   ];
 
   const favourites: ConsoleFavourite[] = ownedItems.slice(0, 3).map(({ pub }, idx) => ({
@@ -299,6 +330,24 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
     color: FAV_COLORS[idx % FAV_COLORS.length],
     to: `/reader/library`,
   }));
+
+  const readerFirstName = (user.name || 'Reader').split(' ')[0];
+  const finishedCount = ownedItems.filter((x) => x.ent.completedReading || x.ent.completedListening).length;
+  const inProgressCount = ownedItems.filter((x) => !x.ent.completedReading && !x.ent.completedListening && (x.ent.readingProgress > 0 || x.ent.listeningProgressSec > 0)).length;
+  const unreadCount = Math.max(0, ownedItems.length - finishedCount - inProgressCount);
+  const completedPct = ownedItems.length > 0 ? Math.round((finishedCount / ownedItems.length) * 100) : 0;
+  const avgProgressPct = ownedItems.length > 0
+    ? Math.round(ownedItems.reduce((s, x) => s + Math.min(100, x.ent.readingProgress || 0), 0) / ownedItems.length)
+    : 0;
+  const readerPillData = [
+    { label: 'Owned', value: Math.max(1, ownedItems.length) },
+    { label: 'Active', value: Math.max(1, inProgressCount) },
+    { label: 'Done', value: Math.max(1, finishedCount) },
+    { label: 'Wish', value: Math.max(1, wishlistPubs.length) },
+    { label: 'Notes', value: Math.max(1, library.notes.length + library.bookmarks.length) },
+  ];
+  const readPct = ownedItems.length > 0 ? Math.round(((finishedCount + inProgressCount) / ownedItems.length) * 100) : 0;
+  const savedPct = Math.max(0, 100 - readPct);
 
   const saveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -429,142 +478,286 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
       topRightMeta={`${ownedItems.length} titles · ${currency}`}
     >
       {section === 'overview' && (
-        <div className="space-y-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-[28px] font-bold tracking-tight">My Reading Desk</h1>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-6">
+          {/* Greeting Row + Following / Library Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <div>
+              <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
+                Hello, <span className="text-[#7D94C4] dark:text-[#A3A3A3]">{readerFirstName}</span>
+              </h1>
+              <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
+                Pick up where you left off across ebooks, audio, and notes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => navigate('/reader/library')}
-                className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
+                onClick={() => setWrappedOpen(true)}
+                className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
               >
-                Library: <strong className="font-mono-num ml-1">{ownedItems.length} items</strong>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/reader/notes')}
-                className="h-9 px-3.5 rounded-xl border border-[#E2E4EC] dark:border-[#2C2C36] bg-white dark:bg-[#1B1B22] text-[12px] font-medium cursor-pointer"
-              >
-                Notes: <strong className="font-mono-num ml-1">{library.notes.length + library.bookmarks.length}</strong>
+                <Sparkles className="h-3.5 w-3.5" /> My Wrapped
               </button>
               <button
                 type="button"
                 onClick={() => void openAwardsPreview()}
-                className="h-9 px-3.5 rounded-xl bg-[#CF432E] hover:bg-[#B83926] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
               >
-                <Trophy className="h-3.5 w-3.5" /> Awards Preview
+                <Trophy className="h-3.5 w-3.5" /> Awards
               </button>
-              {!isWriter && (
-                <button
-                  type="button"
-                  onClick={() => setWriterToggleOpen(true)}
-                  className="h-9 px-3.5 rounded-xl border border-[#CF432E]/40 dark:border-[#F4B49C]/40 text-[#CF432E] dark:text-[#F4B49C] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#FFF2EC] dark:hover:bg-[#1E1411]"
-                >
-                  <PenTool className="h-3.5 w-3.5" /> Become a Writer
-                </button>
+              {ownedItems.length > 0 && (
+                <ConsoleAvatarStrip
+                  items={ownedItems.slice(0, 6).map(({ pub }) => ({
+                    key: pub.id,
+                    label: pub.title,
+                    initials: pub.title.slice(0, 2).toUpperCase(),
+                    imageUrl: pub.coverUrl,
+                  }))}
+                  onClick={() => navigate('/reader/library')}
+                  ariaLabel="Open My Library"
+                />
               )}
             </div>
           </div>
 
-          {!isWriter && (
-            <div className="rounded-2xl border border-[#E6E8EF] dark:border-[#26262F] bg-[#FFFBF9] dark:bg-[#161110] p-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Creator Opt-In</span>
+          {/* 3-Column Bento Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-5 console-card rounded-[26px] p-6 flex flex-col justify-between gap-4">
+              <div>
+                <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Reading Statistics</div>
+                <div className="flex items-baseline gap-2.5 mt-2 flex-wrap">
+                  <span className="text-[32px] sm:text-[36px] font-extrabold font-mono-num tracking-tight leading-none text-[#18181A] dark:text-white">
+                    {ownedItems.length} titles
+                  </span>
+                  <span className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">In library</span>
                 </div>
-                <div className="text-[16px] font-bold">Ready to publish your own ebooks or audiobooks?</div>
-                <p className="text-[13px] text-[#626268] dark:text-[#A4A1AA]">
-                  Switch on Writer Studio anytime using your same AQILI account—your reader library stays untouched.
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setWriterToggleOpen(true)}
-                className="h-10 px-5 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-2 cursor-pointer shrink-0"
-              >
-                <PenTool className="h-3.5 w-3.5" /> Toggle Writer Mode
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
+                <div className="sm:col-span-2 space-y-2">
+                  <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#18181A] dark:text-white">
+                    <span className="h-6 w-6 rounded-full border border-[#C9C8C2] dark:border-white/25 inline-flex items-center justify-center">
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="font-mono-num">{avgProgressPct}%</span>
+                  </div>
+                  <p className="text-[11.5px] text-[#7B7A74] dark:text-[#8E8E8E] leading-relaxed">
+                    {library.notes.length + library.bookmarks.length} synced notes & bookmarks
+                  </p>
+                </div>
+                <div className="sm:col-span-3">
+                  <ConsolePillBarChart data={readerPillData} height={82} />
+                </div>
+              </div>
             </div>
-          )}
 
-          {/* Signature Floe Pastel Folders Row */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[15px] font-bold">Folders</h2>
-              <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                4
-              </span>
+            <div
+              onClick={() => navigate('/reader/billing')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') navigate('/reader/billing');
+              }}
+              className="lg:col-span-4 console-hero-card rounded-[26px] p-6 flex flex-col justify-between min-h-[214px] relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
+            >
+              <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/15 blur-xl" />
+              <div className="flex items-start justify-between gap-3 relative z-10">
+                <div>
+                  <div className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/80">
+                    AQILI READER PASS
+                  </div>
+                  <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none">
+                    {finishedCount} Done
+                  </div>
+                </div>
+                <div className="h-8 w-11 rounded-md bg-white/25 dark:bg-white/15 border border-white/30 backdrop-blur-sm shrink-0" />
+              </div>
+              <div className="space-y-2 relative z-10">
+                <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-white/90">
+                  <span>••••</span>
+                  <span>••••</span>
+                  <span>••••</span>
+                  <span className="tracking-normal font-semibold">{String(wishlistPubs.length).padStart(4, '0')}</span>
+                </div>
+                <div className="flex items-end justify-between gap-2 pt-2">
+                  <div>
+                    <div className="text-[10.5px] text-white/75">Member · Currency</div>
+                    <div className="text-[14px] font-semibold">{user.name} · {currency}</div>
+                  </div>
+                  <div className="flex items-center -space-x-2">
+                    <span className="h-6 w-6 rounded-full bg-white/70 dark:bg-white/40" />
+                    <span className="h-6 w-6 rounded-full bg-white/35 dark:bg-white/20" />
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              <FolderCard tint="peach" title="Library Titles" value={ownedItems.length} meta="Owned & free" onClick={() => navigate('/reader/library')} />
-              <FolderCard tint="rose" title="Wishlist" value={wishlistPubs.length} meta="Saved for later" onClick={() => navigate('/reader/wishlist')} />
-              <FolderCard tint="lavender" title="Notes & Bookmarks" value={library.notes.length + library.bookmarks.length} meta="Synced highlights" onClick={() => navigate('/reader/notes')} />
-              <FolderCard
-                tint="mint"
-                title="Completed"
-                value={ownedItems.filter((x) => x.ent.completedReading || x.ent.completedListening).length}
-                meta="Finished works"
-                onClick={() => navigate('/reader/library')}
+
+            <div className="lg:col-span-3 console-card rounded-[26px] p-6 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Analytics</div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/reader/library')}
+                  aria-label="Open library"
+                  className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+              </div>
+              <ConsoleArcGauge
+                percentage={completedPct}
+                centerLabel="Finished"
+                segments={[
+                  { label: 'Completed', value: finishedCount, lightColor: '#7D94C4', darkShade: '#FFFFFF' },
+                  { label: 'Reading', value: inProgressCount, lightColor: '#E3CE91', darkShade: '#A3A3A3' },
+                  { label: 'Queued', value: unreadCount, lightColor: '#DE949C', darkShade: '#525252' },
+                ]}
               />
             </div>
           </div>
 
-          {/* Continue Reading & Listening */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-bold">Continue Reading & Listening</h2>
-                <span className="h-5 min-w-[20px] px-1.5 rounded-md bg-[#F1F2F6] dark:bg-[#23232C] text-[11px] font-mono-num font-semibold inline-flex items-center justify-center text-[#626670] dark:text-[#B4B2BE]">
-                  {ownedItems.length}
-                </span>
-              </div>
-              <button type="button" onClick={() => navigate('/reader/library')} className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline cursor-pointer">
-                Open library
-              </button>
-            </div>
-            {ownedItems.length === 0 ? (
-              <div className="rounded-2xl card-tint-sky p-10 text-center space-y-3">
-                <p className="text-[15px] font-semibold">Your shelf is waiting for its first title.</p>
+          {/* 2-Column Bento Row: Continue Reading & Listening | Balance Split + Writer CTA */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 console-card rounded-[26px] p-6 flex flex-col">
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-[16px] font-bold text-[#18181A] dark:text-white">Continue Reading & Listening</h2>
+                  <p className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E]">Your active ebooks and audiobooks</p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setBrowseFreeOnly(true);
-                    setBrowseDrawerOpen(true);
-                  }}
-                  className="h-10 px-5 rounded-xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer"
+                  onClick={() => navigate('/reader/library')}
+                  className="text-[12px] font-semibold text-[#6C86C2] dark:text-white hover:underline cursor-pointer"
                 >
-                  Explore free books
+                  Open library
                 </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {ownedItems.map(({ ent, pub }, idx) => (
-                  <LayeredShowcaseCard
-                    key={ent.id}
-                    bannerImage={pub.coverUrl}
-                    bannerStyle={BANNER_GRADIENTS[idx % BANNER_GRADIENTS.length]}
-                    eyebrow={`${ent.readingProgress}% read${ent.listeningProgressSec > 0 ? ` · ${formatDuration(ent.listeningProgressSec)} heard` : ''}`}
-                    title={pub.title}
-                    footerLeft={<span className="text-[#626670] dark:text-[#A4A1AA]">{pub.authorName}</span>}
-                    footerRight={
-                      <div className="flex items-center gap-2">
+              {ownedItems.length === 0 ? (
+                <div className="py-8 text-center space-y-3">
+                  <p className="text-[14px] text-[#7B7A74] dark:text-[#A3A3A3]">Your shelf is waiting for its first title.</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrowseFreeOnly(true);
+                      setBrowseDrawerOpen(true);
+                    }}
+                    className="h-9 px-5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-semibold cursor-pointer"
+                  >
+                    Explore free books
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E6E5DF] dark:divide-white/10">
+                  {ownedItems.slice(0, 4).map(({ ent, pub }) => (
+                    <div key={ent.id} className="py-3.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="h-10 w-10 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black overflow-hidden flex items-center justify-center font-bold text-[12px] shrink-0">
+                          {pub.coverUrl ? (
+                            <img src={pub.coverUrl} alt={pub.title} className="h-full w-full object-cover dark:grayscale" />
+                          ) : (
+                            pub.title.slice(0, 2).toUpperCase()
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-semibold text-[#18181A] dark:text-white truncate">{pub.title}</div>
+                          <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                            {pub.authorName} · {ent.readingProgress}% read
+                            {ent.listeningProgressSec > 0 ? ` · ${formatDuration(ent.listeningProgressSec)}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {pub.format !== 'audiobook' && (
-                          <button type="button" onClick={() => openReader(pub)} className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer">
+                          <button
+                            type="button"
+                            onClick={() => openReader(pub)}
+                            className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
                             <BookOpen className="h-3 w-3" /> Read
                           </button>
                         )}
                         {pub.format !== 'ebook' && (
-                          <button type="button" onClick={() => playAudiobook(pub, ent.lastChapterIndex, ent.listeningProgressSec)} className="h-7 px-2.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer">
+                          <button
+                            type="button"
+                            onClick={() => playAudiobook(pub, ent.lastChapterIndex, ent.listeningProgressSec)}
+                            className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
                             <Headphones className="h-3 w-3" /> Listen
                           </button>
                         )}
                       </div>
-                    }
-                  />
-                ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-5 flex flex-col gap-5">
+              <div className="console-card rounded-[26px] p-6 flex flex-col justify-between flex-1 gap-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-bold text-[#18181A] dark:text-white">Started & Queued</h2>
+                  <span className="text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                    {wishlistPubs.length} saved
+                  </span>
+                </div>
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                      {readPct}%
+                    </div>
+                    <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">In Progress / Done</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
+                      {savedPct}%
+                    </div>
+                    <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Queued</div>
+                  </div>
+                </div>
+                <div className="flex gap-2 h-8">
+                  <div className="rounded-xl bg-[#7D94C4] dark:bg-white transition-all" style={{ width: `${Math.max(12, readPct)}%` }} />
+                  <div className="rounded-xl bg-[#E8D59A] dark:bg-white/25 transition-all" style={{ width: `${Math.max(12, savedPct)}%` }} />
+                </div>
               </div>
-            )}
+
+              {!isWriter ? (
+                <div className="console-cta-card rounded-[26px] p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="h-11 w-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
+                      <PenTool className="h-5 w-5 text-white" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold text-white truncate">Become a Writer</div>
+                      <div className="text-[12px] text-white/70 truncate">Publish with your same account</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWriterToggleOpen(true)}
+                    className="h-10 px-4 rounded-full bg-white text-[#18181A] dark:text-black text-[12.5px] font-semibold shrink-0 cursor-pointer hover:opacity-90"
+                  >
+                    Switch On
+                  </button>
+                </div>
+              ) : (
+                <div className="console-cta-card rounded-[26px] p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="h-11 w-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
+                      <PenTool className="h-5 w-5 text-white" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold text-white truncate">Writer Studio</div>
+                      <div className="text-[12px] text-white/70 truncate">Manage titles & royalties</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/writer')}
+                    className="h-10 px-4 rounded-full bg-white text-[#18181A] dark:text-black text-[12.5px] font-semibold shrink-0 cursor-pointer hover:opacity-90"
+                  >
+                    Open Studio
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Recommended for You */}
@@ -1207,6 +1400,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           </div>
         )}
       </ConsoleModal>
+      <AqiliWrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} mode="reader" />
     </ConsoleShell>
   );
 }

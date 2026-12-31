@@ -597,6 +597,7 @@ function stripChaptersForPublic(pub: Publication): Publication {
     chapters: pub.chapters.map((ch) => ({
       ...ch,
       content: ch.isPreview ? ch.content : `${ch.content.slice(0, 140)}…`,
+      audioUrl: ch.isPreview ? ch.audioUrl : undefined,
     })),
   };
 }
@@ -632,7 +633,22 @@ const UPLOADS_DIR = path.resolve(
     : path.join(process.cwd(), 'public', 'uploads')
 );
 const PORTRAITS_DIR = path.join(UPLOADS_DIR, 'portraits');
-app.use('/uploads', express.static(UPLOADS_DIR));
+const AUDIO_DIR = path.join(UPLOADS_DIR, 'audio');
+const MANUSCRIPTS_DIR = path.join(UPLOADS_DIR, 'manuscripts');
+
+function isSafeAudioUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/uploads/audio/') && !trimmed.includes('..')) return trimmed.slice(0, 300);
+  if (/^https:\/\/.+/i.test(trimmed)) return trimmed.slice(0, 500);
+  return undefined;
+}
+
+const VALID_PAYOUT_PREFS = new Set(['mpesa', 'airtel_money', 'buy_goods', 'bank', 'card']);
+const VALID_PAYOUT_CHANNELS = new Set(['mpesa', 'airtel_money', 'buy_goods', 'bank', 'mobile_money']);
+
+app.use('/uploads', express.static(UPLOADS_DIR, { acceptRanges: true, maxAge: '1h' }));
 
 // Security headers & CORS
 const allowedOrigins = new Set<string>(
@@ -966,6 +982,9 @@ api.post('/auth/login', rateLimit('auth-login', 15, 60), (req, res) => {
     }
   }
 
+  addAuditLog(user, 'auth.login', 'user', user.id, `User signed in (${user.email})`);
+  saveDb();
+
   const token = signToken(user.id);
   res.json({ token, user: toPublicUser(user) });
 });
@@ -1023,9 +1042,13 @@ api.patch('/auth/profile', requireAuth, (req: AuthedRequest, res) => {
   if (req.body?.billingContact && typeof req.body.billingContact === 'object') {
     const raw = req.body.billingContact as Record<string, unknown>;
     const current = user.billingContact ?? {};
-    const pref = raw.payoutPreference === 'mpesa' || raw.payoutPreference === 'bank' || raw.payoutPreference === 'card'
-      ? raw.payoutPreference
+    const rawPref = typeof raw.payoutPreference === 'string' ? raw.payoutPreference : '';
+    const pref = VALID_PAYOUT_PREFS.has(rawPref)
+      ? (rawPref as 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'card')
       : current.payoutPreference;
+    const payoutProvider = typeof raw.payoutProvider === 'string'
+      ? raw.payoutProvider.trim().slice(0, 80) || undefined
+      : current.payoutProvider;
     let safeMask = current.payoutMask;
     if (typeof raw.payoutMask === 'string') {
       const cleaned = raw.payoutMask.trim().slice(0, 64);
@@ -1049,6 +1072,7 @@ api.patch('/auth/profile', requireAuth, (req: AuthedRequest, res) => {
       billingEmail: billingEmail && billingEmail.includes('@') ? billingEmail : billingEmail === '' ? undefined : current.billingEmail,
       country: typeof raw.country === 'string' ? raw.country.trim().slice(0, 60) : current.country,
       payoutPreference: pref,
+      payoutProvider,
       payoutMask: safeMask,
     };
   }
@@ -1076,6 +1100,37 @@ api.post('/auth/password', requireAuth, rateLimit('auth-password', 10, 60), (req
   addAuditLog(user, 'auth.password_changed', 'user', user.id, `Updated password for ${user.email}.`);
   saveDb();
   res.json({ ok: true, message: 'Password updated successfully.' });
+});
+
+api.post('/activity/visit', rateLimit('activity-visit', 60, 60), requireAuth, (req: AuthedRequest, res) => {
+  const user = req.user!;
+  const rawPath = String(req.body?.path || '').split('?')[0].split('#')[0].trim().slice(0, 120);
+  if (!rawPath || !/^\/[a-zA-Z0-9/_-]*$/.test(rawPath)) {
+    res.status(400).json({ error: 'Invalid path.' });
+    return;
+  }
+  const db = getDb();
+  const now = Date.now();
+  const recentDup = db.auditLogs.find(
+    (entry) =>
+      entry.action === 'page.visit' &&
+      entry.actorId === user.id &&
+      entry.entityId === rawPath &&
+      now - new Date(entry.createdAt).getTime() < 10_000
+  );
+  if (recentDup) {
+    res.json({ ok: true, deduplicated: true });
+    return;
+  }
+  addAuditLog(user, 'page.visit', 'page', rawPath, `Visited ${rawPath}`);
+  let visitCount = 0;
+  db.auditLogs = db.auditLogs.filter((entry) => {
+    if (entry.action !== 'page.visit') return true;
+    visitCount += 1;
+    return visitCount <= 200;
+  });
+  saveDb();
+  res.json({ ok: true });
 });
 
 api.get('/account/billing', requireAuth, (req: AuthedRequest, res) => {
@@ -1328,14 +1383,15 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
 
   const rawChapters = Array.isArray(req.body?.chapters) ? req.body.chapters : [];
   const chapters = rawChapters.length > 0
-    ? rawChapters.map((c: { title?: string; content?: string; durationSec?: number }, i: number) => ({
+    ? rawChapters.map((c: { title?: string; content?: string; durationSec?: number; audioUrl?: string }, i: number) => ({
         id: newUuid(),
         title: String(c.title || `Chapter ${i + 1}`).trim(),
         order: i + 1,
-        durationSec: Math.max(60, Number(c.durationSec || 600)),
+        durationSec: Math.max(15, Number(c.durationSec || 600)),
         wordCount: String(c.content || '').split(/\s+/).filter(Boolean).length,
         content: String(c.content || 'Draft chapter content.'),
         isPreview: i === 0,
+        audioUrl: isSafeAudioUrl(c.audioUrl),
         toneHz: 196 + i * 24,
       }))
     : [
@@ -1495,6 +1551,7 @@ api.patch('/publications/:id', requireAuth, (req: AuthedRequest, res) => {
         wordCount: content.split(/\s+/).filter(Boolean).length,
         content,
         isPreview: index === 0,
+        audioUrl: value.audioUrl === null ? undefined : (isSafeAudioUrl(value.audioUrl) ?? previousChapter?.audioUrl),
         toneHz: previousChapter?.toneHz,
       });
     }
@@ -2017,6 +2074,179 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
   }
 });
 
+// Secure device audio upload for writers (mp3/m4a/wav/ogg/aac/webm, max 25 MB, raw binary stream)
+api.post(
+  '/writer/uploads/audio',
+  requireAuth,
+  rateLimit('writer-audio-upload', 20, 300),
+  express.raw({
+    type: [
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/mp4',
+      'audio/x-m4a',
+      'audio/m4a',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/ogg',
+      'audio/webm',
+      'audio/aac',
+      'application/octet-stream',
+    ],
+    limit: '25mb',
+  }),
+  (req: AuthedRequest, res) => {
+    const user = req.user!;
+    if (!user.authorId && !user.roles.includes('writer') && !isAdminRole(user.roles)) {
+      res.status(403).json({ error: 'Activate Writer Studio to upload chapter audio.' });
+      return;
+    }
+    const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const rawName = String(req.headers['x-file-name'] || 'audio.mp3').toLowerCase();
+    const extByMime: Record<string, string> = {
+      'audio/mpeg': 'mp3',
+      'audio/mp3': 'mp3',
+      'audio/mp4': 'm4a',
+      'audio/x-m4a': 'm4a',
+      'audio/m4a': 'm4a',
+      'audio/wav': 'wav',
+      'audio/x-wav': 'wav',
+      'audio/ogg': 'ogg',
+      'audio/webm': 'webm',
+      'audio/aac': 'aac',
+    };
+    const safeExtMatch = rawName.match(/\.(mp3|m4a|wav|ogg|webm|aac)$/);
+    const ext = extByMime[contentType] || (safeExtMatch ? safeExtMatch[1] : null);
+    if (!ext) {
+      res.status(400).json({ error: 'Unsupported audio format. Upload MP3, M4A, WAV, OGG, AAC, or WebM.' });
+      return;
+    }
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
+      res.status(400).json({ error: 'Audio file must be between 1 byte and 25 MB.' });
+      return;
+    }
+    if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+      res.status(503).json({
+        error: 'Durable object storage is not configured for audio uploads in this deployment.',
+      });
+      return;
+    }
+    try {
+      fs.mkdirSync(AUDIO_DIR, { recursive: true });
+      const fileName = `${newUuid()}.${ext}`;
+      const resolvedBase = path.resolve(AUDIO_DIR);
+      const destPath = path.resolve(AUDIO_DIR, fileName);
+      if (!destPath.startsWith(resolvedBase + path.sep)) {
+        res.status(400).json({ error: 'Invalid upload destination.' });
+        return;
+      }
+      fs.writeFileSync(destPath, buffer);
+      res.status(201).json({
+        audioUrl: `/uploads/audio/${fileName}`,
+        mimeType: contentType || `audio/${ext}`,
+        sizeBytes: buffer.length,
+        format: ext.toUpperCase(),
+      });
+    } catch (err) {
+      console.error('[audio-upload] Failed:', err);
+      res.status(500).json({ error: 'Failed to store uploaded audio file.' });
+    }
+  }
+);
+
+// Secure manuscript file upload (.txt, .md, .html, .pdf, .epub, max 15 MB)
+api.post(
+  '/writer/uploads/manuscript',
+  requireAuth,
+  rateLimit('writer-manuscript-upload', 20, 300),
+  express.raw({
+    type: [
+      'text/plain',
+      'text/markdown',
+      'text/html',
+      'application/pdf',
+      'application/epub+zip',
+      'application/octet-stream',
+    ],
+    limit: '15mb',
+  }),
+  (req: AuthedRequest, res) => {
+    const user = req.user!;
+    if (!user.authorId && !user.roles.includes('writer') && !isAdminRole(user.roles)) {
+      res.status(403).json({ error: 'Activate Writer Studio to upload manuscripts.' });
+      return;
+    }
+    const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const rawName = String(req.headers['x-file-name'] || 'manuscript.txt').toLowerCase();
+    const extByMime: Record<string, string> = {
+      'text/plain': 'txt',
+      'text/markdown': 'md',
+      'text/html': 'html',
+      'application/pdf': 'pdf',
+      'application/epub+zip': 'epub',
+    };
+    const safeExtMatch = rawName.match(/\.(txt|md|html|pdf|epub)$/);
+    const ext = extByMime[contentType] || (safeExtMatch ? safeExtMatch[1] : null);
+    if (!ext) {
+      res.status(400).json({ error: 'Unsupported manuscript format. Upload TXT, MD, HTML, PDF, or EPUB.' });
+      return;
+    }
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (buffer.length === 0 || buffer.length > 15 * 1024 * 1024) {
+      res.status(400).json({ error: 'Manuscript file must be between 1 byte and 15 MB.' });
+      return;
+    }
+    if (ext === 'pdf' && buffer.subarray(0, 4).toString('ascii') !== '%PDF') {
+      res.status(400).json({ error: 'Invalid PDF file header.' });
+      return;
+    }
+    let extractedText = '';
+    if (ext === 'txt' || ext === 'md') {
+      extractedText = buffer.toString('utf8').replace(/\r\n/g, '\n').trim().slice(0, 400_000);
+    } else if (ext === 'html') {
+      extractedText = buffer
+        .toString('utf8')
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/<[^>]+>/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, 400_000);
+    }
+    if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim() && !extractedText) {
+      res.status(503).json({
+        error: 'Durable object storage is not configured for binary manuscript uploads in this deployment.',
+      });
+      return;
+    }
+    try {
+      let fileUrl: string | undefined;
+      if (!(process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim())) {
+        fs.mkdirSync(MANUSCRIPTS_DIR, { recursive: true });
+        const fileName = `${newUuid()}.${ext}`;
+        const resolvedBase = path.resolve(MANUSCRIPTS_DIR);
+        const destPath = path.resolve(MANUSCRIPTS_DIR, fileName);
+        if (!destPath.startsWith(resolvedBase + path.sep)) {
+          res.status(400).json({ error: 'Invalid upload destination.' });
+          return;
+        }
+        fs.writeFileSync(destPath, buffer);
+        fileUrl = `/uploads/manuscripts/${fileName}`;
+      }
+      res.status(201).json({
+        fileUrl,
+        format: ext.toUpperCase(),
+        sizeBytes: buffer.length,
+        extractedText: extractedText || undefined,
+      });
+    } catch (err) {
+      console.error('[manuscript-upload] Failed:', err);
+      res.status(500).json({ error: 'Failed to store manuscript file.' });
+    }
+  }
+);
+
 // ---------- AWARDS & PAID WRITER VOTING (USD $2 / KES 20 PER VOTE) ----------
 api.get('/awards', attachOptionalAuth, (req: AuthedRequest, res, next) => {
   try {
@@ -2281,7 +2511,17 @@ api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (r
   const balance = getWriterBalanceUsdCents(user.authorId);
   const amountUsdCents = Math.round(Number(req.body?.amountUsd || 0) * 100);
   const destination = String(req.body?.destination || '').trim();
-  const currency: CurrencyCode = req.body?.currency === 'KES' ? 'KES' : 'USD';
+  const rawChannel = typeof req.body?.channel === 'string' ? req.body.channel.trim() : '';
+  const paystackChannel = VALID_PAYOUT_CHANNELS.has(rawChannel)
+    ? (rawChannel as 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'mobile_money')
+    : destination.toLowerCase().includes('airtel')
+      ? 'airtel_money'
+      : destination.toLowerCase().includes('buy goods') || destination.toLowerCase().includes('till')
+        ? 'buy_goods'
+        : destination.toLowerCase().includes('m-pesa') || destination.toLowerCase().includes('mpesa')
+          ? 'mpesa'
+          : 'bank';
+  const currency: CurrencyCode = req.body?.currency === 'KES' || ['mpesa', 'airtel_money', 'buy_goods'].includes(paystackChannel) ? 'KES' : 'USD';
 
   if (amountUsdCents < 100) {
     res.status(400).json({ error: 'Minimum payout request is $1.00.' });
@@ -2292,7 +2532,7 @@ api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (r
     return;
   }
   if (destination.length < 4) {
-    res.status(400).json({ error: 'Please provide a valid M-Pesa or bank destination.' });
+    res.status(400).json({ error: 'Please provide a valid Bank, M-Pesa, Airtel Money, or Buy Goods Till destination.' });
     return;
   }
   const payout = {
@@ -2302,14 +2542,15 @@ api.post('/writer/payouts', rateLimit('writer-payout', 5, 3600), requireAuth, (r
     amountUsdCents,
     amountKesCents: Math.round(amountUsdCents * db.settings.kesPerUsd),
     currency,
-    destination,
+    destination: destination.slice(0, 140),
+    paystackChannel,
     status: 'pending' as const,
     requestedAt: new Date().toISOString(),
   };
   db.payouts.unshift(payout);
   const admin = db.users.find((u) => isAdminRole(u.roles));
   if (admin) {
-    pushNotification(admin.id, 'New payout request', `${user.name} requested a payout of $${(amountUsdCents / 100).toFixed(2)}.`, 'payout', '/admin/payouts');
+    pushNotification(admin.id, 'New payout request', `${user.name} requested a payout of $${(amountUsdCents / 100).toFixed(2)} via ${paystackChannel.replace(/_/g, ' ')}.`, 'payout', '/admin/payouts');
   }
   saveDb();
   res.status(201).json({ payout });
@@ -3681,13 +3922,18 @@ api.patch('/admin/payouts/:id', requireAdmin, asyncHandler(async (req: AuthedReq
   if (['approved', 'paid', 'rejected'].includes(req.body?.status)) {
     const nextStatus = req.body.status as 'approved' | 'paid' | 'rejected';
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : payout.note;
-    const channel: 'mpesa' | 'bank' | 'mobile_money' =
-      req.body?.paystackChannel === 'mpesa' ||
-      req.body?.paystackChannel === 'bank' ||
-      req.body?.paystackChannel === 'mobile_money'
-        ? req.body.paystackChannel
+    const rawChannel = typeof req.body?.paystackChannel === 'string' ? req.body.paystackChannel : '';
+    const channel: 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'mobile_money' =
+      VALID_PAYOUT_CHANNELS.has(rawChannel)
+        ? (rawChannel as 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'mobile_money')
         : payout.paystackChannel ||
-          (payout.destination.toLowerCase().includes('m-pesa') ? 'mpesa' : 'bank');
+          (payout.destination.toLowerCase().includes('airtel')
+            ? 'airtel_money'
+            : payout.destination.toLowerCase().includes('buy goods') || payout.destination.toLowerCase().includes('till')
+              ? 'buy_goods'
+              : payout.destination.toLowerCase().includes('m-pesa')
+                ? 'mpesa'
+                : 'bank');
     const recipientCode =
       typeof req.body?.paystackRecipientCode === 'string' && req.body.paystackRecipientCode.trim()
         ? req.body.paystackRecipientCode.trim().slice(0, 80)

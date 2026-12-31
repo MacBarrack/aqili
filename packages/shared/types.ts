@@ -28,7 +28,8 @@ export interface Chapter {
   content: string; // markdown/plain paragraphs for ebook reader
   isPreview?: boolean;
   locked?: boolean;
-  toneHz?: number; // subtle ambient harmonic pitch for Web Audio player
+  audioUrl?: string; // uploaded audio file URL (/uploads/audio/... or https://...)
+  toneHz?: number; // subtle ambient harmonic pitch for Web Audio player fallback
 }
 
 export interface Publication {
@@ -330,6 +331,9 @@ export interface PurchaseRecord {
   createdAt: string;
 }
 
+export type PayoutChannel = 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'mobile_money';
+export type BillingPayoutPreference = 'mpesa' | 'airtel_money' | 'buy_goods' | 'bank' | 'card';
+
 export interface PayoutRequest {
   id: string;
   writerId: string;
@@ -337,13 +341,13 @@ export interface PayoutRequest {
   amountUsdCents: number;
   amountKesCents: number;
   currency: CurrencyCode;
-  destination: string; // e.g., M-Pesa +254... or Bank ...
+  destination: string; // e.g., M-Pesa +254..., Airtel Money, Buy Goods Till, or Bank ...
   status: 'pending' | 'approved' | 'paid' | 'rejected';
   note?: string;
   paystackReference?: string;
   paystackTransferCode?: string;
   paystackRecipientCode?: string;
-  paystackChannel?: 'mpesa' | 'bank' | 'mobile_money';
+  paystackChannel?: PayoutChannel;
   paystackPaidAt?: string;
   processedBy?: string;
   requestedAt: string;
@@ -528,7 +532,8 @@ export interface BillingContact {
   companyName?: string;
   billingEmail?: string;
   country?: string;
-  payoutPreference?: 'mpesa' | 'bank' | 'card';
+  payoutPreference?: BillingPayoutPreference;
+  payoutProvider?: string;
   payoutMask?: string;
 }
 
