@@ -54,15 +54,15 @@ import { AqiliSelect } from '../components/StyledPickers.tsx';
 
 const BANNER_GRADIENTS = [
   'linear-gradient(135deg, #273c75 0%, #576574 52%, #e8b59f 100%)',
-  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #f4b49c 100%)',
+  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #C65D3B 100%)',
   'linear-gradient(135deg, #1d5b5e 0%, #4b8e8d 55%, #b8e0d2 100%)',
   'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
 ];
 
-const FAV_COLORS = ['#111111', '#D88B6D', '#525252'];
+const FAV_COLORS = ['#111111', '#A84A2C', '#525252'];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]';
 
 function formatPaymentLabel(method: string): string {
   switch (method) {
@@ -238,7 +238,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
         <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
           <div
             className="h-24 p-6 flex items-start justify-between"
-            style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #F4B49C 100%)' }}
+            style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #C65D3B 100%)' }}
           >
             <AqiliLogo variant="full" size="sm" />
             <button
@@ -530,7 +530,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
             <div>
               <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
-                Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{readerFirstName}</span>
+                Hello, <span className="text-[#A84A2C] dark:text-[#C65D3B]">{readerFirstName}</span>
               </h1>
               <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
                 Pick up where you left off across ebooks, audio, and notes.
@@ -1010,7 +1010,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
                             {bm.type === 'audio' && typeof bm.audioSec === 'number' && ` (${formatDuration(bm.audioSec)})`}
                           </div>
                         </button>
-                        <button type="button" onClick={() => void handleDeleteBookmark(bm.id)} className="text-[#6C707A] hover:text-[#CF432E] cursor-pointer" title="Delete bookmark">
+                        <button type="button" onClick={() => void handleDeleteBookmark(bm.id)} className="text-[#6C707A] hover:text-[#C65D3B] cursor-pointer" title="Delete bookmark">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -1035,7 +1035,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
                           <button type="button" onClick={() => pub && openReader(pub)} className="font-semibold text-[#18191D] dark:text-[#F5F3F0] hover:underline cursor-pointer">
                             {pub?.title || 'Publication'} · Ch. {n.chapterIndex + 1}
                           </button>
-                          <button type="button" onClick={() => void handleDeleteNote(n.id)} className="hover:text-[#CF432E] cursor-pointer" title="Delete note">
+                          <button type="button" onClick={() => void handleDeleteNote(n.id)} className="hover:text-[#C65D3B] cursor-pointer" title="Delete note">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -1271,7 +1271,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
                 onClick={() => void toggleWishlist(previewPub.id)}
                 className="h-10 px-4 rounded-xl border border-[#DCDFE8] dark:border-[#32323E] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Heart className={`h-4 w-4 ${library.wishlistIds.includes(previewPub.id) ? 'fill-[#CF432E] text-[#CF432E]' : ''}`} />
+                <Heart className={`h-4 w-4 ${library.wishlistIds.includes(previewPub.id) ? 'fill-[#C65D3B] text-[#C65D3B]' : ''}`} />
                 {library.wishlistIds.includes(previewPub.id) ? 'Saved' : 'Save'}
               </button>
             </div>
@@ -1302,7 +1302,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
               onClick={() => setBrowseFreeOnly((prev) => !prev)}
               className={`h-10 px-3.5 rounded-xl text-[12px] font-semibold border cursor-pointer shrink-0 ${
                 browseFreeOnly
-                  ? 'bg-[#CF432E] text-white border-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115]'
+                  ? 'bg-[#C65D3B] text-white border-[#C65D3B] dark:bg-[#C65D3B] dark:text-white'
                   : 'border-[#E0E2EA] dark:border-[#2C2C36]'
               }`}
             >
@@ -1445,7 +1445,7 @@ export function ReaderPortalPage({ subPath }: { subPath: string }) {
             type="button"
             disabled={activatingWriter}
             onClick={() => void handleActivateWriterConfirm()}
-            className="h-10 px-5 rounded-xl bg-[#CF432E] hover:bg-[#B83926] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+            className="h-10 px-5 rounded-xl bg-[#C65D3B] hover:bg-[#B83926] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {activatingWriter ? 'Activating...' : 'Become a Writer'}
           </button>

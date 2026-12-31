@@ -78,7 +78,7 @@ export function ReaderEngagementPopup({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.96 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed bottom-24 right-5 z-40 w-[calc(100%-40px)] max-w-[360px] rounded-[24px] bg-[#FFFFFF] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#F4B49C] card-depth-shadow p-5"
+          className="fixed bottom-24 right-5 z-40 w-[calc(100%-40px)] max-w-[360px] rounded-[24px] bg-[#FFFFFF] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#C65D3B] card-depth-shadow p-5"
           role="dialog"
           aria-label={`Support ${pub.authorName}`}
         >
@@ -87,12 +87,12 @@ export function ReaderEngagementPopup({
               {author ? (
                 <AuthorAvatar author={author} size="md" ring />
               ) : (
-                <div className="h-11 w-11 rounded-full bg-[#CF432E] dark:bg-[#F4B49C] text-[#FFFFFF] dark:text-[#000000] flex items-center justify-center font-bold text-[14px] shrink-0">
+                <div className="h-11 w-11 rounded-full bg-[#C65D3B] dark:bg-[#C65D3B] text-[#FFFFFF] dark:text-white flex items-center justify-center font-bold text-[14px] shrink-0">
                   {pub.authorName.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C65D3B] dark:text-[#C65D3B]">
                   {matchedAward ? matchedAward.category : 'Enjoying this book?'}
                 </p>
                 <h3 className="text-[15px] font-extrabold truncate text-[#141414] dark:text-[#FFFFFF]">
@@ -130,7 +130,7 @@ export function ReaderEngagementPopup({
                   dismiss();
                   navigate('/awards');
                 }}
-                className="flex-1 h-10 px-4 rounded-full bg-[#CF432E] hover:bg-[#B73825] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-[#FFFFFF] dark:text-[#000000] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 h-10 px-4 rounded-full bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-[#C65D3B] dark:hover:bg-[#D86E4A] text-[#FFFFFF] dark:text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trophy className="h-3.5 w-3.5" />
                 <span>Vote · {votePriceLabel}</span>
@@ -144,7 +144,7 @@ export function ReaderEngagementPopup({
               className={`${matchedAward ? 'px-4' : 'flex-1 px-4'} h-10 rounded-full text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
                 following
                   ? 'bg-[#141414] text-[#FFFFFF] border-[#141414] dark:bg-[#FFFFFF] dark:text-[#000000] dark:border-[#FFFFFF]'
-                  : 'border-[#141414] dark:border-[#262626] text-[#141414] dark:text-[#FFFFFF] hover:border-[#CF432E] dark:hover:border-[#F4B49C]'
+                  : 'border-[#141414] dark:border-[#262626] text-[#141414] dark:text-[#FFFFFF] hover:border-[#C65D3B] dark:hover:border-[#C65D3B]'
               }`}
             >
               {following ? (

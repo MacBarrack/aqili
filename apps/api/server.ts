@@ -1944,10 +1944,10 @@ api.post('/publications', requireAuth, (req: AuthedRequest, res) => {
       ];
 
   const paletteOptions = [
-    { bg: '#2B3238', fg: '#F4F4F5', accent: '#F4B49C', style: 'editorial' as const },
-    { bg: '#7A2E25', fg: '#FAF5EE', accent: '#F4B49C', style: 'serif' as const },
-    { bg: '#2E4C47', fg: '#F2F6F5', accent: '#F4B49C', style: 'minimal' as const },
-    { bg: '#1F1D1B', fg: '#F5EFE6', accent: '#F4B49C', style: 'arch' as const },
+    { bg: '#2B3238', fg: '#F4F4F5', accent: '#C65D3B', style: 'editorial' as const },
+    { bg: '#7A2E25', fg: '#FAF5EE', accent: '#C65D3B', style: 'serif' as const },
+    { bg: '#2E4C47', fg: '#F2F6F5', accent: '#C65D3B', style: 'minimal' as const },
+    { bg: '#1F1D1B', fg: '#F5EFE6', accent: '#C65D3B', style: 'arch' as const },
   ];
 
   const pub: Publication = {

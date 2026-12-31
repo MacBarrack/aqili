@@ -82,7 +82,7 @@ export function AqiliWrappedModal({
             metric: 'Chapter 1',
             detail:
               'Publish an ebook or upload an audiobook from your device to unlock live views, listening hours, and earnings highlights.',
-            accent: '#F4B49C',
+            accent: '#C65D3B',
             bg: 'linear-gradient(145deg, #16141C 0%, #3E2228 52%, #8C3B2B 100%)',
             icon: Sparkles,
           },
@@ -96,8 +96,8 @@ export function AqiliWrappedModal({
           headline: `Your voice traveled far, ${firstName}.`,
           metric: `${writerMetrics.publishedCount} live`,
           detail: `Out of ${writerMetrics.totalPublications} submitted titles, readers discovered your work across the catalog.`,
-          accent: '#F4B49C',
-          bg: 'linear-gradient(145deg, #14131B 0%, #2D2246 54%, #CF432E 100%)',
+          accent: '#C65D3B',
+          bg: 'linear-gradient(145deg, #14131B 0%, #2D2246 54%, #C65D3B 100%)',
           icon: Sparkles,
         },
         {
@@ -179,7 +179,7 @@ export function AqiliWrappedModal({
           metric: '0 titles yet',
           detail:
             'Open a free sample, claim an ebook, or play an audiobook chapter to build your personal listening & reading recap.',
-          accent: '#F4B49C',
+          accent: '#C65D3B',
           bg: 'linear-gradient(145deg, #16141C 0%, #3E2228 52%, #8C3B2B 100%)',
           icon: Sparkles,
         },
@@ -195,8 +195,8 @@ export function AqiliWrappedModal({
         detail: `Added to your library across ${categoryCount.size || 1} ${
           categoryCount.size === 1 ? 'genre' : 'genres'
         }, with ${library.purchases.length} completed ${library.purchases.length === 1 ? 'order' : 'orders'}.`,
-        accent: '#F4B49C',
-        bg: 'linear-gradient(145deg, #15141C 0%, #2F234A 54%, #CF432E 100%)',
+        accent: '#C65D3B',
+        bg: 'linear-gradient(145deg, #15141C 0%, #2F234A 54%, #C65D3B 100%)',
         icon: Sparkles,
       },
       {

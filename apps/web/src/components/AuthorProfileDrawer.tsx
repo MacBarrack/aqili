@@ -98,7 +98,7 @@ export function AuthorProfileDrawer() {
           >
             {/* Top Bar */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#E6E6EA] dark:border-[#24242C] shrink-0">
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#CF432E] dark:text-[#F4B49C]">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C65D3B] dark:text-[#C65D3B]">
                 Writer Profile
               </span>
               <div className="flex items-center gap-2">
@@ -133,12 +133,12 @@ export function AuthorProfileDrawer() {
                     </h2>
                     {author.verified && (
                       <BadgeCheck
-                        className="h-5 w-5 text-[#CF432E] dark:text-[#F4B49C] shrink-0"
+                        className="h-5 w-5 text-[#C65D3B] dark:text-[#C65D3B] shrink-0"
                         aria-label="Verified writer"
                       />
                     )}
                   </div>
-                  <p className="text-[13.5px] font-medium text-[#CF432E] dark:text-[#F4B49C] mt-0.5">
+                  <p className="text-[13.5px] font-medium text-[#C65D3B] dark:text-[#C65D3B] mt-0.5">
                     {author.headline}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#626268] dark:text-[#9E9A93]">
@@ -170,8 +170,8 @@ export function AuthorProfileDrawer() {
                   onClick={() => void toggleFollow(author.id)}
                   className={`flex-1 h-11 px-5 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                     following
-                      ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
-                      : 'bg-[#CF432E] hover:bg-[#B73825] dark:bg-white/[0.08] dark:hover:bg-[#F4B49C] text-white dark:text-[#F5F3F0] dark:hover:text-[#111111]'
+                      ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
+                      : 'bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-white/[0.08] dark:hover:bg-[#C65D3B] text-white dark:text-[#F5F3F0] dark:hover:text-white'
                   }`}
                 >
                   {following ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
@@ -180,7 +180,7 @@ export function AuthorProfileDrawer() {
                 <button
                   type="button"
                   onClick={() => navigate('/awards')}
-                  className="h-11 px-4 rounded-xl border border-[#D8D8DF] dark:border-[#2E2E38] hover:border-[#CF432E] dark:hover:border-[#F4B49C] text-[13px] font-semibold transition-colors cursor-pointer"
+                  className="h-11 px-4 rounded-xl border border-[#D8D8DF] dark:border-[#2E2E38] hover:border-[#C65D3B] dark:hover:border-[#C65D3B] text-[13px] font-semibold transition-colors cursor-pointer"
                 >
                   Awards
                 </button>
@@ -203,7 +203,7 @@ export function AuthorProfileDrawer() {
                 <div className="rounded-2xl bg-white dark:bg-[#191920] border border-[#E6E6EC] dark:border-[#262630] p-3.5 text-center">
                   <div className="text-[20px] font-extrabold tabular-nums inline-flex items-center gap-1">
                     {author.ratingAvg.toFixed(1)}
-                    <Star className="h-4 w-4 fill-[#CF432E] text-[#CF432E] dark:fill-[#F4B49C] dark:text-[#F4B49C]" />
+                    <Star className="h-4 w-4 fill-[#C65D3B] text-[#C65D3B] dark:fill-[#C65D3B] dark:text-[#C65D3B]" />
                   </div>
                   <div className="text-[11px] text-[#6B6B72] dark:text-[#96928C]">
                     {author.ratingCount} ratings
@@ -221,11 +221,11 @@ export function AuthorProfileDrawer() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-[#6B6B72] dark:text-[#96928C]">
                   <span className="inline-flex items-center gap-1.5">
-                    <BookOpen className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C]" />
+                    <BookOpen className="h-3.5 w-3.5 text-[#C65D3B] dark:text-[#C65D3B]" />
                     {ebooksCount} readable {ebooksCount === 1 ? 'edition' : 'editions'}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Headphones className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C]" />
+                    <Headphones className="h-3.5 w-3.5 text-[#C65D3B] dark:text-[#C65D3B]" />
                     {audioCount} audio {audioCount === 1 ? 'edition' : 'editions'}
                   </span>
                 </div>
@@ -258,14 +258,14 @@ export function AuthorProfileDrawer() {
                           key={pub.id}
                           className={`group rounded-2xl p-3 border transition-colors flex gap-3.5 items-center ${
                             isPlayingThis
-                              ? 'bg-[#CF432E]/[0.06] border-[#CF432E]/40 dark:bg-[#F4B49C]/[0.08] dark:border-[#F4B49C]/40'
+                              ? 'bg-[#C65D3B]/[0.06] border-[#C65D3B]/40 dark:bg-[#C65D3B]/[0.08] dark:border-[#C65D3B]/40'
                               : 'bg-white dark:bg-[#191920] border-[#E6E6EC] dark:border-[#262630] hover:border-[#CFCFD8] dark:hover:border-[#3A3A46]'
                           }`}
                         >
                           <button
                             type="button"
                             onClick={() => navigate(`/books/${pub.slug}`)}
-                            className="w-16 shrink-0 rounded-lg overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CF432E]"
+                            className="w-16 shrink-0 rounded-lg overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C65D3B]"
                             aria-label={`View ${pub.title}`}
                           >
                             <BookCover pub={pub} aspect="portrait" />
@@ -286,7 +286,7 @@ export function AuthorProfileDrawer() {
                             <button
                               type="button"
                               onClick={() => navigate(`/books/${pub.slug}`)}
-                              className="mt-0.5 block w-full text-left text-[14px] font-bold leading-snug truncate hover:text-[#CF432E] dark:hover:text-[#F4B49C] transition-colors cursor-pointer"
+                              className="mt-0.5 block w-full text-left text-[14px] font-bold leading-snug truncate hover:text-[#C65D3B] dark:hover:text-[#C65D3B] transition-colors cursor-pointer"
                             >
                               {pub.title}
                             </button>
@@ -308,8 +308,8 @@ export function AuthorProfileDrawer() {
                                     aria-label={isPlayingThis ? `Pause ${pub.title}` : `Play ${pub.title}`}
                                     className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                                       isPlayingThis
-                                        ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
-                                        : 'bg-black/[0.06] hover:bg-[#CF432E] hover:text-white dark:bg-white/[0.09] dark:hover:bg-[#F4B49C] dark:hover:text-[#111111]'
+                                        ? 'bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white'
+                                        : 'bg-black/[0.06] hover:bg-[#C65D3B] hover:text-white dark:bg-white/[0.09] dark:hover:bg-[#C65D3B] dark:hover:text-white'
                                     }`}
                                   >
                                     {isPlayingThis ? (

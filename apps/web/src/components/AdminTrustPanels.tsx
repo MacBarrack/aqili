@@ -329,7 +329,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                     href={toSafeExternalUrl(activeApp.portfolioUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] pt-1 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B] pt-1 hover:underline"
                   >
                     Open Writer Portfolio <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -356,7 +356,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                       className={`text-left rounded-2xl p-3.5 border transition cursor-pointer disabled:opacity-60 ${
                         gate.checked
                           ? 'bg-[#ECFDF3] text-[#15803D] border-[#86EFAC] dark:bg-[#16A34A]/18 dark:text-[#4ADE80] dark:border-[#4ADE80]/45'
-                          : 'bg-[#F4F2EE] text-[#111111] border-[#DCDAD2] dark:bg-white/5 dark:text-white dark:border-white/15 hover:border-[#F4B49C] dark:hover:border-[#F4B49C]'
+                          : 'bg-[#F4F2EE] text-[#111111] border-[#DCDAD2] dark:bg-white/5 dark:text-white dark:border-white/15 hover:border-[#C65D3B] dark:hover:border-[#C65D3B]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -385,7 +385,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                   value={noteValue}
                   onChange={(e) => setNotes((prev) => ({ ...prev, [activeApp.id]: e.target.value }))}
                   placeholder="Optional guidance shown to the writer if Needs Info or Rejected..."
-                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#F4B49C] dark:focus:border-[#F4B49C]"
+                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
                 />
               </div>
 
@@ -421,7 +421,7 @@ export const AdminMonetizationPanel: React.FC<AdminMonetizationPanelProps> = ({
                       'info'
                     )
                   }
-                  className="h-10 px-4 rounded-full border border-[#F4B49C] bg-[#FDF1EB] text-[#111111] dark:bg-[#F4B49C]/14 dark:text-[#F4B49C] dark:border-[#F4B49C]/45 text-[12.5px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-60"
+                  className="h-10 px-4 rounded-full border border-[#C65D3B] bg-[#F9EAE4] text-[#111111] dark:bg-[#C65D3B]/14 dark:text-[#C65D3B] dark:border-[#C65D3B]/45 text-[12.5px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-60"
                 >
                   {busy ? 'Submitting…' : 'Needs Info'}
                 </button>
@@ -655,7 +655,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
               type="button"
               disabled={savingSettings}
               onClick={() => void saveAdSettings()}
-              className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
+              className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
             >
               {savingSettings && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {savingSettings ? 'Submitting…' : 'Save Ad Settings'}
@@ -670,7 +670,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Megaphone className="h-4 w-4 text-[#D88B6D] dark:text-[#F4B49C] shrink-0" />
+                        <Megaphone className="h-4 w-4 text-[#A84A2C] dark:text-[#C65D3B] shrink-0" />
                         <h3 className="text-[14.5px] font-bold text-[#111111] dark:text-white truncate">{plan.name}</h3>
                       </div>
                       <p className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">
@@ -728,7 +728,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                       type="button"
                       disabled={busyId === plan.id}
                       onClick={() => void savePlan(plan)}
-                      className="h-8 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
+                      className="h-8 px-4 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 disabled:opacity-60"
                     >
                       {busyId === plan.id && <Loader2 className="h-3 w-3 animate-spin" />}
                       {busyId === plan.id ? 'Submitting…' : 'Save Rate'}
@@ -898,7 +898,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                   href={toSafeExternalUrl(activeCampaign.targetUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] pt-1 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B] pt-1 hover:underline"
                 >
                   Open Destination URL <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -936,7 +936,7 @@ export const AdminAdsPanel: React.FC<AdminAdsPanelProps> = ({
                       'info'
                     )
                   }
-                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full border border-[#F4B49C] bg-[#FDF1EB] text-[#111111] dark:bg-[#F4B49C]/14 dark:text-[#F4B49C] dark:border-[#F4B49C]/45 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full border border-[#C65D3B] bg-[#F9EAE4] text-[#111111] dark:bg-[#C65D3B]/14 dark:text-[#C65D3B] dark:border-[#C65D3B]/45 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {busyId === activeCampaign.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pause className="h-3.5 w-3.5" />}
                   {busyId === activeCampaign.id ? 'Submitting…' : 'Pause Campaign'}

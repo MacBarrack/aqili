@@ -121,8 +121,8 @@ const AWARD_CHART_CONFIG: ChartConfig = {
   votes: { label: 'Votes', color: '#222224' },
 };
 
-const AWARD_BAR_COLORS_LIGHT = ['#F4B49C', '#111111', '#E79E82', '#3F3F46', '#D9957A', '#737373'];
-const AWARD_BAR_COLORS_DARK = ['#F4B49C', '#FFFFFF', '#E79E82', '#A3A3A3', '#D9957A', '#525252'];
+const AWARD_BAR_COLORS_LIGHT = ['#C65D3B', '#111111', '#B35032', '#3F3F46', '#A84A2C', '#737373'];
+const AWARD_BAR_COLORS_DARK = ['#C65D3B', '#FFFFFF', '#B35032', '#A3A3A3', '#A84A2C', '#525252'];
 
 interface AdminOverviewData {
   metrics: {
@@ -199,14 +199,14 @@ interface SystemStatusData {
 }
 
 const BANNER_GRADIENTS = [
-  'linear-gradient(135deg, #111111 0%, #3F3F46 54%, #F4B49C 100%)',
-  'linear-gradient(135deg, #F4B49C 0%, #E79E82 58%, #111111 100%)',
-  'linear-gradient(135deg, #1C1C1C 0%, #525252 55%, #FDF1EB 100%)',
-  'linear-gradient(135deg, #E79E82 0%, #F4B49C 55%, #FFFFFF 100%)',
+  'linear-gradient(135deg, #111111 0%, #3F3F46 54%, #C65D3B 100%)',
+  'linear-gradient(135deg, #C65D3B 0%, #B35032 58%, #111111 100%)',
+  'linear-gradient(135deg, #1C1C1C 0%, #525252 55%, #F9EAE4 100%)',
+  'linear-gradient(135deg, #B35032 0%, #C65D3B 55%, #FFFFFF 100%)',
 ];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#F4B49C] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]';
 
 const ADMIN_ROLE_LIST: UserRole[] = ['super_admin', 'admin', 'finance_admin', 'content_moderator'];
 
@@ -362,7 +362,7 @@ function PackagePricingEditor({
       <button
         type="submit"
         disabled={saving}
-        className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-55 cursor-pointer"
+        className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#C65D3B] dark:text-white text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-55 cursor-pointer"
       >
         {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         {saving ? 'Submitting…' : `Save ${pkg.name} Pricing`}
@@ -1192,9 +1192,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
   const favourites: ConsoleFavourite[] = [
     { label: 'Books & Ebooks', color: '#111111', to: '/admin/books' },
-    { label: 'Audiobooks', color: '#E79E82', to: '/admin/audiobooks' },
+    { label: 'Audiobooks', color: '#B35032', to: '/admin/audiobooks' },
     { label: 'System & Logs', color: '#262626', to: '/admin/system' },
-    { label: 'Paystack Payouts', color: '#F4B49C', to: '/admin/payouts' },
+    { label: 'Paystack Payouts', color: '#C65D3B', to: '/admin/payouts' },
   ];
 
   const loginLogs = filteredAudits.filter((l) => l.action === 'auth.login');
@@ -1242,12 +1242,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     {
       name: 'Ebooks',
       count: (data?.publications || []).filter((p) => p.format === 'ebook').length,
-      fill: isDark ? '#F4B49C' : '#111111',
+      fill: isDark ? '#C65D3B' : '#111111',
     },
     {
       name: 'Audiobooks',
       count: (data?.publications || []).filter((p) => p.format === 'audiobook').length,
-      fill: isDark ? '#E79E82' : '#F4B49C',
+      fill: isDark ? '#B35032' : '#C65D3B',
     },
     {
       name: 'Bundles',
@@ -1274,14 +1274,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       ? status === 'paid'
         ? '#4ADE80'
         : status === 'pending'
-          ? '#F4B49C'
+          ? '#C65D3B'
           : status === 'approved'
             ? '#FFFFFF'
             : '#F87171'
       : status === 'paid'
         ? '#16A34A'
         : status === 'pending'
-          ? '#F4B49C'
+          ? '#C65D3B'
           : status === 'approved'
             ? '#111111'
             : '#DC2626',
@@ -1322,7 +1322,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div>
                   <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#111111] dark:text-white">
-                    Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{firstName}</span>
+                    Hello, <span className="text-[#A84A2C] dark:text-[#C65D3B]">{firstName}</span>
                   </h1>
                   <p className="text-[13.5px] text-[#737373] dark:text-[#A3A3A3] mt-1">
                     Monitor revenue, catalog quality, and team activity from one place.
@@ -1442,7 +1442,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     centerLabel="Published"
                     segments={[
                       { label: 'Published', value: data.metrics.publishedBooks, lightColor: '#16A34A', darkShade: '#4ADE80' },
-                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#F4B49C', darkShade: '#F4B49C' },
+                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#C65D3B', darkShade: '#C65D3B' },
                       { label: 'Pending', value: Math.max(0, data.metrics.pendingSubmissions), lightColor: '#DC2626', darkShade: '#F87171' },
                     ]}
                   />
@@ -1462,7 +1462,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     <button
                       type="button"
                       onClick={() => navigate('/admin/system')}
-                      className="text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C] hover:underline cursor-pointer"
+                      className="text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B] hover:underline cursor-pointer"
                     >
                       View logs
                     </button>
@@ -1532,7 +1532,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         style={{ width: `${Math.max(12, writerSharePct)}%` }}
                       />
                       <div
-                        className="rounded-xl bg-[#F4B49C] dark:bg-[#F4B49C] transition-all"
+                        className="rounded-xl bg-[#C65D3B] dark:bg-[#C65D3B] transition-all"
                         style={{ width: `${Math.max(12, platformSharePct)}%` }}
                       />
                     </div>
@@ -1612,7 +1612,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         key={pub.id}
                         type="button"
                         onClick={() => setInspectingPubId(pub.id)}
-                        className="group text-left rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white dark:bg-white/[0.04] overflow-hidden flex flex-col hover:border-[#F4B49C] dark:hover:border-[#F4B49C] transition cursor-pointer"
+                        className="group text-left rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white dark:bg-white/[0.04] overflow-hidden flex flex-col hover:border-[#C65D3B] dark:hover:border-[#C65D3B] transition cursor-pointer"
                       >
                         <div className="relative">
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
@@ -1659,7 +1659,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <div className="xl:col-span-3 rounded-2xl p-4 bg-white dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
                     <ChartContainer config={{
                       writerNet: { label: 'Writer Net', color: isDark ? '#FFFFFF' : '#111111' },
-                      commission: { label: 'Commission', color: '#F4B49C' },
+                      commission: { label: 'Commission', color: '#C65D3B' },
                     }} className="h-[220px] w-full">
                       <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                         <defs>
@@ -1668,8 +1668,8 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <stop offset="95%" stopColor={isDark ? '#FFFFFF' : '#111111'} stopOpacity={0.02} />
                           </linearGradient>
                           <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#F4B49C" stopOpacity={0.45} />
-                            <stop offset="95%" stopColor="#F4B49C" stopOpacity={0.04} />
+                            <stop offset="5%" stopColor="#C65D3B" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#C65D3B" stopOpacity={0.04} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
@@ -1678,14 +1678,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
                         <ChartLegend content={<ChartLegendContent />} />
                         <Area type="monotone" dataKey="writerNet" stackId="1" stroke={isDark ? '#FFFFFF' : '#111111'} strokeWidth={2} fill="url(#admNetGrad)" />
-                        <Area type="monotone" dataKey="commission" stackId="1" stroke="#F4B49C" strokeWidth={2} fill="url(#admCommGrad)" />
+                        <Area type="monotone" dataKey="commission" stackId="1" stroke="#C65D3B" strokeWidth={2} fill="url(#admCommGrad)" />
                       </AreaChart>
                     </ChartContainer>
                   </div>
 
                   <div className="xl:col-span-2 rounded-2xl p-4 bg-white dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
                     <ChartContainer config={{
-                      count: { label: 'Titles', color: '#F4B49C' },
+                      count: { label: 'Titles', color: '#C65D3B' },
                     }} className="h-[220px] w-full">
                       <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
@@ -1763,7 +1763,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <button
                     type="submit"
                     disabled={creatingAdmin}
-                    className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {creatingAdmin ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                     {creatingAdmin ? 'Submitting…' : promoteExistingAdmin ? 'Create or Promote Admin' : 'Create Administrator'}
@@ -1916,7 +1916,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       <button
                         type="button"
                         onClick={() => setInspectingUserId(u.id)}
-                        className="w-full h-9 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full h-9 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" /> Inspect Account
                       </button>
@@ -2015,7 +2015,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     bannerStyle={
                       isDark
                         ? `linear-gradient(135deg, #262626 0%, ${idx % 2 === 0 ? '#404040' : '#171717'} 100%)`
-                        : `linear-gradient(135deg, ${idx % 2 === 0 ? '#111111' : '#F4B49C'} 0%, ${idx % 2 === 0 ? '#E79E82' : '#262626'} 100%)`
+                        : `linear-gradient(135deg, ${idx % 2 === 0 ? '#111111' : '#C65D3B'} 0%, ${idx % 2 === 0 ? '#B35032' : '#262626'} 100%)`
                     }
                     eyebrow={`${a.location} · ${a.verified ? 'VERIFIED' : 'UNVERIFIED'}`}
                     title={a.name}
@@ -2038,7 +2038,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 ${
                           a.verified
                             ? 'console-badge-verified'
-                            : 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black'
+                            : 'bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white'
                         }`}
                       >
                         {busyKey === `author-verify:${a.id}` && <Loader2 className="h-3 w-3 animate-spin" />}
@@ -2547,7 +2547,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <button
                   type="submit"
                   disabled={creatingAward}
-                  className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {creatingAward ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
                   {creatingAward ? 'Submitting…' : 'Launch Award & Open Voting'}
@@ -3062,7 +3062,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               placeholder="Write reply..."
                               className={inputCls}
                             />
-                            <button type="button" disabled={busyKey === `ticket:${t.id}`} onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50">
+                            <button type="button" disabled={busyKey === `ticket:${t.id}`} onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50">
                               {busyKey === `ticket:${t.id}` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                               {busyKey === `ticket:${t.id}` ? 'Sending…' : 'Send Reply'}
                             </button>
@@ -3221,7 +3221,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {visitLogs.slice(0, 80).map((log) => (
                         <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B]">
                               {log.entityId}
                             </span>
                             <span className="text-[#A3A29B]">·</span>
@@ -3251,7 +3251,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {actionAuditLogs.slice(0, 100).map((log) => (
                         <div key={log.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
                           <div className="min-w-0">
-                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">
+                            <span className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B]">
                               {log.action}
                             </span>
                             <span className="mx-2 text-[#A3A29B]">·</span>
@@ -3310,7 +3310,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       {sysData.migrations.map((m) => (
                         <div key={m.file} className="py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]">
                           <div>
-                            <div className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#F4B49C]">{m.file}</div>
+                            <div className="font-mono-num text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B]">{m.file}</div>
                             <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">{m.description}</div>
                           </div>
                           <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#54534E] dark:text-[#D4D4D4]">
@@ -3367,7 +3367,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#F4B49C] dark:text-black text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-55"
+                className="h-10 px-6 rounded-xl bg-[#111111] hover:opacity-90 dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-55"
               >
                 {savingSettings && <Loader2 className="h-4 w-4 animate-spin" />}
                 {savingSettings ? 'Submitting…' : 'Save Global Settings'}
@@ -3966,7 +3966,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             'price'
                           );
                         }}
-                        className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-55"
+                        className="h-10 px-4 rounded-xl bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-55"
                       >
                         {busyKey === `pub:${inspectingPub.id}:price` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {busyKey === `pub:${inspectingPub.id}:price` ? '…' : 'Set'}
@@ -4055,7 +4055,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   value={noteDraft}
                   onChange={(e) => setModNoteDrafts((m) => ({ ...m, [inspectingPub.id]: e.target.value }))}
                   placeholder="Optional editorial feedback or policy memo..."
-                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/16 bg-white dark:bg-white/[0.06] text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#F4B49C]"
+                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/16 bg-white dark:bg-white/[0.06] text-[13px] text-[#111111] dark:text-white focus:outline-none focus:border-[#C65D3B]"
                 />
               </div>
 
@@ -4255,7 +4255,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     setEditingUser(target);
                     setEditingRoles([...target.roles]);
                   }}
-                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold cursor-pointer"
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12.5px] font-bold cursor-pointer"
                 >
                   Edit RBAC Roles
                 </button>
@@ -4354,7 +4354,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           setInspectingAuthorId(null);
                           setInspectingPubId(pub.id);
                         }}
-                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl console-card hover:border-[#F4B49C] dark:hover:border-[#F4B49C] text-left cursor-pointer transition"
+                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl console-card hover:border-[#C65D3B] dark:hover:border-[#C65D3B] text-left cursor-pointer transition"
                       >
                         <div className="w-10 shrink-0 rounded-lg overflow-hidden border border-[#E2E1DC] dark:border-white/15">
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />

@@ -371,7 +371,7 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
       coverTheme: {
         bg: String(themeRaw.bg || '#1C1C20'),
         fg: String(themeRaw.fg || '#FFFFFF'),
-        accent: String(themeRaw.accent || '#F4B49C'),
+        accent: String(themeRaw.accent || '#C65D3B'),
         style: (themeRaw.style === 'minimal' || themeRaw.style === 'arch' || themeRaw.style === 'serif' ? themeRaw.style : 'editorial'),
       },
       priceUsdCents: num(r.price_usd_cents),

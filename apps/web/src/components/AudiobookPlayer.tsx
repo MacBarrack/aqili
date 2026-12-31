@@ -153,11 +153,11 @@ export function AudiobookPlayer() {
     <>
       {/* Compressed Floating Pill Mode */}
       {!audio.expanded && dockSize === 'compact' && (
-        <div className="fixed bottom-4 left-4 z-40 max-w-[calc(100%-32px)] bg-[#101013]/95 backdrop-blur-xl text-[#FFFFFF] rounded-full border border-[#F4B49C]/70 shadow-2xl px-2.5 py-1.5 flex items-center gap-2.5">
+        <div className="fixed bottom-4 left-4 z-40 max-w-[calc(100%-32px)] bg-[#101013]/95 backdrop-blur-xl text-[#FFFFFF] rounded-full border border-[#C65D3B]/70 shadow-2xl px-2.5 py-1.5 flex items-center gap-2.5">
           <button
             type="button"
             onClick={toggleAudioPlay}
-            className="h-8 w-8 rounded-full bg-[#F4B49C] text-[#000000] flex items-center justify-center shrink-0 cursor-pointer"
+            className="h-8 w-8 rounded-full bg-[#C65D3B] text-white flex items-center justify-center shrink-0 cursor-pointer"
             aria-label={audio.isPlaying ? 'Pause audiobook' : 'Play audiobook'}
           >
             {audio.isPlaying ? (
@@ -173,10 +173,10 @@ export function AudiobookPlayer() {
             className="flex items-center gap-2 min-w-0 text-left cursor-pointer pr-1"
             title="Expand player bar"
           >
-            <AudioEqualizer active={audio.isPlaying} bars={3} size="xs" colorClass="bg-[#F4B49C]" />
+            <AudioEqualizer active={audio.isPlaying} bars={3} size="xs" colorClass="bg-[#C65D3B]" />
             <div className="min-w-0">
               <div className="text-[12px] font-bold truncate max-w-[140px]">{pub.title}</div>
-              <div className="text-[10px] font-mono-num text-[#F4B49C]">
+              <div className="text-[10px] font-mono-num text-[#C65D3B]">
                 {formatClock(audio.elapsedSec)} / {formatClock(duration)}
               </div>
             </div>
@@ -217,7 +217,7 @@ export function AudiobookPlayer() {
             tabIndex={0}
           >
             <div
-              className="h-full bg-[#F4B49C] transition-all duration-150 relative"
+              className="h-full bg-[#C65D3B] transition-all duration-150 relative"
               style={{ width: `${pct}%` }}
             >
               <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white opacity-0 group-hover:opacity-100 transition-opacity shadow" />
@@ -236,8 +236,8 @@ export function AudiobookPlayer() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <AudioEqualizer active={audio.isPlaying} bars={4} size="xs" colorClass="bg-[#F4B49C]" />
-                  <span className="text-[13.5px] font-bold truncate group-hover:text-[#F4B49C] transition-colors">
+                  <AudioEqualizer active={audio.isPlaying} bars={4} size="xs" colorClass="bg-[#C65D3B]" />
+                  <span className="text-[13.5px] font-bold truncate group-hover:text-[#C65D3B] transition-colors">
                     {pub.title}
                   </span>
                 </div>
@@ -253,7 +253,7 @@ export function AudiobookPlayer() {
                 type="button"
                 onClick={toggleAudioShuffle}
                 className={`hidden md:flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                  audio.shuffle ? 'text-[#F4B49C] bg-white/10' : 'text-[#9F9FAE] hover:text-white'
+                  audio.shuffle ? 'text-[#C65D3B] bg-white/10' : 'text-[#9F9FAE] hover:text-white'
                 }`}
                 aria-label="Toggle shuffle"
                 title={audio.shuffle ? 'Shuffle on' : 'Shuffle off'}
@@ -280,7 +280,7 @@ export function AudiobookPlayer() {
               <button
                 type="button"
                 onClick={toggleAudioPlay}
-                className="h-10 w-10 rounded-full bg-[#F4B49C] text-[#0C0C0F] flex items-center justify-center hover:scale-105 transition-transform shadow-md cursor-pointer"
+                className="h-10 w-10 rounded-full bg-[#C65D3B] text-[#0C0C0F] flex items-center justify-center hover:scale-105 transition-transform shadow-md cursor-pointer"
                 aria-label={audio.isPlaying ? 'Pause audiobook' : 'Play audiobook'}
               >
                 {audio.isPlaying ? (
@@ -310,7 +310,7 @@ export function AudiobookPlayer() {
                 type="button"
                 onClick={cycleAudioRepeat}
                 className={`hidden md:flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                  audio.repeatMode !== 'off' ? 'text-[#F4B49C] bg-white/10' : 'text-[#9F9FAE] hover:text-white'
+                  audio.repeatMode !== 'off' ? 'text-[#C65D3B] bg-white/10' : 'text-[#9F9FAE] hover:text-white'
                 }`}
                 aria-label="Cycle repeat mode"
                 title={`Repeat: ${audio.repeatMode}`}
@@ -324,7 +324,7 @@ export function AudiobookPlayer() {
               <button
                 type="button"
                 onClick={cycleSpeed}
-                className="h-7 px-2 rounded-lg text-[11px] font-mono-num font-bold text-[#F4B49C] border border-white/15 hover:border-[#F4B49C] cursor-pointer"
+                className="h-7 px-2 rounded-lg text-[11px] font-mono-num font-bold text-[#C65D3B] border border-white/15 hover:border-[#C65D3B] cursor-pointer"
                 title="Change playback speed"
               >
                 {audio.speed}x
@@ -350,7 +350,7 @@ export function AudiobookPlayer() {
                   value={audio.muted ? 0 : audio.volume}
                   onChange={(e) => setAudioVolume(Number(e.target.value))}
                   aria-label="Volume"
-                  className="w-20 accent-[#F4B49C] cursor-pointer"
+                  className="w-20 accent-[#C65D3B] cursor-pointer"
                 />
               </div>
               <button
@@ -368,7 +368,7 @@ export function AudiobookPlayer() {
               <button
                 type="button"
                 onClick={() => setWrappedOpen(true)}
-                className="h-8 w-8 flex items-center justify-center rounded-full text-[#F4B49C] hover:bg-white/10 cursor-pointer"
+                className="h-8 w-8 flex items-center justify-center rounded-full text-[#C65D3B] hover:bg-white/10 cursor-pointer"
                 aria-label="Open AQILI Wrapped"
                 title="AQILI Wrapped"
               >
@@ -418,7 +418,7 @@ export function AudiobookPlayer() {
             className="pointer-events-none fixed inset-0 opacity-25 blur-3xl scale-110"
             style={{
               background:
-                'radial-gradient(circle at 50% 25%, #F4B49C 0%, rgba(207,67,46,0.35) 35%, rgba(11,11,14,0) 70%)',
+                'radial-gradient(circle at 50% 25%, #C65D3B 0%, rgba(207,67,46,0.35) 35%, rgba(11,11,14,0) 70%)',
             }}
           />
 
@@ -427,13 +427,13 @@ export function AudiobookPlayer() {
             <button
               type="button"
               onClick={() => setAudioExpanded(false)}
-              className="h-10 w-10 rounded-full bg-white/10 border border-white/10 flex items-center justify-center hover:border-[#F4B49C] transition-colors cursor-pointer"
+              className="h-10 w-10 rounded-full bg-white/10 border border-white/10 flex items-center justify-center hover:border-[#C65D3B] transition-colors cursor-pointer"
               aria-label="Collapse player"
             >
               <ChevronDown className="h-5 w-5" />
             </button>
             <div className="text-center">
-              <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#F4B49C] inline-flex items-center gap-1.5">
+              <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#C65D3B] inline-flex items-center gap-1.5">
                 <Headphones className="h-3.5 w-3.5" />
                 <span>{audio.hasRealAudio ? 'Now Playing · Audio File' : 'Now Playing · Preview'}</span>
               </div>
@@ -443,7 +443,7 @@ export function AudiobookPlayer() {
               <button
                 type="button"
                 onClick={() => setWrappedOpen(true)}
-                className="h-10 px-3 rounded-full bg-[#F4B49C]/15 border border-[#F4B49C]/40 text-[#F4B49C] text-[11.5px] font-bold inline-flex items-center gap-1.5 hover:bg-[#F4B49C]/25 cursor-pointer"
+                className="h-10 px-3 rounded-full bg-[#C65D3B]/15 border border-[#C65D3B]/40 text-[#C65D3B] text-[11.5px] font-bold inline-flex items-center gap-1.5 hover:bg-[#C65D3B]/25 cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Wrapped</span>
@@ -453,8 +453,8 @@ export function AudiobookPlayer() {
                 onClick={() => setChaptersOpen(!chaptersOpen)}
                 className={`h-10 w-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                   chaptersOpen
-                    ? 'bg-[#F4B49C] text-[#0B0B0E] border-[#F4B49C]'
-                    : 'bg-white/10 border-white/10 hover:border-[#F4B49C]'
+                    ? 'bg-[#C65D3B] text-[#0B0B0E] border-[#C65D3B]'
+                    : 'bg-white/10 border-white/10 hover:border-[#C65D3B]'
                 }`}
                 aria-label="Toggle chapters"
               >
@@ -476,14 +476,14 @@ export function AudiobookPlayer() {
                     <p className="text-[14px] text-[#C2C2CC] truncate">
                       {pub.authorName} {pub.narratorName ? `· Narr. ${pub.narratorName}` : ''}
                     </p>
-                    <p className="text-[12.5px] font-semibold text-[#F4B49C] mt-1 truncate">
+                    <p className="text-[12.5px] font-semibold text-[#C65D3B] mt-1 truncate">
                       {chapter?.title}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleBookmark()}
-                    className="h-10 w-10 rounded-full bg-white/10 border border-white/10 flex items-center justify-center hover:border-[#F4B49C] shrink-0 cursor-pointer"
+                    className="h-10 w-10 rounded-full bg-white/10 border border-white/10 flex items-center justify-center hover:border-[#C65D3B] shrink-0 cursor-pointer"
                     aria-label="Bookmark timestamp"
                     title="Bookmark timestamp"
                   >
@@ -501,7 +501,7 @@ export function AudiobookPlayer() {
                     onChange={(e) => seekAudio(Number(e.target.value))}
                     className="aqili-range w-full"
                     style={{
-                      background: `linear-gradient(to right, #F4B49C ${pct}%, rgba(255,255,255,0.18) ${pct}%)`,
+                      background: `linear-gradient(to right, #C65D3B ${pct}%, rgba(255,255,255,0.18) ${pct}%)`,
                     }}
                     aria-label="Audio progress"
                   />
@@ -517,7 +517,7 @@ export function AudiobookPlayer() {
                     type="button"
                     onClick={toggleAudioShuffle}
                     className={`h-10 w-10 flex items-center justify-center rounded-full cursor-pointer ${
-                      audio.shuffle ? 'text-[#F4B49C] bg-white/10' : 'text-white/70 hover:text-white'
+                      audio.shuffle ? 'text-[#C65D3B] bg-white/10' : 'text-white/70 hover:text-white'
                     }`}
                     aria-label="Toggle shuffle"
                   >
@@ -526,7 +526,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={handlePrevChapter}
-                    className="h-10 w-10 flex items-center justify-center text-white hover:text-[#F4B49C] cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center text-white hover:text-[#C65D3B] cursor-pointer"
                     aria-label="Previous chapter"
                   >
                     <SkipBack className="h-6 w-6 fill-current" />
@@ -534,7 +534,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={() => skipAudio(-15)}
-                    className="h-10 w-10 flex items-center justify-center text-white/85 hover:text-[#F4B49C] cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center text-white/85 hover:text-[#C65D3B] cursor-pointer"
                     aria-label="Rewind 15 seconds"
                   >
                     <RotateCcw className="h-5 w-5" />
@@ -542,7 +542,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={toggleAudioPlay}
-                    className="h-16 w-16 rounded-full bg-[#F4B49C] text-[#0B0B0E] flex items-center justify-center hover:scale-105 transition-transform shadow-xl cursor-pointer"
+                    className="h-16 w-16 rounded-full bg-[#C65D3B] text-[#0B0B0E] flex items-center justify-center hover:scale-105 transition-transform shadow-xl cursor-pointer"
                     aria-label={audio.isPlaying ? 'Pause' : 'Play'}
                   >
                     {audio.isPlaying ? (
@@ -554,7 +554,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={() => skipAudio(30)}
-                    className="h-10 w-10 flex items-center justify-center text-white/85 hover:text-[#F4B49C] cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center text-white/85 hover:text-[#C65D3B] cursor-pointer"
                     aria-label="Forward 30 seconds"
                   >
                     <RotateCw className="h-5 w-5" />
@@ -562,7 +562,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={handleNextChapter}
-                    className="h-10 w-10 flex items-center justify-center text-white hover:text-[#F4B49C] cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center text-white hover:text-[#C65D3B] cursor-pointer"
                     aria-label="Next chapter"
                   >
                     <SkipForward className="h-6 w-6 fill-current" />
@@ -571,7 +571,7 @@ export function AudiobookPlayer() {
                     type="button"
                     onClick={cycleAudioRepeat}
                     className={`h-10 w-10 flex items-center justify-center rounded-full cursor-pointer ${
-                      audio.repeatMode !== 'off' ? 'text-[#F4B49C] bg-white/10' : 'text-white/70 hover:text-white'
+                      audio.repeatMode !== 'off' ? 'text-[#C65D3B] bg-white/10' : 'text-white/70 hover:text-white'
                     }`}
                     aria-label="Cycle repeat mode"
                   >
@@ -593,7 +593,7 @@ export function AudiobookPlayer() {
                           onClick={() => setAudioSpeed(sp)}
                           className={`px-2 py-1 text-[11px] font-mono-num rounded-md transition-colors cursor-pointer ${
                             audio.speed === sp
-                              ? 'bg-[#F4B49C] text-[#0B0B0E] font-bold'
+                              ? 'bg-[#C65D3B] text-[#0B0B0E] font-bold'
                               : 'text-white bg-white/10 hover:bg-white/20'
                           }`}
                         >
@@ -628,7 +628,7 @@ export function AudiobookPlayer() {
                         value={audio.muted ? 0 : audio.volume}
                         onChange={(e) => setAudioVolume(Number(e.target.value))}
                         aria-label="Playback volume"
-                        className="w-full accent-[#F4B49C] cursor-pointer"
+                        className="w-full accent-[#C65D3B] cursor-pointer"
                       />
                     </div>
                   </div>
@@ -645,7 +645,7 @@ export function AudiobookPlayer() {
                           onClick={() => setAudioSleep(opt.value)}
                           className={`px-2 py-1 text-[11px] rounded-md transition-colors cursor-pointer ${
                             audio.sleepMinutes === opt.value
-                              ? 'bg-[#F4B49C] text-[#0B0B0E] font-bold'
+                              ? 'bg-[#C65D3B] text-[#0B0B0E] font-bold'
                               : 'text-white bg-white/10 hover:bg-white/20'
                           }`}
                         >
@@ -663,7 +663,7 @@ export function AudiobookPlayer() {
                   <button
                     type="button"
                     onClick={() => setChaptersOpen(false)}
-                    className="text-[12px] font-semibold text-[#F4B49C] cursor-pointer"
+                    className="text-[12px] font-semibold text-[#C65D3B] cursor-pointer"
                   >
                     Back to cover
                   </button>
@@ -679,7 +679,7 @@ export function AudiobookPlayer() {
                       }}
                       className={`w-full flex items-center justify-between px-4 py-3.5 text-left transition-colors cursor-pointer ${
                         idx === audio.chapterIndex
-                          ? 'bg-[#F4B49C] text-[#0B0B0E] font-bold'
+                          ? 'bg-[#C65D3B] text-[#0B0B0E] font-bold'
                           : 'hover:bg-white/10'
                       }`}
                     >
@@ -690,7 +690,7 @@ export function AudiobookPlayer() {
                           {ch.audioUrl && (
                             <div
                               className={`text-[10.5px] font-semibold uppercase tracking-[0.06em] ${
-                                idx === audio.chapterIndex ? 'text-[#0B0B0E]/75' : 'text-[#F4B49C]'
+                                idx === audio.chapterIndex ? 'text-[#0B0B0E]/75' : 'text-[#C65D3B]'
                               }`}
                             >
                               Uploaded Audio

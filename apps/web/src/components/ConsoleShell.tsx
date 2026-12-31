@@ -316,7 +316,7 @@ export function ConsoleShell({
                       className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center ${
                         active
                           ? 'bg-[#111111] text-white dark:bg-black dark:text-white'
-                          : 'bg-[#FDF1EB] text-[#111111] border border-[#F4B49C]/60 dark:bg-white/18 dark:text-white dark:border-transparent'
+                          : 'bg-[#F9EAE4] text-[#111111] border border-[#C65D3B]/60 dark:bg-white/18 dark:text-white dark:border-transparent'
                       }`}
                     >
                       {badgeTotal}
@@ -336,14 +336,14 @@ export function ConsoleShell({
                     active && !isOpen
                       ? 'console-rail-active font-semibold'
                       : active
-                        ? 'bg-[#FDF1EB] text-[#111111] dark:bg-white/14 dark:text-white font-semibold'
+                        ? 'bg-[#F9EAE4] text-[#111111] dark:bg-white/14 dark:text-white font-semibold'
                         : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="h-[17px] w-[17px] shrink-0" />
                   <span className="truncate flex-1 text-left">{item.label}</span>
                   {badgeTotal > 0 && (
-                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FDF1EB] text-[#111111] border border-[#F4B49C]/60 dark:bg-white/18 dark:text-white dark:border-transparent text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F9EAE4] text-[#111111] border border-[#C65D3B]/60 dark:bg-white/18 dark:text-white dark:border-transparent text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
                       {badgeTotal}
                     </span>
                   )}
@@ -379,7 +379,7 @@ export function ConsoleShell({
                               className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
                                 subActive
                                   ? 'bg-[#111111] text-white'
-                                  : 'bg-[#FDF1EB] text-[#111111] dark:bg-white/18 dark:text-white'
+                                  : 'bg-[#F9EAE4] text-[#111111] dark:bg-white/18 dark:text-white'
                               }`}
                             >
                               {sub.badge}
@@ -417,7 +417,7 @@ export function ConsoleShell({
                   </span>
                   <span className="truncate flex-1 text-left">{fav.label}</span>
                   {fav.starred !== false && (
-                    <Star className="h-3 w-3 shrink-0 text-[#D88B6D] fill-[#F4B49C] dark:text-white/45 dark:fill-white/45" />
+                    <Star className="h-3 w-3 shrink-0 text-[#A84A2C] fill-[#C65D3B] dark:text-white/45 dark:fill-white/45" />
                   )}
                 </button>
               ))}
@@ -489,7 +489,7 @@ export function ConsoleShell({
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {badgeTotal > 0 && !active && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F4B49C] ring-2 ring-white dark:ring-black" />
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#C65D3B] ring-2 ring-white dark:ring-black" />
                 )}
               </button>
 
@@ -518,7 +518,7 @@ export function ConsoleShell({
                         }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
                           subActive
-                            ? 'bg-[#F4B49C] text-[#111111] font-semibold'
+                            ? 'bg-[#C65D3B] text-white font-semibold'
                             : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/80 dark:hover:text-white dark:hover:bg-white/10'
                         }`}
                       >
@@ -529,7 +529,7 @@ export function ConsoleShell({
                             className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
                               subActive
                                 ? 'bg-[#111111] text-white'
-                                : 'bg-[#FDF1EB] text-[#111111] dark:bg-white/18 dark:text-white'
+                                : 'bg-[#F9EAE4] text-[#111111] dark:bg-white/18 dark:text-white'
                             }`}
                           >
                             {sub.badge}
@@ -665,14 +665,14 @@ export function ConsoleShell({
                 type="button"
                 onClick={openNotificationDrawer}
                 className={`relative h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#111111] dark:text-white cursor-pointer ${
-                  bellPop ? 'aqili-bell-pop border-[#F4B49C] dark:border-[#F4B49C]' : ''
+                  bellPop ? 'aqili-bell-pop border-[#C65D3B] dark:border-[#C65D3B]' : ''
                 }`}
                 aria-label="Open notifications drawer"
                 title="Notifications"
               >
                 <Bell className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
                 {totalBellBadge > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F4B49C] text-[#111111] border border-white dark:border-black text-[10px] font-bold font-mono-num inline-flex items-center justify-center shadow-sm">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C65D3B] text-white border border-white dark:border-black text-[10px] font-bold font-mono-num inline-flex items-center justify-center shadow-sm">
                     {totalBellBadge > 9 ? '9+' : totalBellBadge}
                   </span>
                 )}
@@ -752,7 +752,7 @@ export function ConsoleShell({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="w-full h-10 pl-10 pr-9 rounded-full border border-[#D8D6CF] dark:border-white/20 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#F4B49C] dark:focus:border-[#F4B49C]"
+                className="w-full h-10 pl-10 pr-9 rounded-full border border-[#D8D6CF] dark:border-white/20 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
               />
               {searchValue && (
                 <button
@@ -866,7 +866,7 @@ export function ConsoleShell({
                 }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
               >
-                <BookOpen className="h-4 w-4 text-[#D88B6D] dark:text-[#F4B49C]" />
+                <BookOpen className="h-4 w-4 text-[#A84A2C] dark:text-[#C65D3B]" />
                 <span>Reader Portal</span>
               </button>
               {isWriter ? (
@@ -878,7 +878,7 @@ export function ConsoleShell({
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
                 >
-                  <PenTool className="h-4 w-4 text-[#D88B6D] dark:text-[#F4B49C]" />
+                  <PenTool className="h-4 w-4 text-[#A84A2C] dark:text-[#C65D3B]" />
                   <span>Writer Studio</span>
                 </button>
               ) : (
@@ -886,13 +886,13 @@ export function ConsoleShell({
                   type="button"
                   disabled={activatingWriter}
                   onClick={() => void handleBecomeWriter()}
-                  className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-[#F4B49C] bg-[#FDF1EB] dark:bg-[#F4B49C]/12 dark:border-[#F4B49C]/45 text-left text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-[#C65D3B] bg-[#F9EAE4] dark:bg-[#C65D3B]/12 dark:border-[#C65D3B]/45 text-left text-[13px] font-semibold cursor-pointer disabled:opacity-60"
                 >
                   <span className="inline-flex items-center gap-3">
-                    <PenTool className="h-4 w-4 text-[#111111] dark:text-[#F4B49C]" />
+                    <PenTool className="h-4 w-4 text-[#111111] dark:text-[#C65D3B]" />
                     <span>{activatingWriter ? 'Activating...' : 'Become a Writer'}</span>
                   </span>
-                  <span className="text-[11px] font-bold text-[#111111] dark:text-[#F4B49C]">Toggle</span>
+                  <span className="text-[11px] font-bold text-[#111111] dark:text-[#C65D3B]">Toggle</span>
                 </button>
               )}
               {isAdmin && (
@@ -904,7 +904,7 @@ export function ConsoleShell({
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-[#E2E1DC] dark:border-white/14 hover:bg-black/5 dark:hover:bg-white/10 text-left text-[13px] font-semibold cursor-pointer"
                 >
-                  <ShieldCheck className="h-4 w-4 text-[#D88B6D] dark:text-[#F4B49C]" />
+                  <ShieldCheck className="h-4 w-4 text-[#A84A2C] dark:text-[#C65D3B]" />
                   <span>Admin Console</span>
                 </button>
               )}
@@ -980,17 +980,17 @@ export function ConsoleShell({
                 setNotifDrawerOpen(false);
                 navigate(notificationTo);
               }}
-              className="w-full rounded-2xl border border-[#F4B49C] bg-[#FDF1EB] dark:bg-[#F4B49C]/12 dark:border-[#F4B49C]/45 p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-95"
+              className="w-full rounded-2xl border border-[#C65D3B] bg-[#F9EAE4] dark:bg-[#C65D3B]/12 dark:border-[#C65D3B]/45 p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-95"
             >
               <div className="min-w-0">
-                <div className="text-[12px] font-bold text-[#111111] dark:text-[#F4B49C]">
+                <div className="text-[12px] font-bold text-[#111111] dark:text-[#C65D3B]">
                   Pending Queue Items
                 </div>
                 <div className="text-[12px] text-[#525252] dark:text-[#D4D4D4] mt-0.5">
                   {notificationCount} item{notificationCount === 1 ? '' : 's'} waiting for admin review
                 </div>
               </div>
-              <span className="h-8 px-3 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[11px] font-bold inline-flex items-center shrink-0">
+              <span className="h-8 px-3 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[11px] font-bold inline-flex items-center shrink-0">
                 Open Queue
               </span>
             </button>
@@ -1037,7 +1037,7 @@ export function ConsoleShell({
                   ? 'text-[#15803D] dark:text-[#4ADE80]'
                   : isError
                     ? 'text-[#B91C1C] dark:text-[#F87171]'
-                    : 'text-[#D88B6D] dark:text-[#F4B49C]';
+                    : 'text-[#A84A2C] dark:text-[#C65D3B]';
                 const content = (
                   <div className="flex items-start gap-3">
                     <span className={`mt-0.5 shrink-0 ${iconCls}`}>
@@ -1055,7 +1055,7 @@ export function ConsoleShell({
                           {alert.message}
                         </p>
                         {!alert.read && (
-                          <span className="h-2 w-2 rounded-full bg-[#F4B49C] shrink-0 mt-1" />
+                          <span className="h-2 w-2 rounded-full bg-[#C65D3B] shrink-0 mt-1" />
                         )}
                       </div>
                       <div className="flex items-center justify-between gap-2 mt-1.5">
@@ -1063,7 +1063,7 @@ export function ConsoleShell({
                           {new Date(alert.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                         {alert.targetPath && (
-                          <span className="text-[10.5px] font-bold text-[#111111] dark:text-[#F4B49C]">
+                          <span className="text-[10.5px] font-bold text-[#111111] dark:text-[#C65D3B]">
                             View →
                           </span>
                         )}
@@ -1121,7 +1121,7 @@ export function ConsolePillBarChart({
             <div className="w-full flex items-end justify-center" style={{ height }}>
               <div
                 title={`${item.label}: ${item.value}`}
-                className="w-4 sm:w-5 rounded-full transition-all duration-300 bg-[#F4B49C] dark:bg-[#F4B49C]"
+                className="w-4 sm:w-5 rounded-full transition-all duration-300 bg-[#C65D3B] dark:bg-[#C65D3B]"
                 style={{
                   height: `${pct}%`,
                   opacity: idx === data.length - 1 ? 1 : 0.65,
@@ -1226,8 +1226,8 @@ export function ConsoleAvatarStrip({
   onClick?: () => void;
   ariaLabel?: string;
 }) {
-  const lightBgs = ['#111111', '#E79E82', '#262626', '#F4B49C', '#404040', '#D9957A', '#171717'];
-  const darkBgs = ['#262626', '#F4B49C', '#404040', '#E79E82', '#525252', '#171717', '#333333'];
+  const lightBgs = ['#111111', '#B35032', '#262626', '#C65D3B', '#404040', '#A84A2C', '#171717'];
+  const darkBgs = ['#262626', '#C65D3B', '#404040', '#B35032', '#525252', '#171717', '#333333'];
   const { theme } = useAqili();
 
   return (
@@ -1351,7 +1351,7 @@ export function ConsoleDrawer({
         <div className="p-4 sm:p-6 border-b border-[#E2E1DC] dark:border-white/12 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             {eyebrow && (
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#D88B6D] dark:text-[#F4B49C] mb-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#A84A2C] dark:text-[#C65D3B] mb-1">
                 {eyebrow}
               </div>
             )}
@@ -1420,7 +1420,7 @@ export function ConsoleModal({
         <div className="flex items-start justify-between gap-3 border-b border-[#E2E1DC] dark:border-white/12 pb-3.5">
           <div className="min-w-0">
             {eyebrow && (
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#D88B6D] dark:text-[#F4B49C] mb-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#A84A2C] dark:text-[#C65D3B] mb-1">
                 {eyebrow}
               </div>
             )}
@@ -1508,8 +1508,8 @@ export function FolderCard({
                 style={{
                   backgroundColor:
                     theme === 'dark'
-                      ? ['#262626', '#F4B49C', '#404040', '#D9957A'][i % 4]
-                      : ['#111111', '#E79E82', '#3F3F46', '#F4B49C'][i % 4],
+                      ? ['#262626', '#C65D3B', '#404040', '#A84A2C'][i % 4]
+                      : ['#111111', '#B35032', '#3F3F46', '#C65D3B'][i % 4],
                   color: i % 2 === 1 ? '#111111' : '#FFFFFF',
                 }}
               >
@@ -1575,7 +1575,7 @@ export function LayeredShowcaseCard({
         style={{
           backgroundImage: bannerImage
             ? `url(${bannerImage})`
-            : bannerStyle || 'linear-gradient(135deg, #F4B49C 0%, #E79E82 100%)',
+            : bannerStyle || 'linear-gradient(135deg, #C65D3B 0%, #B35032 100%)',
         }}
       >
         <div className="absolute inset-0 bg-black/15 dark:bg-black/45" />

@@ -35,7 +35,7 @@ export function PricingPage() {
   return (
     <div className="mx-auto max-w-[1200px] px-6 md:px-12 py-16">
       <div className="max-w-2xl pb-12 border-b border-[#E2E2E6] dark:border-[#242428]">
-        <p className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] mb-2">
+        <p className="text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B] mb-2">
           Writer Packages
         </p>
         <h1 className="text-[36px] md:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.08]" style={{ textWrap: 'balance' }}>
@@ -55,7 +55,7 @@ export function PricingPage() {
               key={pkg.id}
               className={`p-8 md:p-10 flex flex-col justify-between border ${
                 isPremium
-                  ? 'bg-[#141416] text-white border-[#141416] dark:bg-[#1B1B20] dark:border-[#F4B49C]/40'
+                  ? 'bg-[#141416] text-white border-[#141416] dark:bg-[#1B1B20] dark:border-[#C65D3B]/40'
                   : 'bg-white dark:bg-[#19191D] border-[#E2E2E6] dark:border-[#27272C]'
               }`}
             >
@@ -63,7 +63,7 @@ export function PricingPage() {
                 <div className="flex items-center justify-between">
                   <h2 className="text-[22px] font-bold">{pkg.name}</h2>
                   {isPremium && (
-                    <span className="text-[11px] font-semibold text-[#F4B49C]">Featured Eligible</span>
+                    <span className="text-[11px] font-semibold text-[#C65D3B]">Featured Eligible</span>
                   )}
                 </div>
                 <p className={`mt-2 text-[14px] ${isPremium ? 'text-[#B5B1AA]' : 'text-[#626268] dark:text-[#96928C]'}`}>
@@ -82,7 +82,7 @@ export function PricingPage() {
                 <ul className="mt-7 space-y-3.5 text-[14px]">
                   {pkg.features.map((feat) => (
                     <li key={feat} className="flex items-start gap-3">
-                      <Check className={`h-4 w-4 shrink-0 mt-0.5 ${isPremium ? 'text-[#F4B49C]' : 'text-[#CF432E] dark:text-[#F4B49C]'}`} />
+                      <Check className={`h-4 w-4 shrink-0 mt-0.5 ${isPremium ? 'text-[#C65D3B]' : 'text-[#C65D3B] dark:text-[#C65D3B]'}`} />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -94,8 +94,8 @@ export function PricingPage() {
                 onClick={() => void handleSelectPackage(pkg.code)}
                 className={`mt-10 h-12 w-full text-[13px] font-semibold transition-colors cursor-pointer ${
                   isPremium
-                    ? 'bg-[#F4B49C] text-[#111111] hover:bg-[#F7C5B2]'
-                    : 'bg-[#141414] text-white hover:bg-[#CF432E] dark:bg-white dark:text-[#111111]'
+                    ? 'bg-[#C65D3B] text-white hover:bg-[#D86E4A]'
+                    : 'bg-[#141414] text-white hover:bg-[#C65D3B] dark:bg-white dark:text-[#111111]'
                 }`}
               >
                 {isWriter ? `Switch to ${pkg.name}` : `Start ${pkg.trialDays}-day free trial`}

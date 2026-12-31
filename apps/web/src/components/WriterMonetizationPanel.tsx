@@ -6,7 +6,7 @@ import { useAqili } from '../context/AqiliContext.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white dark:bg-[#000000] border border-[#E0E2EA] dark:border-[#262626] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white dark:bg-[#000000] border border-[#E0E2EA] dark:border-[#262626] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]';
 
 export function WriterMonetizationPanel() {
   const { toast } = useAqili();
@@ -121,7 +121,7 @@ export function WriterMonetizationPanel() {
       {app && (
         <div className="rounded-2xl card-tint-peach p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+            <div className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.1em] text-[#C65D3B] dark:text-[#C65D3B]">
               <BadgeCheck className="h-4 w-4" />
               <span>Status: {app.status.replace('_', ' ')}</span>
             </div>
@@ -129,14 +129,14 @@ export function WriterMonetizationPanel() {
               Compliance score: <strong className="font-mono-num">{app.complianceScore}%</strong> · ID ••••{app.governmentIdLast4} · Tax ••••{app.taxIdLast4} · Payout {app.payoutAccountMasked}
             </p>
             {app.reviewNote && (
-              <p className="text-[12.5px] text-[#CF432E] dark:text-[#F4B49C]">
+              <p className="text-[12.5px] text-[#C65D3B] dark:text-[#C65D3B]">
                 Admin note: {app.reviewNote}
               </p>
             )}
           </div>
           <div className="w-40 h-2.5 rounded-full bg-black/10 dark:bg-[#262626] overflow-hidden">
             <div
-              className="h-full bg-[#CF432E] dark:bg-[#F4B49C] transition-all"
+              className="h-full bg-[#C65D3B] dark:bg-[#C65D3B] transition-all"
               style={{ width: `${app.complianceScore}%` }}
             />
           </div>
@@ -217,7 +217,7 @@ export function WriterMonetizationPanel() {
               required
               checked={humanAuthoredDeclaration}
               onChange={(e) => setHumanAuthoredDeclaration(e.target.checked)}
-              className="mt-1 accent-[#CF432E] dark:accent-[#F4B49C]"
+              className="mt-1 accent-[#C65D3B] dark:accent-[#C65D3B]"
             />
             <span className="text-[13px] text-[#3D3D44] dark:text-[#FFFFFF]">
               I declare that all ebooks and audiobook recordings I publish on AQILI are <strong>100% human-created</strong> with zero AI-generated text or synthetic voice cloning.
@@ -229,7 +229,7 @@ export function WriterMonetizationPanel() {
               required
               checked={copyrightOwnershipDeclaration}
               onChange={(e) => setCopyrightOwnershipDeclaration(e.target.checked)}
-              className="mt-1 accent-[#CF432E] dark:accent-[#F4B49C]"
+              className="mt-1 accent-[#C65D3B] dark:accent-[#C65D3B]"
             />
             <span className="text-[13px] text-[#3D3D44] dark:text-[#FFFFFF]">
               I confirm that I hold lawful copyright or written distribution rights to all works submitted for monetization and payouts.
@@ -240,7 +240,7 @@ export function WriterMonetizationPanel() {
         <button
           type="submit"
           disabled={saving}
-          className="h-11 px-6 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#000000] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50"
+          className="h-11 px-6 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white dark:hover:bg-[#D86E4A] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50"
         >
           {saving ? 'Submitting...' : app ? 'Resubmit Verification Dossier' : 'Submit Verification Dossier'}
         </button>

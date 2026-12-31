@@ -61,7 +61,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             onClick={() => navigate('/login')}
             className={`text-[14px] font-bold pb-1 cursor-pointer ${
               mode === 'login'
-                ? 'text-[#141414] dark:text-[#FFFFFF] border-b-2 border-[#CF432E] dark:border-[#F4B49C]'
+                ? 'text-[#141414] dark:text-[#FFFFFF] border-b-2 border-[#C65D3B] dark:border-[#C65D3B]'
                 : 'text-[#787880]'
             }`}
           >
@@ -72,7 +72,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             onClick={() => navigate('/register')}
             className={`text-[14px] font-bold pb-1 cursor-pointer ${
               mode === 'register'
-                ? 'text-[#141414] dark:text-[#FFFFFF] border-b-2 border-[#CF432E] dark:border-[#F4B49C]'
+                ? 'text-[#141414] dark:text-[#FFFFFF] border-b-2 border-[#C65D3B] dark:border-[#C65D3B]'
                 : 'text-[#787880]'
             }`}
           >
@@ -90,7 +90,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Samuel Mwangi"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
               />
             </div>
           )}
@@ -104,7 +104,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@domain.com"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
             />
           </div>
 
@@ -126,7 +126,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 type="checkbox"
                 checked={activateWriter}
                 onChange={(e) => setActivateWriter(e.target.checked)}
-                className="mt-1 accent-[#CF432E] dark:accent-[#F4B49C]"
+                className="mt-1 accent-[#C65D3B] dark:accent-[#C65D3B]"
               />
               <span className="text-[13px] text-[#52525B] dark:text-[#D4D4D4]">
                 Also activate my <strong>Writer Studio</strong> with a 14-day free trial (human-authored original works only).
@@ -143,7 +143,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full h-12 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#000000] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+            className="w-full h-12 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white dark:hover:bg-[#D86E4A] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create AQILI Account'}
           </button>
@@ -390,7 +390,7 @@ export function StaticInfoPage({
   return (
     <div className="mx-auto max-w-[900px] px-6 md:px-12 py-14 space-y-10">
       <div className="space-y-3 border-b border-[#E2E2E6] dark:border-[#262626] pb-8">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#CF432E] dark:text-[#F4B49C]">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C65D3B] dark:text-[#C65D3B]">
           AQILI Legal &amp; Trust Center · Effective December 2026
         </p>
         <h1 className="text-[34px] md:text-[42px] font-extrabold tracking-[-0.03em] leading-[1.08]">
@@ -410,7 +410,7 @@ export function StaticInfoPage({
                 onClick={() => navigate(tab.path)}
                 className={`px-3.5 h-8 rounded-full text-[12px] font-bold cursor-pointer ${
                   kind === tab.k
-                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#F4B49C] dark:text-[#000000]'
+                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#C65D3B] dark:text-white'
                     : 'bg-[#FFFFFF] dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] text-[#52525B] dark:text-[#E5E5E5]'
                 }`}
               >
@@ -440,7 +440,7 @@ export function StaticInfoPage({
               id={sec.id}
               className="rounded-[24px] bg-[#FFFFFF] dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-6 md:p-7 space-y-3 card-depth-shadow"
             >
-              <h2 className="text-[19px] font-extrabold text-[#141414] dark:text-[#F4B49C]">
+              <h2 className="text-[19px] font-extrabold text-[#141414] dark:text-[#C65D3B]">
                 {sec.heading}
               </h2>
               {sec.paragraphs.map((p, idx) => (
@@ -466,7 +466,7 @@ export function StaticInfoPage({
       {kind === 'copyright' && (
         <div className="space-y-5 pt-4">
           <div className="flex items-center gap-2 text-[20px] font-extrabold">
-            <ShieldAlert className="h-5 w-5 text-[#CF432E] dark:text-[#F4B49C]" />
+            <ShieldAlert className="h-5 w-5 text-[#C65D3B] dark:text-[#C65D3B]" />
             <h2>Submit a Copyright Claim or Suspected-AI Report</h2>
           </div>
           {sent ? (
@@ -546,7 +546,7 @@ export function StaticInfoPage({
               </div>
               <button
                 type="submit"
-                className="h-11 px-6 rounded-full bg-[#CF432E] dark:bg-[#F4B49C] text-[#FFFFFF] dark:text-[#000000] text-[13px] font-bold cursor-pointer"
+                className="h-11 px-6 rounded-full bg-[#C65D3B] dark:bg-[#C65D3B] text-[#FFFFFF] dark:text-white text-[13px] font-bold cursor-pointer"
               >
                 File Formal Report
               </button>
@@ -620,7 +620,7 @@ export function StaticInfoPage({
               </div>
               <button
                 type="submit"
-                className="h-11 px-6 rounded-full bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#000000] text-[13px] font-bold cursor-pointer"
+                className="h-11 px-6 rounded-full bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-bold cursor-pointer"
               >
                 Submit Request
               </button>

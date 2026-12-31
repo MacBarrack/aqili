@@ -55,7 +55,7 @@ export function MobilePreviewPage() {
       <div className="flex flex-col lg:flex-row items-start justify-between gap-12">
         {/* Editorial Description Column */}
         <div className="max-w-md space-y-6 lg:sticky lg:top-24">
-          <p className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+          <p className="text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B]">
             Connected Mobile Experience
           </p>
           <h1 className="text-[34px] md:text-[42px] font-extrabold tracking-[-0.03em] leading-[1.08]" style={{ textWrap: 'balance' }}>
@@ -74,7 +74,7 @@ export function MobilePreviewPage() {
               }}
               className={`px-4 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
                 appMode === 'reader'
-                  ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                  ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                   : 'text-[#626268] dark:text-[#A19D97]'
               }`}
             >
@@ -88,7 +88,7 @@ export function MobilePreviewPage() {
               }}
               className={`px-4 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
                 appMode === 'writer'
-                  ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                  ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                   : 'text-[#626268] dark:text-[#A19D97]'
               }`}
             >
@@ -105,7 +105,7 @@ export function MobilePreviewPage() {
           <button
             type="button"
             onClick={() => navigate(appMode === 'reader' ? '/reader' : '/writer')}
-            className="h-11 px-6 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[13px] font-semibold cursor-pointer"
+            className="h-11 px-6 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold cursor-pointer"
           >
             Open Web {appMode === 'reader' ? 'Reader Portal' : 'Writer Studio'}
           </button>
@@ -121,7 +121,7 @@ export function MobilePreviewPage() {
                 <span className="text-[12px] font-semibold tracking-wide text-white/85">
                   {appMode === 'reader' ? 'AQILI Reader' : 'AQILI Writer'}
                 </span>
-                <div className="h-8 w-8 rounded-full bg-[#F4B49C] text-[#111111] flex items-center justify-center text-[11px] font-bold">
+                <div className="h-8 w-8 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[11px] font-bold">
                   {user?.name ? user.name.slice(0, 2).toUpperCase() : 'AQ'}
                 </div>
               </div>
@@ -143,11 +143,11 @@ export function MobilePreviewPage() {
                         <BookCover pub={featured} aspect="square" showOverlayText />
                         <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between">
                           <div>
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4B49C]">Featured Title</div>
+                            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C65D3B]">Featured Title</div>
                             <div className="text-[18px] font-bold leading-tight">{featured.title}</div>
                             <div className="text-[12px] text-white/75">{featured.authorName}</div>
                           </div>
-                          <div className="h-11 w-11 rounded-full bg-[#F4B49C] text-[#111111] flex items-center justify-center shadow-lg">
+                          <div className="h-11 w-11 rounded-full bg-[#C65D3B] text-white flex items-center justify-center shadow-lg">
                             <Play className="h-4 w-4 fill-current ml-0.5" />
                           </div>
                         </div>
@@ -205,7 +205,7 @@ export function MobilePreviewPage() {
                           <div className="min-w-0 flex-1">
                             <div className="text-[12.5px] font-semibold truncate">{pub.title}</div>
                             <div className="text-[11px] text-white/55 truncate">{pub.authorName}</div>
-                            <div className="text-[10.5px] text-[#F4B49C] mt-0.5">{pub.category} · {pub.format}</div>
+                            <div className="text-[10.5px] text-[#C65D3B] mt-0.5">{pub.category} · {pub.format}</div>
                           </div>
                         </button>
                       ))}
@@ -238,7 +238,7 @@ export function MobilePreviewPage() {
                           <div className="min-w-0 flex-1">
                             <div className="text-[12.5px] font-semibold truncate">{pub.title}</div>
                             <div className="text-[11px] text-white/55 truncate">{pub.authorName}</div>
-                            <div className="text-[10px] text-[#F4B49C] mt-0.5">
+                            <div className="text-[10px] text-[#C65D3B] mt-0.5">
                               {readerLibraryPubs.length > 0 ? 'In your library' : 'Sample preview'}
                             </div>
                           </div>
@@ -248,7 +248,7 @@ export function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/reader')}
-                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-[#C65D3B] text-white text-[12px] font-bold cursor-pointer"
                     >
                       Open full Reader Portal
                     </button>
@@ -269,7 +269,7 @@ export function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => navigate(user ? '/reader/settings' : '/login')}
-                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-[#C65D3B] text-white text-[12px] font-bold cursor-pointer"
                     >
                       {user ? 'Manage Reader Account' : 'Sign in'}
                     </button>
@@ -279,7 +279,7 @@ export function MobilePreviewPage() {
                 {appMode === 'writer' && tab === 'home' && (
                   <>
                     <div>
-                      <p className="text-[12px] text-[#F4B49C]">Writer Studio</p>
+                      <p className="text-[12px] text-[#C65D3B]">Writer Studio</p>
                       <h2 className="text-[22px] font-bold tracking-tight">Catalog Performance</h2>
                     </div>
 
@@ -331,14 +331,14 @@ export function MobilePreviewPage() {
                             <div className="text-[12.5px] font-semibold truncate">{p.title}</div>
                             <div className="text-[10.5px] text-white/55">{p.category} · {p.format}</div>
                           </div>
-                          <span className="text-[10px] font-bold uppercase text-[#F4B49C]">{p.status}</span>
+                          <span className="text-[10px] font-bold uppercase text-[#C65D3B]">{p.status}</span>
                         </div>
                       ))}
                     </div>
                     <button
                       type="button"
                       onClick={() => navigate('/writer/books')}
-                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-[#C65D3B] text-white text-[12px] font-bold cursor-pointer"
                     >
                       Open Writer Books
                     </button>
@@ -368,7 +368,7 @@ export function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/writer/analytics')}
-                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-[#C65D3B] text-white text-[12px] font-bold cursor-pointer"
                     >
                       View Full Analytics
                     </button>
@@ -389,7 +389,7 @@ export function MobilePreviewPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/writer/earnings')}
-                      className="w-full h-10 rounded-xl bg-[#F4B49C] text-[#111111] text-[12px] font-bold cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-[#C65D3B] text-white text-[12px] font-bold cursor-pointer"
                     >
                       Open Earnings & Payouts
                     </button>
@@ -409,7 +409,7 @@ export function MobilePreviewPage() {
                       <div className="text-[10px] text-white/60 truncate">{audio.publication.authorName}</div>
                     </div>
                   </button>
-                  <button type="button" onClick={toggleAudioPlay} className="h-8 w-8 rounded-full bg-[#F4B49C] text-[#111111] flex items-center justify-center shrink-0 cursor-pointer">
+                  <button type="button" onClick={toggleAudioPlay} className="h-8 w-8 rounded-full bg-[#C65D3B] text-white flex items-center justify-center shrink-0 cursor-pointer">
                     {audio.isPlaying ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current ml-0.5" />}
                   </button>
                 </div>
@@ -439,7 +439,7 @@ export function MobilePreviewPage() {
                       type="button"
                       onClick={() => setTab(item.id)}
                       className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] cursor-pointer ${
-                        active ? 'text-[#F4B49C]' : 'text-white/55'
+                        active ? 'text-[#C65D3B]' : 'text-white/55'
                       }`}
                     >
                       <Icon className="h-4 w-4" />

@@ -65,34 +65,34 @@ export function BadgeEmblem({ badge, size = 76 }: { badge: BadgeItem; size?: num
       ? {
           outer: '#111111',
           outerDark: '#FFFFFF',
-          ring: '#F4B49C',
-          innerBg: '#FDF1EB',
+          ring: '#C65D3B',
+          innerBg: '#F9EAE4',
           accent: '#111111',
           ribbon: '#15803D',
         }
       : badge.tier === 'gold'
         ? {
-            outer: '#F4B49C',
-            outerDark: '#F4B49C',
+            outer: '#C65D3B',
+            outerDark: '#C65D3B',
             ring: '#111111',
             innerBg: '#111111',
-            accent: '#F4B49C',
+            accent: '#C65D3B',
             ribbon: '#15803D',
           }
         : badge.tier === 'silver'
           ? {
               outer: '#111111',
-              outerDark: '#F4B49C',
+              outerDark: '#C65D3B',
               ring: '#16A34A',
               innerBg: '#FFFFFF',
               accent: '#111111',
-              ribbon: '#F4B49C',
+              ribbon: '#C65D3B',
             }
           : {
-              outer: '#F4B49C',
-              outerDark: '#E79E82',
+              outer: '#C65D3B',
+              outerDark: '#B35032',
               ring: '#FFFFFF',
-              innerBg: '#FDF1EB',
+              innerBg: '#F9EAE4',
               accent: '#111111',
               ribbon: '#111111',
             };
@@ -238,8 +238,8 @@ export function StreakMiniWidget({
   return (
     <div className="console-card rounded-[24px] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="flex items-center gap-4 min-w-0">
-        <div className="h-12 w-12 rounded-2xl bg-[#FDF1EB] dark:bg-[#F4B49C]/15 border border-[#F4B49C]/60 flex items-center justify-center shrink-0">
-          <Flame className="h-6 w-6 text-[#D88B6D] dark:text-[#F4B49C]" />
+        <div className="h-12 w-12 rounded-2xl bg-[#F9EAE4] dark:bg-[#C65D3B]/15 border border-[#C65D3B]/60 flex items-center justify-center shrink-0">
+          <Flame className="h-6 w-6 text-[#A84A2C] dark:text-[#C65D3B]" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -264,7 +264,7 @@ export function StreakMiniWidget({
                   day.active
                     ? 'bg-[#16A34A] dark:bg-[#4ADE80]'
                     : day.isToday
-                      ? 'border border-[#D88B6D] bg-[#FDF1EB] dark:bg-transparent'
+                      ? 'border border-[#A84A2C] bg-[#F9EAE4] dark:bg-transparent'
                       : 'bg-[#ECEAE4] dark:bg-white/10'
                 }`}
               />
@@ -297,7 +297,7 @@ export function StreakMiniWidget({
           className={`h-9 px-4 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-default whitespace-nowrap shrink-0 ${
             profile.checkedInToday
               ? 'bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/40 dark:bg-[#071A0E] dark:text-[#4ADE80]'
-              : 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black hover:opacity-90'
+              : 'bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white hover:opacity-90'
           }`}
         >
           {checkingIn ? (
@@ -436,7 +436,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-semibold text-[#D88B6D] dark:text-[#F4B49C]">
+          <p className="text-[12px] font-semibold text-[#A84A2C] dark:text-[#C65D3B]">
             Progress & Recognition
           </p>
           <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight leading-tight mt-0.5">
@@ -454,7 +454,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
           className={`h-11 px-6 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-default shrink-0 ${
             profile.checkedInToday
               ? 'bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/40 dark:bg-[#071A0E] dark:text-[#4ADE80]'
-              : 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black hover:opacity-90'
+              : 'bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white hover:opacity-90'
           }`}
         >
           {checkingIn ? (
@@ -521,7 +521,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
             <div className="flex items-center gap-2 text-[11px] text-[#6E6C66] dark:text-[#A3A3A3]">
               <span>Less</span>
               <span className="h-3 w-3 rounded-[3px] bg-[#ECEAE4] dark:bg-white/10" />
-              <span className="h-3 w-3 rounded-[3px] bg-[#F4B49C]" />
+              <span className="h-3 w-3 rounded-[3px] bg-[#C65D3B]" />
               <span className="h-3 w-3 rounded-[3px] bg-[#16A34A]/65" />
               <span className="h-3 w-3 rounded-[3px] bg-[#15803D]" />
               <span>More</span>
@@ -535,13 +535,13 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
                   {week.map((day) => {
                     const cellClass = !day.active
                       ? day.isToday
-                        ? 'bg-[#FDF1EB] border border-[#D88B6D] dark:bg-white/5 dark:border-[#F4B49C]'
+                        ? 'bg-[#F9EAE4] border border-[#A84A2C] dark:bg-white/5 dark:border-[#C65D3B]'
                         : 'bg-[#ECEAE4] dark:bg-white/8'
                       : day.count >= 4
                         ? 'bg-[#15803D] dark:bg-[#22C55E]'
                         : day.count >= 2
                           ? 'bg-[#16A34A]/70 dark:bg-[#4ADE80]/80'
-                          : 'bg-[#F4B49C] dark:bg-[#F4B49C]';
+                          : 'bg-[#C65D3B] dark:bg-[#C65D3B]';
                     return (
                       <button
                         key={day.date}
@@ -576,7 +576,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
       <section className="console-card rounded-[26px] p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
-            <Target className="h-5 w-5 text-[#D88B6D] dark:text-[#F4B49C]" />
+            <Target className="h-5 w-5 text-[#A84A2C] dark:text-[#C65D3B]" />
             <div>
               <h2 className="text-[17px] font-bold">Active Missions</h2>
               <p className="text-[12px] text-[#6E6C66] dark:text-[#A3A3A3]">
@@ -606,7 +606,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
                     <div className="flex-1 h-2 rounded-full bg-[#ECEAE4] dark:bg-white/10 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          mission.completed ? 'bg-[#16A34A] dark:bg-[#4ADE80]' : 'bg-[#F4B49C]'
+                          mission.completed ? 'bg-[#16A34A] dark:bg-[#4ADE80]' : 'bg-[#C65D3B]'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -660,7 +660,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
               onClick={() => setBadgeTrack('reader')}
               className={`h-8 px-4 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
                 badgeTrack === 'reader'
-                  ? 'bg-white text-[#111111] shadow-sm dark:bg-[#F4B49C] dark:text-black'
+                  ? 'bg-white text-[#111111] shadow-sm dark:bg-[#C65D3B] dark:text-white'
                   : 'text-[#55534E] dark:text-white/70'
               }`}
             >
@@ -671,7 +671,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
               onClick={() => setBadgeTrack('writer')}
               className={`h-8 px-4 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
                 badgeTrack === 'writer'
-                  ? 'bg-white text-[#111111] shadow-sm dark:bg-[#F4B49C] dark:text-black'
+                  ? 'bg-white text-[#111111] shadow-sm dark:bg-[#C65D3B] dark:text-white'
                   : 'text-[#55534E] dark:text-white/70'
               }`}
             >
@@ -706,7 +706,7 @@ export function GamificationPanel({ defaultTrack = 'reader' }: { defaultTrack?: 
                   <div className="flex items-center gap-2 pt-1">
                     <div className="flex-1 h-1.5 rounded-full bg-[#ECEAE4] dark:bg-white/10 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${badge.unlocked ? 'bg-[#16A34A] dark:bg-[#4ADE80]' : 'bg-[#F4B49C]'}`}
+                        className={`h-full rounded-full ${badge.unlocked ? 'bg-[#16A34A] dark:bg-[#4ADE80]' : 'bg-[#C65D3B]'}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>

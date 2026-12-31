@@ -24,7 +24,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#F2F2F4] text-[#141414] dark:bg-[#111111] dark:text-[#F5F3F0] antialiased selection:bg-[#F4B49C]/40 selection:text-[#111111]">
+      <body className="bg-[#F2F2F4] text-[#141414] dark:bg-[#111111] dark:text-[#F5F3F0] antialiased selection:bg-[#C65D3B]/40 selection:text-[#111111]">
         {children}
       </body>
     </html>

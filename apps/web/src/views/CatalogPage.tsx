@@ -100,7 +100,7 @@ export function CatalogPage({ mode }: CatalogPageProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by title, author, genre..."
-            className="w-full h-11 pl-10 pr-4 bg-white dark:bg-[#19191D] border border-[#DFDFE4] dark:border-[#2B2B30] text-[13px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
+            className="w-full h-11 pl-10 pr-4 bg-white dark:bg-[#19191D] border border-[#DFDFE4] dark:border-[#2B2B30] text-[13px] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
           />
         </div>
       </div>
@@ -113,7 +113,7 @@ export function CatalogPage({ mode }: CatalogPageProps) {
             onClick={() => setCategory('all')}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               category === 'all'
-                ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                 : 'bg-[#E8E8EC] text-[#45454C] hover:bg-[#DDDDE3] dark:bg-[#1F1F24] dark:text-[#B5B1AA]'
             }`}
           >
@@ -126,7 +126,7 @@ export function CatalogPage({ mode }: CatalogPageProps) {
               onClick={() => setCategory(cat.slug)}
               className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 category === cat.slug
-                  ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                  ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                   : 'bg-[#E8E8EC] text-[#45454C] hover:bg-[#DDDDE3] dark:bg-[#1F1F24] dark:text-[#B5B1AA]'
               }`}
             >
@@ -190,7 +190,7 @@ export function CatalogPage({ mode }: CatalogPageProps) {
               setCategory('all');
               setFormatFilter('all');
             }}
-            className="mt-5 h-10 px-5 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[12px] font-semibold cursor-pointer"
+            className="mt-5 h-10 px-5 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold cursor-pointer"
           >
             Reset filters
           </button>

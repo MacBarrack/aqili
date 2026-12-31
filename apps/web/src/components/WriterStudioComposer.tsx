@@ -166,7 +166,7 @@ function WaveformBars({
           <span
             key={i}
             className={`flex-1 rounded-full transition-colors ${
-              active ? 'bg-[#D88B6D] dark:bg-[#F4B49C]' : 'bg-[#D8D5CF] dark:bg-white/20'
+              active ? 'bg-[#A84A2C] dark:bg-[#C65D3B]' : 'bg-[#D8D5CF] dark:bg-white/20'
             }`}
             style={{ height: `${Math.max(16, Math.round(peak * 100))}%` }}
           />
@@ -473,7 +473,7 @@ export function WriterStudioComposer({
       {/* Studio Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-[12px] font-semibold text-[#D88B6D] dark:text-[#F4B49C]">
+          <p className="text-[12px] font-semibold text-[#A84A2C] dark:text-[#C65D3B]">
             Modern Publishing Desk
           </p>
           <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight leading-tight mt-0.5">
@@ -497,7 +497,7 @@ export function WriterStudioComposer({
             type="button"
             disabled={submitting !== null}
             onClick={() => void handleSubmit('pending_review')}
-            className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold inline-flex items-center gap-1.5 hover:opacity-90 cursor-pointer disabled:opacity-50"
+            className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 hover:opacity-90 cursor-pointer disabled:opacity-50"
           >
             {submitting === 'pending_review' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
             Submit for Review
@@ -521,12 +521,12 @@ export function WriterStudioComposer({
               onClick={() => setFormat(item.id)}
               className={`rounded-[22px] p-4 border text-left flex items-center gap-3.5 transition-all cursor-pointer ${
                 active
-                  ? 'bg-[#FDF1EB] border-[#F4B49C] text-[#111111] dark:bg-[#F4B49C]/15 dark:border-[#F4B49C] dark:text-white'
-                  : 'console-card hover:border-[#D88B6D]/50'
+                  ? 'bg-[#F9EAE4] border-[#C65D3B] text-[#111111] dark:bg-[#C65D3B]/15 dark:border-[#C65D3B] dark:text-white'
+                  : 'console-card hover:border-[#A84A2C]/50'
               }`}
             >
               <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
-                active ? 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black' : 'bg-[#F4F2EE] dark:bg-white/10'
+                active ? 'bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white' : 'bg-[#F4F2EE] dark:bg-white/10'
               }`}>
                 <Icon className="h-5 w-5" />
               </span>
@@ -560,7 +560,7 @@ export function WriterStudioComposer({
             } ${
               coverUrl
                 ? 'border-transparent'
-                : 'border-[#DFDDD7] dark:border-white/20 bg-[#FAF9F7] dark:bg-white/[0.03] hover:border-[#F4B49C]'
+                : 'border-[#DFDDD7] dark:border-white/20 bg-[#FAF9F7] dark:bg-white/[0.03] hover:border-[#C65D3B]'
             }`}
           >
             {coverUrl ? (
@@ -578,10 +578,10 @@ export function WriterStudioComposer({
             ) : (
               <div className="p-6 space-y-2.5">
                 {uploadingCover ? (
-                  <Loader2 className="h-8 w-8 mx-auto animate-spin text-[#D88B6D]" />
+                  <Loader2 className="h-8 w-8 mx-auto animate-spin text-[#A84A2C]" />
                 ) : (
-                  <div className="h-12 w-12 mx-auto rounded-2xl bg-[#FDF1EB] dark:bg-[#F4B49C]/15 flex items-center justify-center">
-                    <ImagePlus className="h-6 w-6 text-[#D88B6D] dark:text-[#F4B49C]" />
+                  <div className="h-12 w-12 mx-auto rounded-2xl bg-[#F9EAE4] dark:bg-[#C65D3B]/15 flex items-center justify-center">
+                    <ImagePlus className="h-6 w-6 text-[#A84A2C] dark:text-[#C65D3B]" />
                   </div>
                 )}
                 <div className="text-[13.5px] font-bold">
@@ -631,7 +631,7 @@ export function WriterStudioComposer({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={format === 'audiobook' ? 'e.g. Echoes of Savannah (Audio Edition)' : 'e.g. Letters from the Quiet Coast'}
-                className="w-full h-11 px-4 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[14px] font-medium focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]"
+                className="w-full h-11 px-4 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[14px] font-medium focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]"
               />
             </div>
 
@@ -642,7 +642,7 @@ export function WriterStudioComposer({
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="A compelling one-line hook for readers & listeners"
-                className="w-full h-10 px-4 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]"
+                className="w-full h-10 px-4 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]"
               />
             </div>
 
@@ -661,7 +661,7 @@ export function WriterStudioComposer({
                 type="text"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]"
+                className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]"
               />
             </div>
 
@@ -672,7 +672,7 @@ export function WriterStudioComposer({
                   type="text"
                   value={narratorName}
                   onChange={(e) => setNarratorName(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]"
                 />
               </div>
             )}
@@ -696,7 +696,7 @@ export function WriterStudioComposer({
                     step="0.50"
                     value={priceUsd}
                     onChange={(e) => setPriceUsd(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] font-mono-num focus:outline-none focus:border-[#D88B6D]"
+                    className="w-full h-10 px-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] font-mono-num focus:outline-none focus:border-[#A84A2C]"
                   />
                 </div>
               )}
@@ -709,7 +709,7 @@ export function WriterStudioComposer({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Tell readers what makes this book or audiobook unforgettable…"
-                className="w-full p-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]"
+                className="w-full p-3.5 rounded-xl bg-white dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]"
               />
             </div>
           </div>
@@ -718,8 +718,8 @@ export function WriterStudioComposer({
           {format !== 'audiobook' && (
             <div className="pt-2 border-t border-[#ECEAE4] dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="h-9 w-9 rounded-xl bg-[#FDF1EB] dark:bg-[#F4B49C]/15 flex items-center justify-center shrink-0">
-                  <FileText className="h-4.5 w-4.5 text-[#D88B6D] dark:text-[#F4B49C]" />
+                <span className="h-9 w-9 rounded-xl bg-[#F9EAE4] dark:bg-[#C65D3B]/15 flex items-center justify-center shrink-0">
+                  <FileText className="h-4.5 w-4.5 text-[#A84A2C] dark:text-[#C65D3B]" />
                 </span>
                 <div className="min-w-0">
                   <div className="text-[12.5px] font-bold truncate">
@@ -786,7 +786,7 @@ export function WriterStudioComposer({
               <button
                 type="button"
                 onClick={handleAddChapter}
-                className="h-7 px-2.5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                className="h-7 px-2.5 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="h-3 w-3" /> Add
               </button>
@@ -805,7 +805,7 @@ export function WriterStudioComposer({
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActiveChapterIdx(idx); }}
                     className={`rounded-2xl p-3 cursor-pointer transition-colors ${
                       isActive
-                        ? 'bg-[#FDF1EB] border border-[#F4B49C] text-[#111111] dark:bg-[#F4B49C]/15 dark:border-[#F4B49C] dark:text-white'
+                        ? 'bg-[#F9EAE4] border border-[#C65D3B] text-[#111111] dark:bg-[#C65D3B]/15 dark:border-[#C65D3B] dark:text-white'
                         : 'hover:bg-black/[0.04] dark:hover:bg-white/5 border border-transparent'
                     }`}
                   >
@@ -846,7 +846,7 @@ export function WriterStudioComposer({
                 value={activeChapter.title}
                 onChange={(e) => updateChapter(activeChapterIdx, { title: e.target.value })}
                 placeholder={format === 'audiobook' ? 'Track Title' : 'Chapter Title'}
-                className="flex-1 text-[20px] font-extrabold tracking-tight bg-transparent border-b border-transparent focus:border-[#F4B49C] focus:outline-none pb-1"
+                className="flex-1 text-[20px] font-extrabold tracking-tight bg-transparent border-b border-transparent focus:border-[#C65D3B] focus:outline-none pb-1"
               />
               {format !== 'audiobook' && (
                 <button
@@ -854,7 +854,7 @@ export function WriterStudioComposer({
                   onClick={() => setPreviewMode((v) => !v)}
                   className={`h-8 px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
                     previewMode
-                      ? 'bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black'
+                      ? 'bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white'
                       : 'border border-[#D8D6CF] dark:border-white/20'
                   }`}
                 >
@@ -873,7 +873,7 @@ export function WriterStudioComposer({
                       {coverUrl ? (
                         <img src={coverUrl} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <Headphones className="h-5 w-5 text-[#F4B49C]" />
+                        <Headphones className="h-5 w-5 text-[#C65D3B]" />
                       )}
                     </div>
                     <div className="min-w-0">
@@ -890,7 +890,7 @@ export function WriterStudioComposer({
                     </div>
                   </div>
 
-                  <label className="h-9 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 hover:opacity-90">
+                  <label className="h-9 px-4 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 hover:opacity-90">
                     {activeChapter.uploadingAudio ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -924,7 +924,7 @@ export function WriterStudioComposer({
                     <button
                       type="button"
                       onClick={() => handleTogglePreviewTrack(activeChapterIdx)}
-                      className="h-10 w-10 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                      className="h-10 w-10 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
                       aria-label={playingTrackIdx === activeChapterIdx ? 'Pause preview' : 'Play preview'}
                     >
                       {playingTrackIdx === activeChapterIdx ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
@@ -989,7 +989,7 @@ export function WriterStudioComposer({
                           aria-label={`Text color ${c.label}`}
                           onClick={() => updateChapterStyle(activeChapterIdx, { textColor: c.hex })}
                           className={`h-4.5 w-4.5 rounded-full border cursor-pointer transition-transform ${
-                            active ? 'scale-125 ring-2 ring-[#F4B49C]' : 'border-black/15'
+                            active ? 'scale-125 ring-2 ring-[#C65D3B]' : 'border-black/15'
                           }`}
                           style={{ backgroundColor: c.hex }}
                         />
@@ -1010,7 +1010,7 @@ export function WriterStudioComposer({
                         aria-label={`Align ${id}`}
                         onClick={() => updateChapterStyle(activeChapterIdx, { align: id })}
                         className={`h-6.5 w-7 rounded-md flex items-center justify-center cursor-pointer ${
-                          activeChapter.styleMeta.align === id ? 'bg-[#FDF1EB] text-[#111111]' : 'opacity-65 hover:opacity-100'
+                          activeChapter.styleMeta.align === id ? 'bg-[#F9EAE4] text-[#111111]' : 'opacity-65 hover:opacity-100'
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" />
@@ -1027,7 +1027,7 @@ export function WriterStudioComposer({
                         onClick={() => setPaperMode(m.id)}
                         className={`h-7 px-2.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
                           paperMode === m.id
-                            ? 'border-[#111111] dark:border-[#F4B49C]'
+                            ? 'border-[#111111] dark:border-[#C65D3B]'
                             : 'border-transparent opacity-70 hover:opacity-100'
                         }`}
                         style={{ backgroundColor: m.bg, color: m.fallbackInk }}

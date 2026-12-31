@@ -34,7 +34,7 @@ export function Footer() {
               <br />
               Your Mind.
               <br />
-              <span className="text-[#CF432E] dark:text-[#F4B49C]">Read. Hear. Live.</span>
+              <span className="text-[#C65D3B] dark:text-[#C65D3B]">Read. Hear. Live.</span>
             </p>
           </div>
 
@@ -50,13 +50,13 @@ export function Footer() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email"
-                className="flex-1 h-11 px-4 bg-[#E6E6EA] dark:bg-[#1E1E22] text-[13px] text-[#141414] dark:text-white placeholder:text-[#78787F] focus:outline-none focus:ring-1 focus:ring-[#CF432E] dark:focus:ring-[#F4B49C]"
+                className="flex-1 h-11 px-4 bg-[#E6E6EA] dark:bg-[#1E1E22] text-[13px] text-[#141414] dark:text-white placeholder:text-[#78787F] focus:outline-none focus:ring-1 focus:ring-[#C65D3B] dark:focus:ring-[#C65D3B]"
               />
               <button
                 type="submit"
                 disabled={submitting}
                 aria-label="Subscribe to newsletter"
-                className="h-11 w-11 shrink-0 bg-[#CF432E] hover:bg-[#B73825] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-white dark:text-[#111111] flex items-center justify-center transition-colors disabled:opacity-60 cursor-pointer"
+                className="h-11 w-11 shrink-0 bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-[#C65D3B] dark:hover:bg-[#D86E4A] text-white dark:text-white flex items-center justify-center transition-colors disabled:opacity-60 cursor-pointer"
               >
                 <Send className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -68,15 +68,15 @@ export function Footer() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-6 border-t border-[#E2E2E6] dark:border-[#242428] text-[12px] text-[#626268] dark:text-[#96928C]">
           <div>© 2026 AQILI Publishing Ecosystem. All rights reserved.</div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-            <button type="button" onClick={() => navigate('/awards')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Awards</button>
-            <button type="button" onClick={() => navigate('/advertise')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Advertise</button>
-            <button type="button" onClick={() => navigate('/about')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">About</button>
-            <button type="button" onClick={() => navigate('/help')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Help</button>
-            <button type="button" onClick={() => navigate('/terms')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Terms</button>
-            <button type="button" onClick={() => navigate('/privacy')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Privacy</button>
-            <button type="button" onClick={() => navigate('/data-policy')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Data Policy</button>
-            <button type="button" onClick={() => navigate('/copyright')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Copyright</button>
-            <button type="button" onClick={() => navigate('/mobile')} className="hover:text-[#141414] dark:hover:text-[#F4B49C] transition-colors cursor-pointer">Mobile Apps</button>
+            <button type="button" onClick={() => navigate('/awards')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Awards</button>
+            <button type="button" onClick={() => navigate('/advertise')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Advertise</button>
+            <button type="button" onClick={() => navigate('/about')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">About</button>
+            <button type="button" onClick={() => navigate('/help')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Help</button>
+            <button type="button" onClick={() => navigate('/terms')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Terms</button>
+            <button type="button" onClick={() => navigate('/privacy')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Privacy</button>
+            <button type="button" onClick={() => navigate('/data-policy')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Data Policy</button>
+            <button type="button" onClick={() => navigate('/copyright')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Copyright</button>
+            <button type="button" onClick={() => navigate('/mobile')} className="hover:text-[#141414] dark:hover:text-[#C65D3B] transition-colors cursor-pointer">Mobile Apps</button>
           </div>
         </div>
       </div>

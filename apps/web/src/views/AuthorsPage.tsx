@@ -19,7 +19,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
           <button
             type="button"
             onClick={() => navigate('/authors')}
-            className="mt-4 h-10 px-5 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[13px] font-semibold cursor-pointer"
+            className="mt-4 h-10 px-5 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold cursor-pointer"
           >
             All Authors
           </button>
@@ -74,7 +74,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
                 {author.location} {author.verified ? '· Verified Author' : ''}
               </p>
               <h1 className="text-[32px] font-extrabold tracking-tight mt-0.5">{author.name}</h1>
-              <p className="text-[15px] text-[#CF432E] dark:text-[#F4B49C] font-medium">{author.headline}</p>
+              <p className="text-[15px] text-[#C65D3B] dark:text-[#C65D3B] font-medium">{author.headline}</p>
               <p className="mt-3 text-[14px] leading-relaxed text-[#52525B] dark:text-[#B4B0A8]">{author.bio}</p>
               <div className="mt-4 flex items-center gap-6 text-[13px] tabular-nums">
                 <span><strong>{author.publicationsCount}</strong> publications</span>
@@ -89,7 +89,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
             onClick={() => void toggleFollow(author.id)}
             className={`h-11 px-6 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer ${
               following
-                ? 'bg-[#141414] text-white border-[#141414] dark:bg-[#F4B49C] dark:text-[#111111] dark:border-[#F4B49C]'
+                ? 'bg-[#141414] text-white border-[#141414] dark:bg-[#C65D3B] dark:text-white dark:border-[#C65D3B]'
                 : 'border-[#141414] dark:border-[#3F3F45]'
             }`}
           >
@@ -113,7 +113,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <button key={s} type="button" onClick={() => setRating(s)} className="cursor-pointer">
-                    <Star className={`h-5 w-5 ${s <= rating ? 'fill-[#CF432E] text-[#CF432E] dark:fill-[#F4B49C] dark:text-[#F4B49C]' : 'text-[#CCCCCC]'}`} />
+                    <Star className={`h-5 w-5 ${s <= rating ? 'fill-[#C65D3B] text-[#C65D3B] dark:fill-[#C65D3B] dark:text-[#C65D3B]' : 'text-[#CCCCCC]'}`} />
                   </button>
                 ))}
               </div>
@@ -127,7 +127,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
               />
               <button
                 type="submit"
-                className="h-9 px-4 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[12px] font-semibold cursor-pointer"
+                className="h-9 px-4 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold cursor-pointer"
               >
                 Submit author rating
               </button>
@@ -144,7 +144,7 @@ export function AuthorsPage({ slug }: { slug?: string }) {
                   <div key={r.id} className="py-3">
                     <div className="flex items-center justify-between text-[13px]">
                       <span className="font-semibold">{r.userName}</span>
-                      <span className="text-[#CF432E] dark:text-[#F4B49C]">{'★'.repeat(r.rating)}</span>
+                      <span className="text-[#C65D3B] dark:text-[#C65D3B]">{'★'.repeat(r.rating)}</span>
                     </div>
                     <p className="mt-1 text-[13px] text-[#5C5C63] dark:text-[#A19D97]">{r.body}</p>
                   </div>
@@ -171,11 +171,11 @@ export function AuthorsPage({ slug }: { slug?: string }) {
             key={a.id}
             type="button"
             onClick={() => navigate(`/authors/${a.slug}`)}
-            className="text-left rounded-[24px] bg-white dark:bg-[#19191D] border border-[#E2E2E6] dark:border-[#27272C] p-6 card-depth-shadow hover:-translate-y-1 hover:border-[#141414] dark:hover:border-[#F4B49C] transition-all cursor-pointer"
+            className="text-left rounded-[24px] bg-white dark:bg-[#19191D] border border-[#E2E2E6] dark:border-[#27272C] p-6 card-depth-shadow hover:-translate-y-1 hover:border-[#141414] dark:hover:border-[#C65D3B] transition-all cursor-pointer"
           >
             <AuthorAvatar author={a} size="lg" ring className="mb-5 rounded-2xl" />
             <h2 className="text-[18px] font-bold">{a.name}</h2>
-            <p className="text-[13px] text-[#CF432E] dark:text-[#F4B49C] mt-0.5">{a.headline}</p>
+            <p className="text-[13px] text-[#C65D3B] dark:text-[#C65D3B] mt-0.5">{a.headline}</p>
             <p className="text-[13px] text-[#626268] dark:text-[#A19D97] mt-3 line-clamp-3 leading-relaxed">
               {a.bio}
             </p>

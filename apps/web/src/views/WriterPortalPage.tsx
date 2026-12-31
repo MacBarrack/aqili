@@ -141,15 +141,15 @@ interface DraftChapter {
 
 const BANNER_GRADIENTS = [
   'linear-gradient(135deg, #273c75 0%, #576574 52%, #e8b59f 100%)',
-  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #f4b49c 100%)',
+  'linear-gradient(135deg, #3c3b6e 0%, #7d6b91 52%, #C65D3B 100%)',
   'linear-gradient(135deg, #1d5b5e 0%, #4b8e8d 55%, #b8e0d2 100%)',
   'linear-gradient(135deg, #5d2a42 0%, #a24e63 55%, #f4c6b8 100%)',
 ];
 
-const FAV_COLORS = ['#111111', '#D88B6D', '#525252'];
+const FAV_COLORS = ['#111111', '#A84A2C', '#525252'];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#D88B6D] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#A84A2C] dark:focus:border-[#C65D3B]';
 
 function formatPaymentLabel(method: string): string {
   switch (method) {
@@ -215,7 +215,7 @@ function PrivateWriterSignIn() {
       <div className="w-full max-w-[440px] rounded-3xl bg-white dark:bg-[#16161B] border border-[#E6E8EF] dark:border-[#24242D] overflow-hidden shadow-xl">
         <div
           className="h-24 p-6 flex items-start justify-between"
-          style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #F4B49C 100%)' }}
+          style={{ background: 'linear-gradient(135deg, #111111 0%, #3A2A24 52%, #C65D3B 100%)' }}
         >
           <AqiliLogo variant="full" size="sm" />
           <button
@@ -414,7 +414,7 @@ function BecomeWriterToggleCard({
             </div>
             <span
               className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                optedIn ? 'bg-[#CF432E] justify-end' : 'bg-[#C9CCD6] dark:bg-[#3A3A46] justify-start'
+                optedIn ? 'bg-[#C65D3B] justify-end' : 'bg-[#C9CCD6] dark:bg-[#3A3A46] justify-start'
               }`}
             >
               <span className="w-5 h-5 rounded-full bg-white shadow" />
@@ -1158,7 +1158,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
               <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                 <div>
                   <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#18181A] dark:text-white">
-                    Hello, <span className="text-[#D88B6D] dark:text-[#F4B49C]">{writerFirstName}</span>
+                    Hello, <span className="text-[#A84A2C] dark:text-[#C65D3B]">{writerFirstName}</span>
                   </h1>
                   <p className="text-[13.5px] text-[#7B7A74] dark:text-[#8E8E8E] mt-1">
                     Track your readership, royalties, and active releases here.
@@ -1168,7 +1168,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                   <button
                     type="button"
                     onClick={() => navigate('/writer/publish')}
-                    className="h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                    className="h-10 px-4 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
                   >
                     <Plus className="h-3.5 w-3.5" /> Open Studio
                   </button>
@@ -2266,7 +2266,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <p className="text-[12px] font-semibold text-[#D88B6D] dark:text-[#F4B49C]">Feedback on Your Work</p>
+                  <p className="text-[12px] font-semibold text-[#A84A2C] dark:text-[#C65D3B]">Feedback on Your Work</p>
                   <h1 className="text-[26px] sm:text-[32px] font-extrabold tracking-tight mt-0.5">
                     Reader Reviews ({data.reviews.length})
                   </h1>
@@ -2292,13 +2292,13 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             </span>
                           )}
                         </span>
-                        <span className="text-[#D88B6D] dark:text-[#F4B49C] tracking-wider">{'★'.repeat(r.rating)}</span>
+                        <span className="text-[#A84A2C] dark:text-[#C65D3B] tracking-wider">{'★'.repeat(r.rating)}</span>
                       </div>
                       {r.title && <div className="text-[14.5px] font-bold">{r.title}</div>}
                       <p className="text-[13.5px] text-[#4A4844] dark:text-[#C5C3BE] leading-relaxed">{r.body}</p>
                       {r.authorReply ? (
-                        <div className="rounded-xl p-3.5 bg-[#FDF1EB] dark:bg-white/[0.06] border border-[#F4B49C]/50 dark:border-white/12 text-[13px]">
-                          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#8C4A32] dark:text-[#F4B49C]">
+                        <div className="rounded-xl p-3.5 bg-[#F9EAE4] dark:bg-white/[0.06] border border-[#C65D3B]/50 dark:border-white/12 text-[13px]">
+                          <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#8C4A32] dark:text-[#C65D3B]">
                             Your Reply {r.authorReplyAt && `· ${new Date(r.authorReplyAt).toLocaleDateString()}`}
                           </div>
                           <p className="mt-1">{r.authorReply}</p>
@@ -2316,7 +2316,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                             type="button"
                             disabled={replyingId === r.id || !(replyDrafts[r.id] || '').trim()}
                             onClick={() => void handleReplySubmit(r.id)}
-                            className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[12px] font-bold shrink-0 disabled:opacity-40 cursor-pointer"
+                            className="h-10 px-5 rounded-full bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-bold shrink-0 disabled:opacity-40 cursor-pointer"
                           >
                             {replyingId === r.id ? 'Submitting…' : 'Post Reply'}
                           </button>

@@ -10,9 +10,9 @@
     --aqili-border: #e2e2e6;
     --aqili-ink: #141414;
     --aqili-ink-muted: #626268;
-    --aqili-peach: #f4b49c;
-    --aqili-accent: #cf432e;
-    --aqili-accent-hover: #b73825;
+    --aqili-terracotta: #c65d3b;
+    --aqili-accent: #c65d3b;
+    --aqili-accent-hover: #a84a2c;
     --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     --font-serif: "Lora", ui-serif, Georgia, serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -26,9 +26,9 @@
     --aqili-border: #262626;
     --aqili-ink: #ffffff;
     --aqili-ink-muted: #b5b5b5;
-    --aqili-peach: #f4b49c;
-    --aqili-accent: #f4b49c;
-    --aqili-accent-hover: #f7c5b2;
+    --aqili-terracotta: #c65d3b;
+    --aqili-accent: #c65d3b;
+    --aqili-accent-hover: #d86e4a;
   }
 
   html {
@@ -97,7 +97,7 @@
   box-shadow:
     0 26px 48px -14px rgba(0, 0, 0, 0.86),
     0 10px 22px -8px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(244, 180, 156, 0.18);
+    0 0 0 1px rgba(198, 93, 59, 0.18);
 }
 
 /* Subtle glass surfaces for sticky scrolled header and overlays */
@@ -132,7 +132,7 @@
   scrollbar-color: rgba(120, 120, 128, 0.35) transparent;
 }
 .dark * {
-  scrollbar-color: rgba(244, 180, 156, 0.28) transparent;
+  scrollbar-color: rgba(198, 93, 59, 0.28) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
@@ -144,7 +144,7 @@
   background-position: center;
 }
 .dark *::-webkit-scrollbar-track {
-  background-image: radial-gradient(circle, rgba(244, 180, 156, 0.18) 1.5px, transparent 1.5px);
+  background-image: radial-gradient(circle, rgba(198, 93, 59, 0.18) 1.5px, transparent 1.5px);
   background-size: 8px 8px;
   background-position: center;
 }
@@ -155,26 +155,26 @@
   background-clip: content-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #cf432e;
+  background-color: #C65D3B;
 }
 .dark *::-webkit-scrollbar-thumb {
-  background-color: rgba(244, 180, 156, 0.45);
+  background-color: rgba(198, 93, 59, 0.45);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 .dark *::-webkit-scrollbar-thumb:hover {
-  background-color: #f4b49c;
+  background-color: #C65D3B;
 }
 
 /* Solid editorial cards across Admin, Writer, and Reader consoles — zero muddy color blending in dark mode */
 .card-tint-peach {
-  background-color: #fff2ec;
-  border: 1px solid #f4d3c5;
+  background-color: #F9EAE4;
+  border: 1px solid #E9C3B5;
 }
 .dark .card-tint-peach {
   background-color: #160c08;
-  border: 1px solid #f4b49c;
+  border: 1px solid #C65D3B;
 }
 
 .card-tint-mint {
@@ -259,16 +259,16 @@
 }
 
 .folder-peach {
-  --folder-bg: #fdf1e8;
-  --folder-tab: #fae5d6;
-  --folder-border: #f2d4be;
+  --folder-bg: #F9EAE4;
+  --folder-tab: #F2D5CA;
+  --folder-border: #E9C3B5;
   --folder-ink: #8f3a1f;
 }
 .dark .folder-peach {
   --folder-bg: #160c08;
   --folder-tab: #2a160e;
-  --folder-border: #f4b49c;
-  --folder-ink: #f4b49c;
+  --folder-border: #C65D3B;
+  --folder-ink: #C65D3B;
 }
 
 .folder-mint {
@@ -329,7 +329,7 @@ input[type="range"].aqili-range::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #f4b49c;
+  background: #C65D3B;
   margin-top: -5px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -415,7 +415,7 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 /* ==========================================================================
    Console Design System — Strict 5-Color Palette
    - Neutrals: White (#FFFFFF / #F7F6F4) & Black (#000000 / #141414)
-   - Brand Accent: Peach (#F4B49C / soft #FDF1EB)
+   - Brand Accent: Peach (#C65D3B / soft #F9EAE4)
    - Verification / Success ONLY: Green (#15803D / #16A34A / dark #4ADE80)
    - Error / Decline / Rejected ONLY: Red (#B91C1C / #DC2626 / dark #F87171)
    - Performance: NO nested backdrop-filter on scrolling cards/frames; blur is
@@ -460,16 +460,16 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .console-canvas {
   background-color: #efeeeb;
   background-image:
-    radial-gradient(circle at 12% 8%, rgba(244, 180, 156, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 12% 8%, rgba(198, 93, 59, 0.16) 0%, transparent 42%),
     radial-gradient(circle at 88% 92%, rgba(255, 255, 255, 0.72) 0%, transparent 45%);
 }
 
 .dark .console-canvas {
   background-color: #000000;
   background-image:
-    radial-gradient(ellipse 55% 42% at 14% 8%, rgba(244, 180, 156, 0.11) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 42% at 14% 8%, rgba(198, 93, 59, 0.11) 0%, transparent 60%),
     radial-gradient(ellipse 50% 40% at 86% 12%, rgba(255, 255, 255, 0.08) 0%, transparent 60%),
-    radial-gradient(ellipse 55% 45% at 50% 94%, rgba(244, 180, 156, 0.06) 0%, transparent 65%);
+    radial-gradient(ellipse 55% 45% at 50% 94%, rgba(198, 93, 59, 0.06) 0%, transparent 65%);
 }
 
 .console-frame {
@@ -481,7 +481,7 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-frame {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 8, 8, 0.96) 50%, rgba(244, 180, 156, 0.03) 100%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.05) 0%, rgba(8, 8, 8, 0.96) 50%, rgba(198, 93, 59, 0.03) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
@@ -507,15 +507,15 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .console-rail-active {
-  background-color: #f4b49c;
-  color: #111111;
-  box-shadow: 0 4px 12px rgba(244, 180, 156, 0.38);
+  background-color: #c65d3b;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(198, 93, 59, 0.34);
 }
 
 .dark .console-rail-active {
-  background-color: #f4b49c;
-  color: #000000;
-  box-shadow: 0 6px 20px rgba(244, 180, 156, 0.28);
+  background-color: #c65d3b;
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(198, 93, 59, 0.32);
 }
 
 .console-card {
@@ -524,27 +524,27 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 60%, rgba(244, 180, 156, 0.025) 100%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(10, 10, 10, 0.94) 60%, rgba(198, 93, 59, 0.04) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 12px 28px -18px rgba(0, 0, 0, 0.85);
 }
 
 .console-hero-card {
-  background: linear-gradient(135deg, #f4b49c 0%, #e79e82 100%);
-  color: #111111;
+  background: linear-gradient(135deg, #c65d3b 0%, #a84a2c 100%);
+  color: #ffffff;
   border: 1px solid rgba(17, 17, 17, 0.08);
-  box-shadow: 0 16px 36px -18px rgba(231, 158, 130, 0.55);
+  box-shadow: 0 16px 36px -18px rgba(168, 74, 44, 0.45);
 }
 
 .dark .console-hero-card {
-  background: linear-gradient(135deg, #f4b49c 0%, #d9957a 100%);
-  color: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(135deg, #c65d3b 0%, #8a3b22 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 20px 44px -18px rgba(244, 180, 156, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 20px 44px -18px rgba(198, 93, 59, 0.32);
 }
 
 .console-cta-card {
@@ -628,14 +628,14 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .console-badge-accent {
-  background-color: #fdf1eb;
-  color: #111111;
-  border: 1px solid #f4b49c;
+  background-color: #f9eae4;
+  color: #8a3b22;
+  border: 1px solid #e2b4a3;
 }
 .dark .console-badge-accent {
-  background-color: rgba(244, 180, 156, 0.18);
-  color: #f4b49c;
-  border-color: rgba(244, 180, 156, 0.5);
+  background-color: rgba(198, 93, 59, 0.2);
+  color: #e89678;
+  border-color: rgba(198, 93, 59, 0.55);
 }
 
 /* Green: Verification / Approved / Published / Paid ONLY */
@@ -682,14 +682,14 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 
 .console-shell .card-tint-peach,
 .console-shell .card-tint-amber {
-  background-color: #fdf1eb;
-  border: 1px solid #f2cfbf;
+  background-color: #F9EAE4;
+  border: 1px solid #E9C3B5;
   border-radius: 1.5rem;
 }
 .dark .console-shell .card-tint-peach,
 .dark .console-shell .card-tint-amber {
-  background: rgba(244, 180, 156, 0.1);
-  border: 1px solid rgba(244, 180, 156, 0.35);
+  background: rgba(198, 93, 59, 0.1);
+  border: 1px solid rgba(198, 93, 59, 0.35);
 }
 
 .console-shell .card-tint-mint {
@@ -730,17 +730,17 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 
 .console-shell .folder-peach,
 .console-shell .folder-amber {
-  --folder-bg: #fdf1eb;
-  --folder-tab: #f9e3d8;
-  --folder-border: #f0cbb9;
+  --folder-bg: #F9EAE4;
+  --folder-tab: #F2D5CA;
+  --folder-border: #E2B4A3;
   --folder-ink: #111111;
 }
 .dark .console-shell .folder-peach,
 .dark .console-shell .folder-amber {
-  --folder-bg: rgba(244, 180, 156, 0.1);
-  --folder-tab: rgba(244, 180, 156, 0.18);
-  --folder-border: rgba(244, 180, 156, 0.42);
-  --folder-ink: #f4b49c;
+  --folder-bg: rgba(198, 93, 59, 0.1);
+  --folder-tab: rgba(198, 93, 59, 0.18);
+  --folder-border: rgba(198, 93, 59, 0.42);
+  --folder-ink: #C65D3B;
 }
 
 .console-shell .folder-mint {
@@ -771,16 +771,16 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 
 /* Keep scrollbars subtle peach/black/white inside consoles */
 .dark .console-shell * {
-  scrollbar-color: rgba(244, 180, 156, 0.32) transparent;
+  scrollbar-color: rgba(198, 93, 59, 0.32) transparent;
 }
 .dark .console-shell *::-webkit-scrollbar-track {
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
 }
 .dark .console-shell *::-webkit-scrollbar-thumb {
-  background-color: rgba(244, 180, 156, 0.42);
+  background-color: rgba(198, 93, 59, 0.42);
 }
 .dark .console-shell *::-webkit-scrollbar-thumb:hover {
-  background-color: #f4b49c;
+  background-color: #C65D3B;
 }
 
 /* Keep card-depth-shadow crisp and zero-lag inside consoles */
@@ -792,6 +792,7 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 12px 28px -18px rgba(0, 0, 0, 0.85);
 }
+
 
 
 

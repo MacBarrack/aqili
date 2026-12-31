@@ -75,7 +75,7 @@ export function NavigationDrawer() {
                   key={item.to}
                   type="button"
                   onClick={() => navigate(item.to)}
-                  className="flex items-center justify-between py-3 text-[15px] font-medium hover:text-[#CF432E] dark:hover:text-[#F4B49C] transition-colors text-left cursor-pointer"
+                  className="flex items-center justify-between py-3 text-[15px] font-medium hover:text-[#C65D3B] dark:hover:text-[#C65D3B] transition-colors text-left cursor-pointer"
                 >
                   <span>{item.label}</span>
                   <ArrowRight className="h-4 w-4 opacity-40" />
@@ -95,7 +95,7 @@ export function NavigationDrawer() {
                 onClick={() => navigate(user ? '/reader' : '/login')}
                 className="flex w-full items-center gap-3.5 px-3 py-3 text-left hover:bg-[#EFECE8] dark:hover:bg-[#1E1E21] transition-colors cursor-pointer"
               >
-                <BookOpen className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] shrink-0" />
+                <BookOpen className="h-4 w-4 text-[#C65D3B] dark:text-[#C65D3B] shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold">Reader Portal</div>
                   <div className="text-[12px] text-[#6E6E74] dark:text-[#96928C]">
@@ -109,7 +109,7 @@ export function NavigationDrawer() {
                 onClick={() => navigate(user ? '/writer' : '/login')}
                 className="flex w-full items-center gap-3.5 px-3 py-3 text-left hover:bg-[#EFECE8] dark:hover:bg-[#1E1E21] transition-colors cursor-pointer"
               >
-                <PenTool className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] shrink-0" />
+                <PenTool className="h-4 w-4 text-[#C65D3B] dark:text-[#C65D3B] shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold">Writer Studio</div>
                   <div className="text-[12px] text-[#6E6E74] dark:text-[#96928C]">
@@ -123,7 +123,7 @@ export function NavigationDrawer() {
                 onClick={() => navigate('/mobile')}
                 className="flex w-full items-center gap-3.5 px-3 py-3 text-left hover:bg-[#EFECE8] dark:hover:bg-[#1E1E21] transition-colors cursor-pointer"
               >
-                <Smartphone className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] shrink-0" />
+                <Smartphone className="h-4 w-4 text-[#C65D3B] dark:text-[#C65D3B] shrink-0" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold">iOS & Android Apps</div>
                   <div className="text-[12px] text-[#6E6E74] dark:text-[#96928C]">
@@ -157,7 +157,7 @@ export function NavigationDrawer() {
                     onClick={() => setCurrency(c)}
                     className={`px-3 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                       currency === c
-                        ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                        ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                         : 'text-[#626268] dark:text-[#A19D97]'
                     }`}
                   >
@@ -191,7 +191,7 @@ export function NavigationDrawer() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="flex-1 h-10 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[13px] font-semibold cursor-pointer"
+                className="flex-1 h-10 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold cursor-pointer"
               >
                 Sign In
               </button>

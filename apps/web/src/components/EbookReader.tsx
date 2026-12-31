@@ -144,7 +144,7 @@ export function EbookReader() {
                 aria-label={`${t} theme`}
                 className={`h-6 w-6 rounded-full border cursor-pointer ${
                   t === 'light' ? 'bg-white' : t === 'sepia' ? 'bg-[#F3E7D3]' : 'bg-[#171719]'
-                } ${paperTheme === t ? 'ring-2 ring-[#CF432E] border-transparent' : 'border-black/20'}`}
+                } ${paperTheme === t ? 'ring-2 ring-[#C65D3B] border-transparent' : 'border-black/20'}`}
               />
             ))}
           </div>
@@ -169,7 +169,7 @@ export function EbookReader() {
 
       {/* Reading progress hairline */}
       <div className="h-[2px] w-full bg-current/8 shrink-0">
-        <div className="h-full bg-[#CF432E] dark:bg-[#F4B49C] transition-all duration-300" style={{ width: `${progressPct}%` }} />
+        <div className="h-full bg-[#C65D3B] dark:bg-[#C65D3B] transition-all duration-300" style={{ width: `${progressPct}%` }} />
       </div>
 
       {/* Body */}
@@ -187,7 +187,7 @@ export function EbookReader() {
                     setTocOpen(false);
                   }}
                   className={`w-full text-left px-3 py-2 text-[13px] transition-colors flex items-center justify-between cursor-pointer ${
-                    idx === chapterIdx ? 'bg-[#CF432E]/15 font-semibold' : 'hover:bg-current/5'
+                    idx === chapterIdx ? 'bg-[#C65D3B]/15 font-semibold' : 'hover:bg-current/5'
                   }`}
                 >
                   <span className="truncate">{item.title}</span>
@@ -261,7 +261,7 @@ export function EbookReader() {
                   closeReader();
                   navigate(`/books/${activeReaderPub.slug}`);
                 }}
-                className="h-10 px-6 bg-[#111111] text-white dark:bg-[#F4B49C] dark:text-black text-[13px] font-semibold rounded-full cursor-pointer"
+                className="h-10 px-6 bg-[#111111] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold rounded-full cursor-pointer"
               >
                 Unlock full edition
               </button>

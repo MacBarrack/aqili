@@ -40,13 +40,13 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
     <article className="group flex flex-col">
       <div
         className={`relative overflow-hidden rounded-[24px] bg-[#E7E7EB] dark:bg-[#1B1B1F] card-depth-shadow transition-all duration-300 group-hover:-translate-y-1 ${
-          isPlayingThis ? 'ring-2 ring-[#CF432E] dark:ring-[#F4B49C]' : ''
+          isPlayingThis ? 'ring-2 ring-[#C65D3B] dark:ring-[#C65D3B]' : ''
         }`}
       >
         <button
           type="button"
           onClick={() => navigate(`/books/${pub.slug}`)}
-          className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CF432E] cursor-pointer"
+          className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C65D3B] cursor-pointer"
           aria-label={`View ${pub.title}`}
         >
           <BookCover pub={pub} aspect={aspect} />
@@ -61,9 +61,9 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
               aria-label={isPlayingThis ? `Pause ${pub.title}` : `Play audio preview for ${pub.title}`}
               className={`absolute bottom-3 left-3 inline-flex items-center gap-2 h-8 px-3 rounded-full backdrop-blur-md text-[11px] font-semibold tracking-wide transition-all duration-200 cursor-pointer ${
                 isPlayingThis
-                  ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111111] shadow-md'
+                  ? 'bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white shadow-md'
                   : isCurrentAudio
-                    ? 'bg-black/80 text-[#F4B49C] border border-[#F4B49C]/40'
+                    ? 'bg-black/80 text-[#C65D3B] border border-[#C65D3B]/40'
                     : 'bg-black/70 text-white hover:bg-black/85'
               }`}
             >
@@ -74,7 +74,7 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
                 colorClass={
                   isPlayingThis
                     ? 'bg-white dark:bg-[#111111]'
-                    : 'bg-[#F4B49C]'
+                    : 'bg-[#C65D3B]'
                 }
               />
               <span>{isPlayingThis ? 'Playing' : isCurrentAudio ? 'Paused' : 'Audio'}</span>
@@ -88,8 +88,8 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
               title={isPlayingThis ? 'Pause audio' : isCurrentAudio ? 'Resume audio' : 'Play audio preview'}
               className={`absolute bottom-3 right-3 h-10 w-10 rounded-full backdrop-blur-md flex items-center justify-center transition-all duration-200 cursor-pointer shadow-lg ${
                 isPlayingThis
-                  ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111111] scale-105'
-                  : 'bg-black/75 text-white hover:bg-[#CF432E] dark:hover:bg-[#F4B49C] dark:hover:text-[#111111] hover:scale-105'
+                  ? 'bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white scale-105'
+                  : 'bg-black/75 text-white hover:bg-[#C65D3B] dark:hover:bg-[#C65D3B] dark:hover:text-white hover:scale-105'
               }`}
             >
               {isPlayingThis ? (
@@ -105,7 +105,7 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
       {/* Zero-pill quiet metadata row */}
       <div className="mt-3.5 flex flex-col flex-1">
         <div className="flex items-center gap-1.5 text-[11px] text-[#6B6B72] dark:text-[#96928C] truncate">
-          {hasAudio && <Headphones className="h-3 w-3 shrink-0 text-[#CF432E] dark:text-[#F4B49C]" />}
+          {hasAudio && <Headphones className="h-3 w-3 shrink-0 text-[#C65D3B] dark:text-[#C65D3B]" />}
           <span className="capitalize">{pub.format}</span>
           <span aria-hidden="true">·</span>
           <span className="truncate">{pub.category}</span>
@@ -120,7 +120,7 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
         <button
           type="button"
           onClick={() => navigate(`/books/${pub.slug}`)}
-          className="mt-1 text-left text-[15px] font-bold leading-snug text-[#141414] dark:text-[#F5F3F0] group-hover:text-[#CF432E] dark:group-hover:text-[#F4B49C] transition-colors line-clamp-1 cursor-pointer"
+          className="mt-1 text-left text-[15px] font-bold leading-snug text-[#141414] dark:text-[#F5F3F0] group-hover:text-[#C65D3B] dark:group-hover:text-[#C65D3B] transition-colors line-clamp-1 cursor-pointer"
         >
           {pub.title}
         </button>
@@ -129,7 +129,7 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
           type="button"
           onClick={() => openAuthorProfile(pub.authorId)}
           title={`View ${pub.authorName}'s profile and books`}
-          className="mt-0.5 self-start text-left text-[13px] text-[#626268] dark:text-[#A19D97] hover:text-[#CF432E] dark:hover:text-[#F4B49C] hover:underline truncate cursor-pointer transition-colors"
+          className="mt-0.5 self-start text-left text-[13px] text-[#626268] dark:text-[#A19D97] hover:text-[#C65D3B] dark:hover:text-[#C65D3B] hover:underline truncate cursor-pointer transition-colors"
         >
           {pub.authorName}
         </button>
@@ -148,7 +148,7 @@ export function PublicationCard({ pub, aspect = 'portrait' }: PublicationCardPro
 
           {pub.ratingCount > 0 && (
             <div className="flex items-center gap-1 text-[12px] text-[#626268] dark:text-[#A19D97] tabular-nums">
-              <Star className="h-3.5 w-3.5 fill-[#CF432E] text-[#CF432E] dark:fill-[#F4B49C] dark:text-[#F4B49C]" />
+              <Star className="h-3.5 w-3.5 fill-[#C65D3B] text-[#C65D3B] dark:fill-[#C65D3B] dark:text-[#C65D3B]" />
               <span>{pub.ratingAvg.toFixed(1)}</span>
             </div>
           )}

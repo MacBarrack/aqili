@@ -94,7 +94,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
         <button
           type="button"
           onClick={() => navigate('/discover')}
-          className="mt-6 h-10 px-5 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[13px] font-semibold cursor-pointer"
+          className="mt-6 h-10 px-5 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold cursor-pointer"
         >
           Back to Discover
         </button>
@@ -220,7 +220,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                 type="button"
                 onClick={() => openAuthorProfile(author || pub.authorId)}
                 title={`View ${pub.authorName}'s profile and books`}
-                className="font-semibold hover:text-[#CF432E] dark:hover:text-[#F4B49C] hover:underline underline-offset-4 cursor-pointer"
+                className="font-semibold hover:text-[#C65D3B] dark:hover:text-[#C65D3B] hover:underline underline-offset-4 cursor-pointer"
               >
                 By {pub.authorName}
               </button>
@@ -231,7 +231,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
               )}
               {pub.ratingCount > 0 && (
                 <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Star className="h-4 w-4 fill-[#CF432E] text-[#CF432E] dark:fill-[#F4B49C] dark:text-[#F4B49C]" />
+                  <Star className="h-4 w-4 fill-[#C65D3B] text-[#C65D3B] dark:fill-[#C65D3B] dark:text-[#C65D3B]" />
                   <strong>{pub.ratingAvg.toFixed(1)}</strong>
                   <span className="text-[#787880]">({pub.ratingCount})</span>
                 </span>
@@ -254,7 +254,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                   )}
                 </div>
                 {price.hasOffer && (
-                  <p className="mt-1 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+                  <p className="mt-1 text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B]">
                     Active offer: {price.offerLabel}
                   </p>
                 )}
@@ -283,7 +283,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                       onClick={() => setPaymentMethod(m.id)}
                       className={`h-10 text-[12px] font-semibold border transition-colors cursor-pointer ${
                         paymentMethod === m.id
-                          ? 'border-[#141414] bg-[#141414] text-white dark:border-[#F4B49C] dark:bg-[#F4B49C] dark:text-[#111111]'
+                          ? 'border-[#141414] bg-[#141414] text-white dark:border-[#C65D3B] dark:bg-[#C65D3B] dark:text-white'
                           : 'border-[#DCDCE2] dark:border-[#2F2F35] hover:border-[#141414]'
                       }`}
                     >
@@ -301,7 +301,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                     <button
                       type="button"
                       onClick={() => openReader(pub)}
-                      className="flex-1 min-w-[160px] h-12 bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111111] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="flex-1 min-w-[160px] h-12 bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <BookOpen className="h-4 w-4" />
                       <span>Open Ebook Reader</span>
@@ -314,7 +314,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                         if (isCurrentAudio) toggleAudioPlay();
                         else playAudiobook(pub, 0, 0);
                       }}
-                      className="flex-1 min-w-[160px] h-12 bg-[#CF432E] hover:bg-[#B73825] dark:bg-white dark:text-[#111111] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="flex-1 min-w-[160px] h-12 bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-white dark:text-[#111111] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       {isPlayingThis ? (
                         <>
@@ -337,7 +337,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                     type="button"
                     disabled={buying}
                     onClick={handleAcquire}
-                    className="flex-1 min-w-[180px] h-12 bg-[#CF432E] hover:bg-[#B73825] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-white dark:text-[#111111] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                    className="flex-1 min-w-[180px] h-12 bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-[#C65D3B] dark:hover:bg-[#D86E4A] text-white dark:text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     <span>
                       {buying
@@ -367,7 +367,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                       }}
                       className={`h-12 px-5 border text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
                         isPlayingThis
-                          ? 'border-[#CF432E] text-[#CF432E] dark:border-[#F4B49C] dark:text-[#F4B49C]'
+                          ? 'border-[#C65D3B] text-[#C65D3B] dark:border-[#C65D3B] dark:text-[#C65D3B]'
                           : 'border-[#D4D4DA] dark:border-[#34343B] hover:border-[#141414] dark:hover:border-white'
                       }`}
                     >
@@ -393,7 +393,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                 onClick={() => void toggleWishlist(pub.id)}
                 className={`h-12 w-12 border flex items-center justify-center transition-colors cursor-pointer ${
                   wishlisted
-                    ? 'border-[#CF432E] text-[#CF432E] dark:border-[#F4B49C] dark:text-[#F4B49C]'
+                    ? 'border-[#C65D3B] text-[#C65D3B] dark:border-[#C65D3B] dark:text-[#C65D3B]'
                     : 'border-[#D4D4DA] dark:border-[#34343B] hover:border-[#141414]'
                 }`}
                 aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
@@ -460,7 +460,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                       <button
                         type="button"
                         onClick={() => playAudiobook(pub, idx, 0)}
-                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B] hover:underline shrink-0 cursor-pointer"
                       >
                         <Play className="h-3.5 w-3.5" />
                         <span>Listen</span>
@@ -469,7 +469,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                       <button
                         type="button"
                         onClick={() => openReader(pub)}
-                        className="text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C] hover:underline shrink-0 cursor-pointer"
+                        className="text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B] hover:underline shrink-0 cursor-pointer"
                       >
                         Read
                       </button>
@@ -506,7 +506,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                 onClick={() => void toggleFollow(author.id)}
                 className={`h-10 px-5 text-[12px] font-semibold border transition-colors shrink-0 cursor-pointer ${
                   following
-                    ? 'border-[#141414] bg-[#141414] text-white dark:border-[#F4B49C] dark:bg-[#F4B49C] dark:text-[#111111]'
+                    ? 'border-[#141414] bg-[#141414] text-white dark:border-[#C65D3B] dark:bg-[#C65D3B] dark:text-white'
                     : 'border-[#CFCFD5] dark:border-[#34343B] hover:border-[#141414]'
                 }`}
               >
@@ -536,7 +536,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                       <Star
                         className={`h-4 w-4 ${
                           star <= revRating
-                            ? 'fill-[#CF432E] text-[#CF432E] dark:fill-[#F4B49C] dark:text-[#F4B49C]'
+                            ? 'fill-[#C65D3B] text-[#C65D3B] dark:fill-[#C65D3B] dark:text-[#C65D3B]'
                             : 'text-[#C8C8D0]'
                         }`}
                       />
@@ -549,7 +549,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                 value={revTitle}
                 onChange={(e) => setRevTitle(e.target.value)}
                 placeholder="Headline (optional)"
-                className="w-full h-10 px-3 bg-[#F6F6F8] dark:bg-[#141417] border border-[#E2E2E6] dark:border-[#2A2A30] text-[13px] focus:outline-none focus:border-[#CF432E]"
+                className="w-full h-10 px-3 bg-[#F6F6F8] dark:bg-[#141417] border border-[#E2E2E6] dark:border-[#2A2A30] text-[13px] focus:outline-none focus:border-[#C65D3B]"
               />
               <textarea
                 rows={3}
@@ -557,12 +557,12 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                 value={revBody}
                 onChange={(e) => setRevBody(e.target.value)}
                 placeholder={user ? 'Share what stood out in this edition...' : 'Sign in to leave a verified review...'}
-                className="w-full p-3 bg-[#F6F6F8] dark:bg-[#141417] border border-[#E2E2E6] dark:border-[#2A2A30] text-[13px] focus:outline-none focus:border-[#CF432E]"
+                className="w-full p-3 bg-[#F6F6F8] dark:bg-[#141417] border border-[#E2E2E6] dark:border-[#2A2A30] text-[13px] focus:outline-none focus:border-[#C65D3B]"
               />
               <button
                 type="submit"
                 disabled={submittingRev}
-                className="h-9 px-5 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[12px] font-semibold cursor-pointer"
+                className="h-9 px-5 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold cursor-pointer"
               >
                 {submittingRev ? 'Posting...' : 'Post Review'}
               </button>
@@ -580,7 +580,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                         </span>
                       )}
                     </div>
-                    <div className="text-[12px] tabular-nums text-[#CF432E] dark:text-[#F4B49C]">
+                    <div className="text-[12px] tabular-nums text-[#C65D3B] dark:text-[#C65D3B]">
                       {'★'.repeat(rev.rating)}
                     </div>
                   </div>
@@ -605,7 +605,7 @@ export function PublicationDetailPage({ slug }: { slug: string }) {
                           <button
                             type="button"
                             onClick={() => void handleReplySubmit(rev.id)}
-                            className="h-9 px-4 bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[12px] font-semibold cursor-pointer"
+                            className="h-9 px-4 bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[12px] font-semibold cursor-pointer"
                           >
                             Send
                           </button>

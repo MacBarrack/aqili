@@ -103,7 +103,7 @@ const PARTNERSHIP_TYPES: Array<{ value: PartnershipType; label: string; desc: st
 ];
 
 const inputCls =
-  'w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#0C0C10] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+  'w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#0C0C10] border border-[#E2E2E6] dark:border-[#262626] text-[13.5px] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]';
 
 export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'advertise' | 'partner' }) {
   const { currency, setCurrency, user, navigate, toast } = useAqili();
@@ -270,18 +270,18 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
       {/* Hero Banner */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E2E2E6] dark:border-[#262626]">
         <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#CF432E] dark:text-[#F4B49C] mb-3">
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C65D3B] dark:text-[#C65D3B] mb-3">
             {activeTab === 'partner' ? <Handshake className="h-4 w-4" /> : <Megaphone className="h-4 w-4" />}
             <span>{activeTab === 'partner' ? 'AQILI Partner Program' : 'Advertise on AQILI Web & Mobile'}</span>
           </div>
           <h1 className="text-[36px] md:text-[48px] font-extrabold tracking-[-0.035em] leading-[1.04]">
             {activeTab === 'partner' ? (
               <>
-                Partner with <span className="text-[#CF432E] dark:text-[#F4B49C]">AQILI</span> through verified onboarding.
+                Partner with <span className="text-[#C65D3B] dark:text-[#C65D3B]">AQILI</span> through verified onboarding.
               </>
             ) : (
               <>
-                Start reaching readers from <span className="text-[#CF432E] dark:text-[#F4B49C]">$21/month</span>.
+                Start reaching readers from <span className="text-[#C65D3B] dark:text-[#C65D3B]">$21/month</span>.
               </>
             )}
           </h1>
@@ -300,7 +300,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                 onClick={() => setCurrency('USD')}
                 className={`px-4 h-8 rounded-full text-[12px] font-bold cursor-pointer ${
                   currency === 'USD'
-                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#F4B49C] dark:text-[#000000]'
+                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#C65D3B] dark:text-white'
                     : 'text-[#626268] dark:text-[#B5B5B5]'
                 }`}
               >
@@ -311,7 +311,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                 onClick={() => setCurrency('KES')}
                 className={`px-4 h-8 rounded-full text-[12px] font-bold cursor-pointer ${
                   currency === 'KES'
-                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#F4B49C] dark:text-[#000000]'
+                    ? 'bg-[#141414] text-[#FFFFFF] dark:bg-[#C65D3B] dark:text-white'
                     : 'text-[#626268] dark:text-[#B5B5B5]'
                 }`}
               >
@@ -329,7 +329,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
           onClick={() => setActiveTab('advertise')}
           className={`h-10 px-5 rounded-xl text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'advertise'
-              ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+              ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
               : 'text-[#626268] dark:text-[#A4A1AA] hover:text-[#141414] dark:hover:text-white'
           }`}
         >
@@ -341,7 +341,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
           onClick={() => setActiveTab('partner')}
           className={`h-10 px-5 rounded-xl text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'partner'
-              ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+              ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
               : 'text-[#626268] dark:text-[#A4A1AA] hover:text-[#141414] dark:hover:text-white'
           }`}
         >
@@ -353,7 +353,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
       {activeTab === 'advertise' ? (
         <>
           {!adsEnabled && (
-            <div className="rounded-[24px] p-6 bg-[#FFF2EC] dark:bg-[#160C08] border border-[#F4B49C] text-[14px]">
+            <div className="rounded-[24px] p-6 bg-[#F9EAE4] dark:bg-[#160C08] border border-[#C65D3B] text-[14px]">
               Advertising bookings are currently paused as AQILI scales its readership audience. Check back soon or email <strong>lteaqili@gmail.com</strong> for early partnerships.
             </div>
           )}
@@ -379,22 +379,22 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                     onClick={() => setSelectedPlanId(plan.id)}
                     className={`text-left rounded-[26px] p-6 border transition-all card-depth-shadow cursor-pointer flex flex-col justify-between relative ${
                       active
-                        ? 'bg-[#FFFFFF] dark:bg-[#1A120E] border-[#CF432E] dark:border-[#F4B49C] ring-1 ring-[#CF432E]/20'
+                        ? 'bg-[#FFFFFF] dark:bg-[#1A120E] border-[#C65D3B] dark:border-[#C65D3B] ring-1 ring-[#C65D3B]/20'
                         : isStarter
-                          ? 'bg-[#FFFBF9] dark:bg-[#14100E] border-[#F0B8A8] dark:border-[#6A3B2F] hover:border-[#CF432E]'
-                          : 'bg-[#FFFFFF] dark:bg-[#0A0A0A] border-[#E2E2E6] dark:border-[#262626] hover:border-[#CF432E] dark:hover:border-[#F4B49C]'
+                          ? 'bg-[#FFFBF9] dark:bg-[#14100E] border-[#F0B8A8] dark:border-[#6A3B2F] hover:border-[#C65D3B]'
+                          : 'bg-[#FFFFFF] dark:bg-[#0A0A0A] border-[#E2E2E6] dark:border-[#262626] hover:border-[#C65D3B] dark:hover:border-[#C65D3B]'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <div className="w-9 h-9 rounded-xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#CF432E] dark:text-[#F4B49C] flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#C65D3B] dark:text-[#C65D3B] flex items-center justify-center">
                           <Icon className="w-4 h-4" />
                         </div>
                         {meta.badge && (
                           <span
                             className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wide ${
                               isStarter
-                                ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111113]'
+                                ? 'bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white'
                                 : 'bg-[#F2F3F7] text-[#3F434D] dark:bg-[#222226] dark:text-[#D4D4D8]'
                             }`}
                           >
@@ -431,7 +431,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                       </div>
                       <span
                         className={`text-[12px] font-bold ${
-                          active ? 'text-[#CF432E] dark:text-[#F4B49C]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
+                          active ? 'text-[#C65D3B] dark:text-[#C65D3B]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
                         }`}
                       >
                         {active ? 'Selected' : 'Select →'}
@@ -462,7 +462,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                       setHeadline('');
                       setSummary('');
                     }}
-                    className="h-10 px-5 rounded-full bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111113] text-[12.5px] font-bold cursor-pointer"
+                    className="h-10 px-5 rounded-full bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[12.5px] font-bold cursor-pointer"
                   >
                     Book another placement
                   </button>
@@ -479,7 +479,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {!user ? (
                   <div className="lg:col-span-8 rounded-[28px] bg-[#FFFFFF] dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-8 md:p-10 space-y-5 card-depth-shadow">
-                    <div className="w-12 h-12 rounded-2xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#CF432E] dark:text-[#F4B49C] flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-2xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#C65D3B] dark:text-[#C65D3B] flex items-center justify-center">
                       <Lock className="h-5 w-5" />
                     </div>
                     <div className="space-y-2 max-w-xl">
@@ -492,7 +492,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                       <button
                         type="button"
                         onClick={() => navigate('/register')}
-                        className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-bold cursor-pointer"
+                        className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold cursor-pointer"
                       >
                         Create Account
                       </button>
@@ -517,7 +517,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                           {selectedPlan.placement} · {selectedPlan.durationDays} days · Human-reviewed before launch.
                         </p>
                       </div>
-                      <div className="text-[24px] font-extrabold text-[#CF432E] dark:text-[#F4B49C] tabular-nums">
+                      <div className="text-[24px] font-extrabold text-[#C65D3B] dark:text-[#C65D3B] tabular-nums">
                         {formatPlanPrice(selectedPlan, currency)}
                       </div>
                     </div>
@@ -607,7 +607,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                             onClick={() => setPaymentMethod(ch.id)}
                             className={`h-11 rounded-xl border text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                               paymentMethod === ch.id
-                                ? 'border-[#CF432E] bg-[#CF432E] text-[#FFFFFF] dark:border-[#F4B49C] dark:bg-[#F4B49C] dark:text-[#000000]'
+                                ? 'border-[#C65D3B] bg-[#C65D3B] text-[#FFFFFF] dark:border-[#C65D3B] dark:bg-[#C65D3B] dark:text-white'
                                 : 'border-[#E2E2E6] dark:border-[#262626]'
                             }`}
                           >
@@ -621,7 +621,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="h-12 px-8 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-[#FFFFFF] dark:text-[#000000] text-[13.5px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                      className="h-12 px-8 rounded-full bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:hover:bg-[#D86E4A] text-[#FFFFFF] dark:text-white text-[13.5px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
                     >
                       <Sparkles className="h-4 w-4" />
                       <span>
@@ -640,7 +640,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                       Live Placement Preview
                     </div>
                     <div className="rounded-2xl bg-[#FFFBF9] dark:bg-[#1E1715] border border-[#F0B8A8]/70 dark:border-[#5D362A] p-4 space-y-2.5">
-                      <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#CF432E] dark:text-[#F4B49C]">
+                      <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#C65D3B] dark:text-[#C65D3B]">
                         <span>Sponsored · {companyName || 'Your Brand'}</span>
                         <ExternalLink className="w-3 h-3" />
                       </div>
@@ -650,7 +650,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                       <p className="text-[12.5px] leading-relaxed text-[#5C5C63] dark:text-[#C5C3C9]">
                         {summary || 'Clean editorial placements appear smoothly inside Discover feeds on both web and mobile Reader apps without interrupting playback.'}
                       </p>
-                      <div className="pt-1 text-[11.5px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+                      <div className="pt-1 text-[11.5px] font-semibold text-[#C65D3B] dark:text-[#C65D3B]">
                         Visit sponsor →
                       </div>
                     </div>
@@ -670,7 +670,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
         <div className="space-y-8">
           {!user ? (
             <div className="max-w-2xl rounded-[28px] bg-white dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-8 md:p-10 space-y-5 card-depth-shadow">
-              <div className="w-12 h-12 rounded-2xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#CF432E] dark:text-[#F4B49C] flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#C65D3B] dark:text-[#C65D3B] flex items-center justify-center">
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div className="space-y-2">
@@ -683,7 +683,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                 <button
                   type="button"
                   onClick={() => navigate('/register')}
-                  className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-bold cursor-pointer"
+                  className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold cursor-pointer"
                 >
                   Create Partner Account
                 </button>
@@ -703,7 +703,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
             <div className="max-w-3xl rounded-[28px] bg-white dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-8 space-y-6 card-depth-shadow">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#ECEEF3] dark:border-[#262629] pb-5">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C65D3B] dark:text-[#C65D3B]">
                     Partner Verification Status
                   </div>
                   <h2 className="text-[24px] font-extrabold mt-1">{latestApp.organizationName}</h2>
@@ -719,7 +719,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                         ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                         : latestApp.status === 'changes_requested'
                           ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          : 'bg-[#FFF2EC] text-[#CF432E] dark:bg-[#2A1914] dark:text-[#F4B49C]'
+                          : 'bg-[#F9EAE4] text-[#C65D3B] dark:bg-[#2A1914] dark:text-[#C65D3B]'
                   }`}
                 >
                   {latestApp.status === 'approved' ? (
@@ -767,7 +767,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                     setPartnerStep(1);
                     setPartnerWizardOpen(true);
                   }}
-                  className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-bold cursor-pointer"
+                  className="h-11 px-6 rounded-full bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold cursor-pointer"
                 >
                   Edit &amp; Submit Updated Application
                 </button>
@@ -778,7 +778,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
             <div className="max-w-3xl rounded-[28px] bg-white dark:bg-[#0A0A0A] border border-[#E2E2E6] dark:border-[#262626] p-6 md:p-10 space-y-6 card-depth-shadow">
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-[12px] font-bold">
-                  <span className="text-[#CF432E] dark:text-[#F4B49C] uppercase tracking-[0.12em]">
+                  <span className="text-[#C65D3B] dark:text-[#C65D3B] uppercase tracking-[0.12em]">
                     Step {partnerStep} of 4
                   </span>
                   <span className="text-[#6C707A] dark:text-[#A4A1AA]">
@@ -790,7 +790,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                 </div>
                 <div className="h-2 rounded-full bg-[#ECEEF3] dark:bg-[#22222A] overflow-hidden">
                   <div
-                    className="h-full bg-[#CF432E] dark:bg-[#F4B49C] transition-all duration-300"
+                    className="h-full bg-[#C65D3B] dark:bg-[#C65D3B] transition-all duration-300"
                     style={{ width: `${(partnerStep / 4) * 100}%` }}
                   />
                 </div>
@@ -812,7 +812,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                           onClick={() => setPartnershipType(t.value)}
                           className={`p-3.5 rounded-xl border text-left cursor-pointer ${
                             partnershipType === t.value
-                              ? 'border-[#CF432E] bg-[#FFF2EC] dark:bg-[#241612] dark:border-[#F4B49C]'
+                              ? 'border-[#C65D3B] bg-[#F9EAE4] dark:bg-[#241612] dark:border-[#C65D3B]'
                               : 'border-[#E2E2E6] dark:border-[#262626]'
                           }`}
                         >
@@ -876,11 +876,11 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                   </div>
                   <div className="space-y-3 pt-2">
                     <label className="flex items-start gap-3 p-3.5 rounded-xl border border-[#E2E2E6] dark:border-[#262626] cursor-pointer">
-                      <input type="checkbox" checked={humanAuthoredAccepted} onChange={(e) => setHumanAuthoredAccepted(e.target.checked)} className="mt-0.5 accent-[#CF432E]" />
+                      <input type="checkbox" checked={humanAuthoredAccepted} onChange={(e) => setHumanAuthoredAccepted(e.target.checked)} className="mt-0.5 accent-[#C65D3B]" />
                       <span className="text-[13px]">I confirm our organization respects AQILI's human-authored content and intellectual property standards.</span>
                     </label>
                     <label className="flex items-start gap-3 p-3.5 rounded-xl border border-[#E2E2E6] dark:border-[#262626] cursor-pointer">
-                      <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} className="mt-0.5 accent-[#CF432E]" />
+                      <input type="checkbox" checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} className="mt-0.5 accent-[#C65D3B]" />
                       <span className="text-[13px]">I agree to await manual admin verification before using official AQILI partner badges or placements.</span>
                     </label>
                   </div>
@@ -915,7 +915,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                     type="button"
                     disabled={(partnerStep === 1 && !canAdvanceStep1) || (partnerStep === 2 && !canAdvanceStep2) || (partnerStep === 3 && !canAdvanceStep3)}
                     onClick={() => setPartnerStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
-                    className="h-10 px-6 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="h-10 px-6 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <span>Continue</span>
                     <ArrowRight className="h-4 w-4" />
@@ -925,7 +925,7 @@ export function AdvertisePage({ initialTab = 'advertise' }: { initialTab?: 'adve
                     type="button"
                     disabled={submittingPartner}
                     onClick={() => void handleSubmitPartner()}
-                    className="h-11 px-7 rounded-full bg-[#CF432E] hover:bg-[#B83926] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="h-11 px-7 rounded-full bg-[#C65D3B] hover:bg-[#B83926] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>{submittingPartner ? 'Submitting...' : 'Submit for Admin Verification'}</span>

@@ -15,7 +15,7 @@ export function PasswordInput({
   const [visible, setVisible] = useState(false);
   const baseClass =
     inputClassName ??
-    'w-full h-11 pl-3.5 pr-11 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] text-[#141414] dark:text-[#FFFFFF] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+    'w-full h-11 pl-3.5 pr-11 rounded-xl bg-[#F6F6F8] dark:bg-[#000000] border border-[#E2E2E6] dark:border-[#262626] text-[14px] text-[#141414] dark:text-[#FFFFFF] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]';
 
   return (
     <div className={`relative ${className}`}>

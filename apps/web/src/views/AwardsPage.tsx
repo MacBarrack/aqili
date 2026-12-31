@@ -39,11 +39,11 @@ import {
 const STANDINGS_CONFIG: ChartConfig = {
   votes: {
     label: 'Votes',
-    color: '#CF432E',
+    color: '#C65D3B',
   },
 };
 
-const BAR_COLORS = ['#CF432E', '#F4B49C', '#6F63D9', '#2C6E6A', '#C88D2E', '#475234'];
+const BAR_COLORS = ['#C65D3B', '#C65D3B', '#6F63D9', '#2C6E6A', '#C88D2E', '#475234'];
 const VOTE_PACKS = [1, 5, 10, 25, 50];
 
 function formatKes(cents: number): string {
@@ -221,7 +221,7 @@ export function AwardsPage() {
         className="flex flex-col xl:flex-row xl:items-end justify-between gap-8 pb-10 border-b border-[#E2E2E6] dark:border-[#242428]"
       >
         <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] uppercase text-[#CF432E] dark:text-[#F4B49C] mb-3">
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] uppercase text-[#C65D3B] dark:text-[#C65D3B] mb-3">
             <Trophy className="h-3.5 w-3.5" />
             <span>
               Global Writer Awards · {formatUsd(DEFAULT_VOTE_PRICE_USD_CENTS)} USD /{' '}
@@ -257,7 +257,7 @@ export function AwardsPage() {
               key={stat.label}
               className="rounded-[24px] bg-white dark:bg-[#19191F] border border-[#E6E6EA] dark:border-[#272730] px-4 py-4 min-w-[126px] card-depth-shadow"
             >
-              <stat.icon className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C] mb-2" />
+              <stat.icon className="h-4 w-4 text-[#C65D3B] dark:text-[#C65D3B] mb-2" />
               <div className="text-[19px] font-extrabold tabular-nums truncate">{stat.value}</div>
               <div className="text-[11px] text-[#6E6E74] dark:text-[#96928C]">{stat.label}</div>
             </div>
@@ -274,7 +274,7 @@ export function AwardsPage() {
               onClick={() => setActiveCategory('all')}
               className={`px-4 h-9 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeCategory === 'all'
-                  ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                  ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                   : 'bg-black/[0.05] text-[#4F4F57] hover:bg-black/[0.09] dark:bg-white/[0.06] dark:text-[#C0BCB5] dark:hover:bg-white/[0.11]'
               }`}
             >
@@ -290,7 +290,7 @@ export function AwardsPage() {
                   onClick={() => setActiveCategory(cat)}
                   className={`px-4 h-9 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                      ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                       : 'bg-black/[0.05] text-[#4F4F57] hover:bg-black/[0.09] dark:bg-white/[0.06] dark:text-[#C0BCB5] dark:hover:bg-white/[0.11]'
                   }`}
                 >
@@ -311,7 +311,7 @@ export function AwardsPage() {
             onClick={() => setCurrency('USD')}
             className={`px-3.5 h-7 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
               currency === 'USD'
-                ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                 : 'text-[#626268] dark:text-[#A19D97]'
             }`}
           >
@@ -322,7 +322,7 @@ export function AwardsPage() {
             onClick={() => setCurrency('KES')}
             className={`px-3.5 h-7 rounded-full text-[11.5px] font-bold transition-colors cursor-pointer ${
               currency === 'KES'
-                ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                 : 'text-[#626268] dark:text-[#A19D97]'
             }`}
           >
@@ -339,7 +339,7 @@ export function AwardsPage() {
         </div>
       ) : visibleAwards.length === 0 ? (
         <div className="py-24 text-center">
-          <Trophy className="h-10 w-10 mx-auto text-[#CF432E] dark:text-[#F4B49C] opacity-70 mb-4" />
+          <Trophy className="h-10 w-10 mx-auto text-[#C65D3B] dark:text-[#C65D3B] opacity-70 mb-4" />
           <h2 className="text-[22px] font-bold">No categories in this filter yet</h2>
           <p className="mt-2 text-[14px] text-[#6E6E74] dark:text-[#96928C]">
             Switch back to All Categories to view active polls and contestants.
@@ -365,14 +365,14 @@ export function AwardsPage() {
                   onClick={() => setSelectedAwardId(award.id)}
                   className={`rounded-[28px] p-6 md:p-8 border transition-all bg-white dark:bg-[#16161C] card-depth-shadow cursor-pointer ${
                     isSelected
-                      ? 'border-[#CF432E]/50 dark:border-[#F4B49C]/40'
-                      : 'border-[#E6E6EA] dark:border-[#26262F] hover:border-[#CF432E]/30'
+                      ? 'border-[#C65D3B]/50 dark:border-[#C65D3B]/40'
+                      : 'border-[#E6E6EA] dark:border-[#26262F] hover:border-[#C65D3B]/30'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-[#ECEBE7] dark:border-[#25252E]">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em]">
-                        <span className="text-[#CF432E] dark:text-[#F4B49C]">{award.category}</span>
+                        <span className="text-[#C65D3B] dark:text-[#C65D3B]">{award.category}</span>
                         <span className="text-[#A1A1AA]">·</span>
                         <span className="text-[#6E6E74] dark:text-[#96928C]">{award.season}</span>
                         <span className="text-[#A1A1AA]">·</span>
@@ -396,7 +396,7 @@ export function AwardsPage() {
                         {award.description}
                       </p>
                       {award.prizeGiftNote && (
-                        <div className="mt-3 inline-flex items-center gap-2 text-[12px] font-medium text-[#CF432E] dark:text-[#F4B49C]">
+                        <div className="mt-3 inline-flex items-center gap-2 text-[12px] font-medium text-[#C65D3B] dark:text-[#C65D3B]">
                           <Gift className="h-3.5 w-3.5 shrink-0" />
                           <span>{award.prizeGiftNote}</span>
                         </div>
@@ -428,7 +428,7 @@ export function AwardsPage() {
                             nominee.isWinner
                               ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-400/50'
                               : isVoted
-                                ? 'bg-[#CF432E]/[0.06] dark:bg-[#F4B49C]/10 border-[#CF432E]/45 dark:border-[#F4B49C]/45'
+                                ? 'bg-[#C65D3B]/[0.06] dark:bg-[#C65D3B]/10 border-[#C65D3B]/45 dark:border-[#C65D3B]/45'
                                 : 'bg-[#F8F8FA] dark:bg-[#1E1E26] border-transparent hover:border-black/10 dark:hover:border-white/10'
                           }`}
                         >
@@ -454,7 +454,7 @@ export function AwardsPage() {
                                     openAuthorProfile(nominee.author);
                                   }}
                                   title={`View ${nominee.author.name}'s profile and books`}
-                                  className="text-[15px] font-bold truncate hover:text-[#CF432E] dark:hover:text-[#F4B49C] hover:underline cursor-pointer transition-colors"
+                                  className="text-[15px] font-bold truncate hover:text-[#C65D3B] dark:hover:text-[#C65D3B] hover:underline cursor-pointer transition-colors"
                                 >
                                   {nominee.author.name}
                                 </button>
@@ -473,7 +473,7 @@ export function AwardsPage() {
                                     {nominee.votes} votes ·{' '}
                                     {formatAmount(nomineeRaised, currency, currency === 'USD')}
                                   </span>
-                                  <span className="text-[#CF432E] dark:text-[#F4B49C]">
+                                  <span className="text-[#C65D3B] dark:text-[#C65D3B]">
                                     {nominee.sharePct}%
                                   </span>
                                 </div>
@@ -486,7 +486,7 @@ export function AwardsPage() {
                                       nominee.isWinner
                                         ? 'bg-amber-500'
                                         : isVoted
-                                          ? 'bg-[#CF432E] dark:bg-[#F4B49C]'
+                                          ? 'bg-[#C65D3B] dark:bg-[#C65D3B]'
                                           : 'bg-[#141414]/65 dark:bg-white/45'
                                     }`}
                                   />
@@ -510,7 +510,7 @@ export function AwardsPage() {
                                 }}
                                 className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
                                   isVoted
-                                    ? 'bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                                    ? 'bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white'
                                     : 'bg-white dark:bg-[#272732] border border-black/10 dark:border-white/15 hover:bg-[#141414] hover:text-white dark:hover:bg-white dark:hover:text-[#111111]'
                                 }`}
                               >
@@ -542,7 +542,7 @@ export function AwardsPage() {
             {activeAward && (
               <div className="rounded-[28px] p-6 bg-white dark:bg-[#16161C] border border-[#E6E6EA] dark:border-[#26262F] card-depth-shadow">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#CF432E] dark:text-[#F4B49C]">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C65D3B] dark:text-[#C65D3B]">
                     Live Standings
                   </span>
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
@@ -592,7 +592,7 @@ export function AwardsPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/login')}
-                    className="mt-5 w-full h-11 rounded-full bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111] text-[13px] font-semibold cursor-pointer"
+                    className="mt-5 w-full h-11 rounded-full bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white text-[13px] font-semibold cursor-pointer"
                   >
                     Sign in to vote ({activeUnitLabel} / vote)
                   </button>
@@ -602,13 +602,13 @@ export function AwardsPage() {
 
             <div className="rounded-[28px] p-5 bg-[#FAF4F0] dark:bg-[#1D191B] border border-[#EED9CE] dark:border-[#3A2C2E] text-[13px] leading-relaxed text-[#5C4942] dark:text-[#D5C3BC] space-y-3 card-depth-shadow">
               <div className="flex items-center gap-2 font-bold text-[#141414] dark:text-[#F5F3F0]">
-                <HeartHandshake className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                <HeartHandshake className="h-4 w-4 text-[#C65D3B] dark:text-[#C65D3B]" />
                 <span>Where your {activeUnitLabel} vote goes</span>
               </div>
               <p>
                 Every paid vote supports contestant gifts, cash awards, and publishing grants that help rising independent writers grow globally.
               </p>
-              <div className="flex items-center gap-2 text-[12px] font-semibold text-[#CF432E] dark:text-[#F4B49C]">
+              <div className="flex items-center gap-2 text-[12px] font-semibold text-[#C65D3B] dark:text-[#C65D3B]">
                 <Globe2 className="h-3.5 w-3.5" />
                 <span>Empowering global voices across every genre</span>
               </div>
@@ -641,7 +641,7 @@ export function AwardsPage() {
               className="relative z-10 w-full max-w-[460px] rounded-[28px] bg-white dark:bg-[#17171D] border border-[#E6E6EC] dark:border-[#2A2A35] card-depth-shadow overflow-hidden"
             >
               <div className="flex items-center justify-between px-6 py-4 border-b border-[#ECEEF3] dark:border-[#24242F]">
-                <div className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#CF432E] dark:text-[#F4B49C]">
+                <div className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#C65D3B] dark:text-[#C65D3B]">
                   <Trophy className="h-4 w-4" />
                   <span>Support Contestant</span>
                 </div>
@@ -661,7 +661,7 @@ export function AwardsPage() {
                 <div className="flex items-center gap-4 p-3.5 rounded-[20px] bg-[#F7F7FA] dark:bg-[#1E1E27]">
                   <AuthorAvatar author={modal.nominee.author} size="lg" ring />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-semibold text-[#CF432E] dark:text-[#F4B49C] uppercase tracking-wider">
+                    <div className="text-[11px] font-semibold text-[#C65D3B] dark:text-[#C65D3B] uppercase tracking-wider">
                       {modal.award.category}
                     </div>
                     <div className="text-[17px] font-extrabold truncate">
@@ -682,7 +682,7 @@ export function AwardsPage() {
                       onClick={() => setCurrency('USD')}
                       className={`px-3 h-7 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
                         currency === 'USD'
-                          ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                          ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                           : 'text-[#626268] dark:text-[#A19D97]'
                       }`}
                     >
@@ -693,7 +693,7 @@ export function AwardsPage() {
                       onClick={() => setCurrency('KES')}
                       className={`px-3 h-7 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
                         currency === 'KES'
-                          ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                          ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                           : 'text-[#626268] dark:text-[#A19D97]'
                       }`}
                     >
@@ -719,7 +719,7 @@ export function AwardsPage() {
                         onClick={() => setVotesCount(qty)}
                         className={`h-9 rounded-xl text-[12.5px] font-bold tabular-nums transition-colors cursor-pointer ${
                           votesCount === qty
-                            ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111111]'
+                            ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                             : 'bg-black/[0.05] dark:bg-white/[0.07] hover:bg-black/[0.1] dark:hover:bg-white/[0.12]'
                         }`}
                       >
@@ -775,7 +775,7 @@ export function AwardsPage() {
                         onClick={() => setPaymentMethod(ch.id)}
                         className={`h-11 rounded-xl border text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                           paymentMethod === ch.id
-                            ? 'border-[#CF432E] bg-[#CF432E]/10 text-[#CF432E] dark:border-[#F4B49C] dark:bg-[#F4B49C]/15 dark:text-[#F4B49C]'
+                            ? 'border-[#C65D3B] bg-[#C65D3B]/10 text-[#C65D3B] dark:border-[#C65D3B] dark:bg-[#C65D3B]/15 dark:text-[#C65D3B]'
                             : 'border-[#E2E2E8] dark:border-[#2C2C38] text-[#5C5C63] dark:text-[#A19D97]'
                         }`}
                       >
@@ -792,7 +792,7 @@ export function AwardsPage() {
                     <div className="font-semibold">Total Contribution</div>
                     <div>Funds contestant gifts &amp; rising writers</div>
                   </div>
-                  <div className="text-[22px] font-extrabold tabular-nums text-[#CF432E] dark:text-[#F4B49C]">
+                  <div className="text-[22px] font-extrabold tabular-nums text-[#C65D3B] dark:text-[#C65D3B]">
                     {formatAmount(
                       votesCount * getUnitCents(modal.award, currency),
                       currency,
@@ -805,7 +805,7 @@ export function AwardsPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => void submitPaidVote()}
-                  className="w-full h-12 rounded-2xl bg-[#CF432E] hover:bg-[#B73825] dark:bg-[#F4B49C] dark:hover:bg-[#F7C5B2] text-white dark:text-[#111111] text-[13.5px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                  className="w-full h-12 rounded-2xl bg-[#C65D3B] hover:bg-[#A84A2C] dark:bg-[#C65D3B] dark:hover:bg-[#D86E4A] text-white dark:text-white text-[13.5px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {submitting
                     ? 'Processing Paystack vote...'

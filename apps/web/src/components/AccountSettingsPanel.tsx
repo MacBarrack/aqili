@@ -250,17 +250,17 @@ export function AccountSettingsPanel({
   ];
 
   const inputClass =
-    'w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#111113] border border-[#E2E2E6] dark:border-[#2A2A2E] text-[13.5px] text-[#141414] dark:text-[#FFFFFF] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+    'w-full h-11 px-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#111113] border border-[#E2E2E6] dark:border-[#2A2A2E] text-[13.5px] text-[#141414] dark:text-[#FFFFFF] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]';
 
   return (
     <div className="space-y-6">
       <div className="rounded-3xl bg-[#FFFFFF] dark:bg-[#141416] border border-[#E6E8EF] dark:border-[#262629] p-6 card-depth-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-2xl bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111113] flex items-center justify-center text-[18px] font-extrabold shrink-0">
+          <div className="w-14 h-14 rounded-2xl bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white flex items-center justify-center text-[18px] font-extrabold shrink-0">
             {user.initials}
           </div>
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#CF432E] dark:text-[#F4B49C]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#C65D3B] dark:text-[#C65D3B]">
               {portalLabel} Account
             </div>
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em] truncate">{user.name}</h2>
@@ -321,7 +321,7 @@ export function AccountSettingsPanel({
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#141414] text-white dark:bg-[#F4B49C] dark:text-[#111113]'
+                  ? 'bg-[#141414] text-white dark:bg-[#C65D3B] dark:text-white'
                   : 'text-[#5C5C63] dark:text-[#A1A1AA] hover:bg-[#F2F3F7] dark:hover:bg-[#1C1C20]'
               }`}
             >
@@ -387,7 +387,7 @@ export function AccountSettingsPanel({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell readers or colleagues a little about yourself..."
-              className="w-full p-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#111113] border border-[#E2E2E6] dark:border-[#2A2A2E] text-[13.5px] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]"
+              className="w-full p-3.5 rounded-xl bg-[#F6F6F8] dark:bg-[#111113] border border-[#E2E2E6] dark:border-[#2A2A2E] text-[13.5px] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
             />
           </div>
           <div className="flex items-center justify-between pt-2">
@@ -397,7 +397,7 @@ export function AccountSettingsPanel({
             <button
               type="submit"
               disabled={savingProfile}
-              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111113] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
             >
               {savingProfile ? 'Saving...' : 'Save Profile'}
             </button>
@@ -445,7 +445,7 @@ export function AccountSettingsPanel({
                   type="checkbox"
                   checked={notifPrefs[key]}
                   onChange={(e) => setNotifPrefs((prev) => ({ ...prev, [key]: e.target.checked }))}
-                  className="h-4 w-4 accent-[#CF432E] dark:accent-[#F4B49C]"
+                  className="h-4 w-4 accent-[#C65D3B] dark:accent-[#C65D3B]"
                 />
               </label>
             ))}
@@ -456,7 +456,7 @@ export function AccountSettingsPanel({
               type="button"
               onClick={savePreferences}
               disabled={savingPrefs}
-              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111113] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
             >
               {savingPrefs ? 'Saving...' : 'Save Preferences'}
             </button>
@@ -470,7 +470,7 @@ export function AccountSettingsPanel({
           className="rounded-3xl bg-[#FFFFFF] dark:bg-[#141416] border border-[#E6E8EF] dark:border-[#262629] p-6 md:p-8 space-y-5 card-depth-shadow max-w-2xl"
         >
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#CF432E] dark:text-[#F4B49C] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FCEEEB] dark:bg-[#35221C] text-[#C65D3B] dark:text-[#C65D3B] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
@@ -518,7 +518,7 @@ export function AccountSettingsPanel({
             <button
               type="submit"
               disabled={savingPassword}
-              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111113] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
             >
               {savingPassword ? 'Updating...' : 'Update Password'}
             </button>
@@ -547,7 +547,7 @@ export function AccountSettingsPanel({
             <div className="rounded-2xl bg-[#FFFFFF] dark:bg-[#141416] border border-[#E6E8EF] dark:border-[#262629] p-5 card-depth-shadow">
               <div className="flex items-center justify-between text-[12px] font-semibold text-[#6E6E74] dark:text-[#A1A1AA]">
                 <span>Writer Studio Plan</span>
-                <Wallet className="w-4 h-4 text-[#CF432E] dark:text-[#F4B49C]" />
+                <Wallet className="w-4 h-4 text-[#C65D3B] dark:text-[#C65D3B]" />
               </div>
               <div className="mt-2 text-[20px] font-extrabold">
                 {billing?.writerSubscription?.packageName || (isWriter ? 'Basic Trial' : 'Not Activated')}
@@ -641,13 +641,13 @@ export function AccountSettingsPanel({
                         onClick={() => setPayoutPreference(opt.id)}
                         className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
                           active
-                            ? 'border-[#CF432E] dark:border-[#F4B49C] bg-[#FDF1ED] dark:bg-[#261C19]'
+                            ? 'border-[#C65D3B] dark:border-[#C65D3B] bg-[#FDF1ED] dark:bg-[#261C19]'
                             : 'border-[#E2E2E6] dark:border-[#2A2A2E] bg-[#F8F9FB] dark:bg-[#111113] hover:border-[#C7CAD3] dark:hover:border-[#3D3D46]'
                         }`}
                       >
                         <Icon
                           className={`h-4 w-4 mb-1.5 ${
-                            active ? 'text-[#CF432E] dark:text-[#F4B49C]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
+                            active ? 'text-[#C65D3B] dark:text-[#C65D3B]' : 'text-[#6E6E74] dark:text-[#A1A1AA]'
                           }`}
                         />
                         <div className="text-[12.5px] font-bold leading-tight">{opt.label}</div>
@@ -735,7 +735,7 @@ export function AccountSettingsPanel({
               <button
                 type="submit"
                 disabled={savingBilling}
-                className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111113] text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[13px] font-bold transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {savingBilling ? 'Saving...' : 'Save Billing Account'}
               </button>
@@ -849,7 +849,7 @@ export function AccountSettingsPanel({
                   setInfoModal(null);
                   navigate('/advertise');
                 }}
-                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
               </button>
@@ -875,7 +875,7 @@ export function AccountSettingsPanel({
                   setInfoModal(null);
                   navigate('/pricing');
                 }}
-                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-[#18191D] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
               </button>

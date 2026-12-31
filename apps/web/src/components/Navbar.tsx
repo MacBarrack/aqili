@@ -29,6 +29,8 @@ export function Navbar() {
   const { path, navigate, user, theme, toggleTheme, setMenuDrawerOpen, setSearchOverlayOpen } = useAqili();
   const [scrolled, setScrolled] = useState(false);
 
+  const isHome = path === '/' || path === '';
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
@@ -38,97 +40,106 @@ export function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-all duration-300 ${
-        scrolled
+      className={`${isHome ? 'relative' : 'sticky top-0'} z-40 transition-all duration-300 ${
+        !isHome && scrolled
           ? 'glass-surface border-b border-black/[0.06] dark:border-white/[0.08] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.18)] dark:shadow-[0_12px_36px_-12px_rgba(0,0,0,0.65)]'
           : 'bg-transparent border-b border-transparent shadow-none'
       }`}
     >
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-4 px-5 md:px-10">
+      <div className={`mx-auto flex ${isHome ? 'h-[72px]' : 'h-[68px]'} max-w-[1440px] items-center justify-between gap-4 px-6 md:px-12`}>
         {/* Left: Brand mark */}
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="flex items-center text-[#141414] dark:text-[#F5F3F0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CF432E] dark:focus-visible:ring-[#F4B49C] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center text-[#111111] dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C65D3B] rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
           aria-label="AQILI Home"
         >
-          <AqiliLogo variant="full" size="sm" />
+          <AqiliLogo variant={isHome ? 'mark' : 'full'} size={isHome ? 'md' : 'sm'} />
+          {isHome && (
+            <span className="ml-2 text-[14px] font-extrabold tracking-[0.16em] text-[#C65D3B] uppercase">
+              AQILI
+            </span>
+          )}
         </button>
 
-        {/* Center: Pure floating creative icons (zero box background) */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1.5"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = path === item.to || path.startsWith(`${item.to}/`);
-
-            return (
-              <button
-                key={item.to}
-                type="button"
-                onClick={() => navigate(item.to)}
-                aria-label={item.label}
-                aria-current={active ? 'page' : undefined}
-                title={item.label}
-                className={`group relative h-9 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
-                  active
-                    ? 'px-3.5 text-[#CF432E] dark:text-[#111111]'
-                    : 'w-9 text-[#4A4A52] hover:text-[#141414] dark:text-[#B5B1AA] dark:hover:text-[#F4B49C]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="aqili-nav-active-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#CF432E]/12 dark:bg-[#F4B49C]"
-                  />
-                )}
-                <Icon
-                  className="relative z-10 h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110"
-                  strokeWidth={active ? 2.25 : 1.85}
-                />
-                {active ? (
-                  <span className="relative z-10 ml-1.5 text-[12px] font-semibold tracking-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
-                ) : (
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#141416] dark:bg-[#F5F3F0] text-white dark:text-[#141416] text-[11px] font-semibold whitespace-nowrap opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg"
-                  >
-                    {item.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Right: Minimal floating controls */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSearchOverlayOpen(true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#45454A] hover:text-[#141414] dark:text-[#C5C0B8] dark:hover:text-[#F4B49C] transition-colors cursor-pointer"
-            aria-label="Search catalog"
-            title="Search"
+        {/* Center: Pure floating creative icons on inner catalog pages (hidden on / to match reference) */}
+        {!isHome && (
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-1.5"
           >
-            <Search className="h-[18px] w-[18px]" strokeWidth={1.85} />
-          </button>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = path === item.to || path.startsWith(`${item.to}/`);
+
+              return (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  title={item.label}
+                  className={`group relative h-9 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                    active
+                      ? 'px-3.5 text-[#C65D3B] dark:text-white'
+                      : 'w-9 text-[#4A4A52] hover:text-[#141414] dark:text-[#B5B1AA] dark:hover:text-[#D86E4A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="aqili-nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-[#C65D3B]/12 dark:bg-[#C65D3B]"
+                    />
+                  )}
+                  <Icon
+                    className="relative z-10 h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110"
+                    strokeWidth={active ? 2.25 : 1.85}
+                  />
+                  {active ? (
+                    <span className="relative z-10 ml-1.5 text-[12px] font-semibold tracking-tight whitespace-nowrap">
+                      {item.label}
+                    </span>
+                  ) : (
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute top-[calc(100%+8px)] left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#141416] dark:bg-white text-white dark:text-[#111111] text-[11px] font-semibold whitespace-nowrap opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg"
+                    >
+                      {item.label}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Right: Minimal controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isHome && (
+            <button
+              type="button"
+              onClick={() => setSearchOverlayOpen(true)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#45454A] hover:text-[#141414] dark:text-[#C5C0B8] dark:hover:text-[#D86E4A] transition-colors cursor-pointer"
+              aria-label="Search catalog"
+              title="Search"
+            >
+              <Search className="h-[18px] w-[18px]" strokeWidth={1.85} />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#45454A] hover:text-[#141414] dark:text-[#C5C0B8] dark:hover:text-[#F4B49C] transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#45454A] hover:text-[#111111] dark:text-[#C5C0B8] dark:hover:text-white transition-colors cursor-pointer"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
           >
             {theme === 'dark' ? (
-              <Sun className="h-[18px] w-[18px]" strokeWidth={1.85} />
+              <Sun className="h-[17px] w-[17px]" strokeWidth={1.85} />
             ) : (
-              <Moon className="h-[18px] w-[18px]" strokeWidth={1.85} />
+              <Moon className="h-[17px] w-[17px]" strokeWidth={1.85} />
             )}
           </button>
 
@@ -138,9 +149,9 @@ export function Navbar() {
               onClick={() => navigate('/reader')}
               aria-label="Open Reader Portal"
               title={user.name}
-              className="ml-1 h-9 pl-1.5 pr-3 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-[#141414] dark:text-[#F5F3F0] inline-flex items-center gap-1.5 text-[12px] font-semibold transition-colors cursor-pointer"
+              className="h-9 pl-1.5 pr-3 rounded-full bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#111111] dark:text-white inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors cursor-pointer"
             >
-              <span className="h-6 w-6 rounded-full bg-[#CF432E] dark:bg-[#F4B49C] text-white dark:text-[#111111] flex items-center justify-center text-[10px] font-bold">
+              <span className="h-6 w-6 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[10px] font-bold">
                 {user.initials}
               </span>
               <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
@@ -149,23 +160,26 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => navigate('/login')}
-              aria-label="Sign in or join"
-              title="Sign in"
-              className="ml-1 h-9 px-3.5 rounded-full bg-[#141414] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111111] dark:hover:bg-[#F7C5B2] text-white inline-flex items-center gap-1.5 text-[12px] font-semibold transition-colors cursor-pointer"
+              aria-label="Join AQILI"
+              className={`h-8 px-4 inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+                isHome
+                  ? 'rounded-[3px] bg-[#E8E9ED] hover:bg-[#C65D3B] text-[#111111] hover:text-white dark:bg-[#1A1A1A] dark:text-white dark:hover:bg-[#C65D3B]'
+                  : 'rounded-full bg-[#141414] hover:bg-[#C65D3B] dark:bg-[#C65D3B] dark:text-white dark:hover:bg-[#D86E4A] text-white'
+              }`}
             >
-              <UserRound className="h-3.5 w-3.5" strokeWidth={2.2} />
-              <span className="hidden sm:inline">Join</span>
+              {!isHome && <UserRound className="h-3.5 w-3.5" strokeWidth={2.2} />}
+              <span>{isHome ? 'JOIN US' : 'Join'}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setMenuDrawerOpen(true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#141414] dark:text-[#F5F3F0] hover:text-[#CF432E] dark:hover:text-[#F4B49C] transition-colors cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#111111] dark:text-white hover:text-[#C65D3B] transition-colors cursor-pointer"
             aria-label="Open menu"
             title="Menu"
           >
-            <Menu className="h-[19px] w-[19px]" strokeWidth={2} />
+            <Menu className="h-[20px] w-[20px]" strokeWidth={2.2} />
           </button>
         </div>
       </div>
