@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Ban,
+  BookOpen,
   Building2,
   Check,
   CheckCircle2,
@@ -24,10 +25,14 @@ import {
   Database,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   Flag,
   Handshake,
+  Headphones,
   LayoutDashboard,
+  LayoutGrid,
+  List,
   Lock,
   Megaphone,
   Moon,
@@ -37,6 +42,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -74,6 +80,7 @@ import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import { BookCover } from '../components/BookCover.tsx';
 import { PasswordInput } from '../components/PasswordInput.tsx';
 import { AccountSettingsPanel } from '../components/AccountSettingsPanel.tsx';
 import {
@@ -105,24 +112,16 @@ import {
   ROLE_META,
 } from '../components/StyledPickers.tsx';
 
-const SALES_CHART_CONFIG: ChartConfig = {
-  writerNet: { label: 'Writer Net', color: '#F4B49C' },
-  commission: { label: 'Commission', color: '#CF432E' },
-};
-
-const CATALOG_CHART_CONFIG: ChartConfig = {
-  count: { label: 'Titles', color: '#6F63D9' },
-};
-
 const PAYOUT_CHART_CONFIG: ChartConfig = {
-  amountUsd: { label: 'Amount (USD)', color: '#2C6E6A' },
+  amountUsd: { label: 'Amount (USD)', color: '#7D92C7' },
 };
 
 const AWARD_CHART_CONFIG: ChartConfig = {
-  votes: { label: 'Votes', color: '#CF432E' },
+  votes: { label: 'Votes', color: '#222224' },
 };
 
-const AWARD_BAR_COLORS = ['#CF432E', '#F4B49C', '#6F63D9', '#2C6E6A', '#C88D2E', '#475234'];
+const AWARD_BAR_COLORS_LIGHT = ['#7D92C7', '#222224', '#A29D8E', '#8F967B', '#C9B37D', '#5B5A55'];
+const AWARD_BAR_COLORS_DARK = ['#FFFFFF', '#D4D4D4', '#A3A3A3', '#737373', '#525252', '#404040'];
 
 interface AdminOverviewData {
   metrics: {
@@ -206,9 +205,29 @@ const BANNER_GRADIENTS = [
 ];
 
 const inputCls =
-  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[13px] placeholder:text-[#9296A1] focus:outline-none focus:border-[#CF432E] dark:focus:border-[#F4B49C]';
+  'w-full h-10 px-3.5 rounded-xl bg-white/90 dark:bg-white/[0.06] border border-[#D8D6CF] dark:border-white/16 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/45';
 
 const ADMIN_ROLE_LIST: UserRole[] = ['super_admin', 'admin', 'finance_admin', 'content_moderator'];
+
+function formatDurationShort(totalSec?: number): string {
+  if (!totalSec || totalSec <= 0) return '—';
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.max(1, Math.round((totalSec % 3600) / 60));
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+}
+
+function getPubStatusBadge(status: Publication['status']): string {
+  if (status === 'published') return 'console-badge-solid';
+  if (status === 'pending_review') return 'console-badge-accent';
+  if (status === 'draft') return 'console-badge-soft';
+  return 'console-badge-outline';
+}
+
+function getUserStatusBadge(status: PublicUser['status']): string {
+  if (status === 'active') return 'console-badge-solid';
+  if (status === 'suspended') return 'console-badge-soft';
+  return 'console-badge-outline';
+}
 
 function PackagePricingEditor({
   pkg,
@@ -260,7 +279,7 @@ function PackagePricingEditor({
     <form onSubmit={handleSubmit} className={`rounded-2xl p-6 space-y-5 ${tintClass}`}>
       <div className="flex items-center justify-between border-b border-black/8 dark:border-white/10 pb-3.5">
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">
             {pkg.code} Tier
           </span>
           <h2 className="text-[20px] font-bold">{pkg.name}</h2>
@@ -325,15 +344,15 @@ function PackagePricingEditor({
 
       <div className="flex flex-wrap gap-5 pt-1 text-[12px]">
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={canRunOffers} onChange={(e) => setCanRunOffers(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <input type="checkbox" checked={canRunOffers} onChange={(e) => setCanRunOffers(e.target.checked)} className="accent-[#222224] dark:accent-white" />
           <span>Promotions & Offers</span>
         </label>
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={advancedAnalytics} onChange={(e) => setAdvancedAnalytics(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <input type="checkbox" checked={advancedAnalytics} onChange={(e) => setAdvancedAnalytics(e.target.checked)} className="accent-[#222224] dark:accent-white" />
           <span>Advanced Analytics</span>
         </label>
         <label className="inline-flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={featuredEligible} onChange={(e) => setFeaturedEligible(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+          <input type="checkbox" checked={featuredEligible} onChange={(e) => setFeaturedEligible(e.target.checked)} className="accent-[#222224] dark:accent-white" />
           <span>Featured Showcase Eligible</span>
         </label>
       </div>
@@ -341,7 +360,7 @@ function PackagePricingEditor({
       <button
         type="submit"
         disabled={saving}
-        className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[12.5px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+        className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[12.5px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
       >
         {saving ? 'Saving...' : `Save ${pkg.name} Pricing`}
       </button>
@@ -401,7 +420,7 @@ function PrivateAdminSignIn() {
 
         <div className="relative -mt-6 rounded-t-3xl bg-white dark:bg-[#16161B] p-7 space-y-6">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">
               <Lock className="h-3.5 w-3.5" />
               <span>Restricted Console</span>
             </div>
@@ -457,7 +476,7 @@ function PrivateAdminSignIn() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] dark:hover:bg-[#F7C5B2] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-[#18191D] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               {busy ? 'Verifying...' : 'Sign In to Console'}
             </button>
@@ -481,7 +500,7 @@ function PrivateAdminSignIn() {
 }
 
 export function AdminConsolePage({ subPath }: { subPath: string }) {
-  const { user, isAdmin, navigate, refreshBootstrap, toast } = useAqili();
+  const { user, isAdmin, theme, navigate, refreshBootstrap, toast } = useAqili();
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [sysData, setSysData] = useState<SystemStatusData | null>(null);
 
@@ -489,6 +508,9 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [globalSearch, setGlobalSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [pubStatusFilter, setPubStatusFilter] = useState('all');
+  const [catalogFormatFilter, setCatalogFormatFilter] = useState<'all' | 'ebook' | 'audiobook' | 'bundle'>('all');
+  const [catalogViewMode, setCatalogViewMode] = useState<'grid' | 'table'>('grid');
+  const [overviewShelfTab, setOverviewShelfTab] = useState<'all' | 'ebook' | 'audiobook'>('all');
   const [salesDate, setSalesDate] = useState('');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [payRefDrafts, setPayRefDrafts] = useState<Record<string, string>>({});
@@ -535,11 +557,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   const [revokeUnpublishAll, setRevokeUnpublishAll] = useState(true);
   const [revokingBusy, setRevokingBusy] = useState(false);
 
-  // Partner verification drawer & live awards popup
+  // Partner verification drawer, inspection drawers & live awards popup
   const [reviewingPartner, setReviewingPartner] = useState<PartnerApplication | null>(null);
   const [partnerReviewNote, setPartnerReviewNote] = useState('');
   const [partnerReviewBusy, setPartnerReviewBusy] = useState(false);
   const [awardsPreviewOpen, setAwardsPreviewOpen] = useState(false);
+  const [inspectingPubId, setInspectingPubId] = useState<string | null>(null);
+  const [inspectingUser, setInspectingUser] = useState<PublicUser | null>(null);
+  const [inspectingAuthor, setInspectingAuthor] = useState<AuthorProfile | null>(null);
 
   // Global settings
   const [platformName, setPlatformName] = useState('AQILI');
@@ -598,15 +623,50 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
     [data]
   );
 
+  const activeFormatScope: 'all' | 'ebook' | 'audiobook' | 'bundle' =
+    section === 'books'
+      ? 'ebook'
+      : section === 'audiobooks'
+        ? 'audiobook'
+        : catalogFormatFilter;
+
   const filteredPubs = useMemo(() => {
     if (!data) return [];
     const q = globalSearch.trim().toLowerCase();
     return data.publications.filter((p) => {
-      const matchQ = !q || p.title.toLowerCase().includes(q) || p.authorName.toLowerCase().includes(q);
+      const matchQ =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.authorName.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
       const matchS = pubStatusFilter === 'all' || p.status === pubStatusFilter;
-      return matchQ && matchS;
+      const matchF =
+        activeFormatScope === 'all'
+          ? true
+          : activeFormatScope === 'ebook'
+            ? p.format === 'ebook' || p.format === 'bundle'
+            : activeFormatScope === 'audiobook'
+              ? p.format === 'audiobook' || p.format === 'bundle'
+              : p.format === activeFormatScope;
+      return matchQ && matchS && matchF;
     });
-  }, [data, globalSearch, pubStatusFilter]);
+  }, [data, globalSearch, pubStatusFilter, activeFormatScope]);
+
+  const inspectingPub = useMemo(
+    () => (inspectingPubId && data ? data.publications.find((p) => p.id === inspectingPubId) || null : null),
+    [inspectingPubId, data]
+  );
+
+  const overviewShelfPubs = useMemo(() => {
+    if (!data) return [];
+    return data.publications
+      .filter((p) => {
+        if (overviewShelfTab === 'all') return true;
+        if (overviewShelfTab === 'ebook') return p.format === 'ebook' || p.format === 'bundle';
+        return p.format === 'audiobook' || p.format === 'bundle';
+      })
+      .slice(0, 8);
+  }, [data, overviewShelfTab]);
 
   const filteredPurchases = useMemo(() => {
     if (!data) return [];
@@ -988,8 +1048,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       key: 'group-commerce',
       label: 'Commerce & Content',
       icon: Wallet,
-      to: '/admin/moderation',
+      to: '/admin/books',
       children: [
+        { key: 'books', label: 'Books & Ebooks', icon: BookOpen, to: '/admin/books', badge: data?.metrics.publishedBooks || 0 },
+        { key: 'audiobooks', label: 'Audiobooks', icon: Headphones, to: '/admin/audiobooks', badge: data?.metrics.publishedAudiobooks || 0 },
         { key: 'moderation', label: 'Catalog & Pricing', icon: ShieldAlert, to: '/admin/moderation', badge: data?.metrics.pendingSubmissions || 0 },
         { key: 'monetization', label: 'Monetization', icon: BadgeCheck, to: '/admin/monetization', badge: data?.metrics.pendingMonetization || 0 },
         { key: 'awards', label: 'Awards & Voting', icon: Trophy, to: '/admin/awards', badge: data?.metrics.openAwards || 0 },
@@ -1013,10 +1075,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
   ];
 
   const favourites: ConsoleFavourite[] = [
-    { label: 'Catalog Moderation', color: '#6C86C2', to: '/admin/moderation' },
+    { label: 'Books & Ebooks', color: '#6C86C2', to: '/admin/books' },
+    { label: 'Audiobooks', color: '#526D67', to: '/admin/audiobooks' },
     { label: 'System & Logs', color: '#8B7968', to: '/admin/system' },
-    { label: 'Paystack Payouts', color: '#526D67', to: '/admin/payouts' },
-    { label: 'Admins & RBAC', color: '#4B5563', to: '/admin/admins' },
+    { label: 'Paystack Payouts', color: '#4B5563', to: '/admin/payouts' },
   ];
 
   const loginLogs = filteredAudits.filter((l) => l.action === 'auth.login');
@@ -1059,26 +1121,27 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       };
     });
 
+  const isDark = theme === 'dark';
   const catalogBreakdownData = [
     {
       name: 'Ebooks',
       count: (data?.publications || []).filter((p) => p.format === 'ebook').length,
-      fill: '#6F63D9',
+      fill: isDark ? '#FFFFFF' : '#6C86C2',
     },
     {
       name: 'Audiobooks',
       count: (data?.publications || []).filter((p) => p.format === 'audiobook').length,
-      fill: '#2C6E6A',
+      fill: isDark ? '#A3A3A3' : '#526D67',
     },
     {
       name: 'Bundles',
       count: (data?.publications || []).filter((p) => p.format === 'bundle').length,
-      fill: '#CF432E',
+      fill: isDark ? '#666666' : '#8B7968',
     },
     {
       name: 'Pending',
       count: (data?.publications || []).filter((p) => p.status === 'pending_review').length,
-      fill: '#C88D2E',
+      fill: isDark ? '#404040' : '#E3CE91',
     },
   ];
 
@@ -1091,14 +1154,21 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           .reduce((s, p) => s + p.amountUsdCents, 0) / 100
       ).toFixed(2)
     ),
-    fill:
-      status === 'paid'
-        ? '#2C6E6A'
+    fill: isDark
+      ? status === 'paid'
+        ? '#FFFFFF'
         : status === 'pending'
-          ? '#C88D2E'
+          ? '#A3A3A3'
           : status === 'approved'
-            ? '#6F63D9'
-            : '#B84A58',
+            ? '#666666'
+            : '#404040'
+      : status === 'paid'
+        ? '#526D67'
+        : status === 'pending'
+          ? '#E3CE91'
+          : status === 'approved'
+            ? '#6C86C2'
+            : '#8B7968',
   }));
 
   const filteredPayouts = (data?.payouts || []).filter((py) =>
@@ -1371,6 +1441,94 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 </div>
               </div>
 
+              {/* Books & Audiobooks Quick Shelf */}
+              <section className="console-card rounded-[26px] p-4 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-[16px] font-bold text-[#18181A] dark:text-white">
+                      Books & Audiobooks Catalog ({data.publications.length})
+                    </h2>
+                    <p className="text-[12px] text-[#7B7A74] dark:text-[#8E8E8E]">
+                      {data.metrics.publishedBooks} ebooks · {data.metrics.publishedAudiobooks} audiobooks · {data.metrics.pendingSubmissions} awaiting review
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                      { key: 'all', label: 'All' },
+                      { key: 'ebook', label: 'Books' },
+                      { key: 'audiobook', label: 'Audiobooks' },
+                    ] as const).map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() => setOverviewShelfTab(t.key)}
+                        className={`h-8 px-3 rounded-full text-[11.5px] font-semibold cursor-pointer transition ${
+                          overviewShelfTab === t.key
+                            ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                            : 'bg-[#ECEBE6] dark:bg-white/8 text-[#5B5A55] dark:text-[#D4D4D4]'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => navigate('/admin/books')}
+                      className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11.5px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      Open Catalog
+                    </button>
+                  </div>
+                </div>
+
+                {overviewShelfPubs.length === 0 ? (
+                  <div className="py-8 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                    No publications found for this filter.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                    {overviewShelfPubs.map((pub) => (
+                      <button
+                        key={pub.id}
+                        type="button"
+                        onClick={() => setInspectingPubId(pub.id)}
+                        className="group text-left rounded-2xl border border-[#E2E1DC] dark:border-white/12 bg-white/65 dark:bg-white/[0.04] overflow-hidden flex flex-col hover:border-[#6C86C2] dark:hover:border-white/35 transition cursor-pointer"
+                      >
+                        <div className="relative">
+                          <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/75 text-white inline-flex items-center gap-1">
+                            {pub.format === 'audiobook' ? (
+                              <Headphones className="h-2.5 w-2.5" />
+                            ) : (
+                              <BookOpen className="h-2.5 w-2.5" />
+                            )}
+                            {pub.format}
+                          </span>
+                        </div>
+                        <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                          <div>
+                            <div className="text-[12.5px] font-bold text-[#18181A] dark:text-white line-clamp-1">
+                              {pub.title}
+                            </div>
+                            <div className="text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                              {pub.authorName}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-1 pt-2 border-t border-[#E6E5DF] dark:border-white/10">
+                            <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
+                              {pub.status.replace('_', ' ')}
+                            </span>
+                            <span className="text-[11px] font-mono-num font-bold text-[#18181A] dark:text-white">
+                              {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               {/* Collapsible Detailed Charts Section */}
               <ConsoleCollapsibleSection
                 title="Detailed Revenue & Format Analytics"
@@ -1379,33 +1537,38 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               >
                 <div className="grid grid-cols-1 xl:grid-cols-5 gap-5">
                   <div className="xl:col-span-3 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
-                    <ChartContainer config={SALES_CHART_CONFIG} className="h-[220px] w-full">
+                    <ChartContainer config={{
+                      writerNet: { label: 'Writer Net', color: isDark ? '#FFFFFF' : '#7D94C4' },
+                      commission: { label: 'Commission', color: isDark ? '#737373' : '#C7AC63' },
+                    }} className="h-[220px] w-full">
                       <AreaChart data={salesSeriesData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                         <defs>
                           <linearGradient id="admNetGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#7D94C4" stopOpacity={0.4} />
-                            <stop offset="95%" stopColor="#7D94C4" stopOpacity={0.04} />
+                            <stop offset="5%" stopColor={isDark ? '#FFFFFF' : '#7D94C4'} stopOpacity={0.35} />
+                            <stop offset="95%" stopColor={isDark ? '#FFFFFF' : '#7D94C4'} stopOpacity={0.03} />
                           </linearGradient>
                           <linearGradient id="admCommGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#E3CE91" stopOpacity={0.45} />
-                            <stop offset="95%" stopColor="#E3CE91" stopOpacity={0.04} />
+                            <stop offset="5%" stopColor={isDark ? '#A3A3A3' : '#E3CE91'} stopOpacity={0.4} />
+                            <stop offset="95%" stopColor={isDark ? '#A3A3A3' : '#E3CE91'} stopOpacity={0.03} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
                         <XAxis dataKey="label" tickLine={false} axisLine={false} />
                         <YAxis tickLine={false} axisLine={false} />
                         <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `$${v.toFixed(2)}`} />} />
                         <ChartLegend content={<ChartLegendContent />} />
-                        <Area type="monotone" dataKey="writerNet" stackId="1" stroke="#7D94C4" strokeWidth={2} fill="url(#admNetGrad)" />
-                        <Area type="monotone" dataKey="commission" stackId="1" stroke="#C7AC63" strokeWidth={2} fill="url(#admCommGrad)" />
+                        <Area type="monotone" dataKey="writerNet" stackId="1" stroke={isDark ? '#FFFFFF' : '#7D94C4'} strokeWidth={2} fill="url(#admNetGrad)" />
+                        <Area type="monotone" dataKey="commission" stackId="1" stroke={isDark ? '#737373' : '#C7AC63'} strokeWidth={2} fill="url(#admCommGrad)" />
                       </AreaChart>
                     </ChartContainer>
                   </div>
 
                   <div className="xl:col-span-2 rounded-2xl p-4 bg-white/50 dark:bg-white/[0.03] border border-[#E2E1DC] dark:border-white/10">
-                    <ChartContainer config={CATALOG_CHART_CONFIG} className="h-[220px] w-full">
+                    <ChartContainer config={{
+                      count: { label: 'Titles', color: isDark ? '#FFFFFF' : '#6C86C2' },
+                    }} className="h-[220px] w-full">
                       <BarChart data={catalogBreakdownData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.25} />
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.22} />
                         <XAxis dataKey="name" tickLine={false} axisLine={false} />
                         <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
                         <ChartTooltip content={<ChartTooltipContent valueFormatter={(v) => `${v} titles`} />} />
@@ -1467,7 +1630,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       type="checkbox"
                       checked={promoteExistingAdmin}
                       onChange={(e) => setPromoteExistingAdmin(e.target.checked)}
-                      className="mt-0.5 accent-[#CF432E] dark:accent-[#F4B49C]"
+                      className="mt-0.5 accent-[#222224] dark:accent-white"
                     />
                     <span>
                       <strong>Promote existing account if email already exists</strong> — grants admin access while keeping their writer/reader account and password intact.
@@ -1480,7 +1643,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <button
                     type="submit"
                     disabled={creatingAdmin}
-                    className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <UserPlus className="h-4 w-4" />
                     {creatingAdmin ? 'Saving Admin...' : promoteExistingAdmin ? 'Create or Promote Admin' : 'Create Administrator'}
@@ -1515,7 +1678,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                                 setEditingUser(adm);
                                 setEditingRoles([...adm.roles]);
                               }}
-                              className="h-7 px-2.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer"
+                              className="h-7 px-2.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer"
                             >
                               Roles
                             </button>
@@ -1559,13 +1722,20 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           )}
 
           {section === 'users' && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 className="text-[26px] font-bold tracking-tight">Clients & Users ({filteredUsers.length})</h1>
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#18181A] dark:text-white">
+                    Clients & Users ({filteredUsers.length})
+                  </h1>
+                  <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                    Inspect account profiles, manage RBAC roles, suspend access, or revoke accounts.
+                  </p>
+                </div>
                 <AqiliSelect
                   value={roleFilter}
                   onChange={setRoleFilter}
-                  className="w-48"
+                  className="w-full sm:w-48"
                   options={[
                     { value: 'all', label: 'Role: All' },
                     { value: 'reader', label: 'Readers' },
@@ -1577,79 +1747,113 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   ]}
                 />
               </div>
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Client</th>
-                      <th className="py-3 px-4">Email</th>
-                      <th className="py-3 px-4">Roles</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                    {filteredUsers.map((u) => (
-                      <tr key={u.id}>
-                        <td className="py-3.5 px-4 font-semibold">{u.name}</td>
-                        <td className="py-3.5 px-4 text-[#6C707A] dark:text-[#9E9AA4]">{u.email}</td>
-                        <td className="py-3.5 px-4 text-[12px] capitalize">{u.roles.map((r) => r.replace('_', ' ')).join(' · ')}</td>
-                        <td className="py-3.5 px-4 text-[12px]">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
-                              u.status === 'active'
-                                ? 'bg-[#E6F4EC] text-[#1D5E45] dark:bg-[#0D2119] dark:text-[#7CE0B5]'
-                                : u.status === 'revoked'
-                                  ? 'bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A]'
-                                  : 'bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A]'
-                            }`}
-                          >
-                            {u.status}
+
+              <div className="console-card rounded-[24px] overflow-hidden">
+                {/* Mobile card stack */}
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                  {filteredUsers.map((u) => (
+                    <div key={u.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="h-9 w-9 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black font-bold text-[11px] flex items-center justify-center shrink-0">
+                            {u.initials}
                           </span>
-                          {u.status === 'revoked' && u.revokedReason && (
-                            <div className="text-[10.5px] text-[#9B2226] dark:text-[#FF8A8A] mt-1 max-w-[200px] truncate" title={u.revokedReason}>
-                              {u.revokedReason}
+                          <div className="min-w-0">
+                            <div className="font-bold text-[14px] text-[#18181A] dark:text-white truncate">{u.name}</div>
+                            <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{u.email}</div>
+                          </div>
+                        </div>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize shrink-0 ${getUserStatusBadge(u.status)}`}>
+                          {u.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {u.roles.map((r) => (
+                          <span key={r} className="console-badge-soft px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize">
+                            {r.replace('_', ' ')}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setInspectingUser(u)}
+                        className="w-full h-9 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> Inspect Account
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/10 text-[#7B7A74] dark:text-[#A3A3A3] text-[11.5px] uppercase tracking-wider">
+                        <th className="py-3.5 px-5 font-semibold">Client</th>
+                        <th className="py-3.5 px-4 font-semibold">Email</th>
+                        <th className="py-3.5 px-4 font-semibold">Roles</th>
+                        <th className="py-3.5 px-4 font-semibold">Status</th>
+                        <th className="py-3.5 px-5 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E1DC]/70 dark:divide-white/8">
+                      {filteredUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                          <td className="py-3.5 px-5 font-semibold">
+                            <div className="flex items-center gap-2.5">
+                              <span className="h-8 w-8 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black font-bold text-[10.5px] flex items-center justify-center shrink-0">
+                                {u.initials}
+                              </span>
+                              <span className="text-[#18181A] dark:text-white">{u.name}</span>
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                          {isSuperAdmin && (
+                          </td>
+                          <td className="py-3.5 px-4 text-[#7B7A74] dark:text-[#A3A3A3]">{u.email}</td>
+                          <td className="py-3.5 px-4 text-[11.5px] capitalize">
+                            <div className="flex flex-wrap gap-1">
+                              {u.roles.map((r) => (
+                                <span key={r} className="console-badge-soft px-2 py-0.5 rounded-full text-[10.5px] font-semibold capitalize">
+                                  {r.replace('_', ' ')}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-[12px]">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${getUserStatusBadge(u.status)}`}>
+                              {u.status}
+                            </span>
+                            {u.status === 'revoked' && u.revokedReason && (
+                              <div className="text-[10.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1 max-w-[200px] truncate" title={u.revokedReason}>
+                                {u.revokedReason}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-5 text-right whitespace-nowrap space-x-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingUser(u);
-                                setEditingRoles([...u.roles]);
-                              }}
-                              className="px-3 py-1.5 rounded-lg card-tint-lavender text-[11px] font-semibold cursor-pointer"
+                              onClick={() => setInspectingUser(u)}
+                              className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11.5px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                             >
-                              Roles
+                              Inspect
                             </button>
-                          )}
-                          {u.id !== user.id && (
-                            <>
+                            {isSuperAdmin && (
                               <button
                                 type="button"
-                                onClick={() => void toggleUserStatus(u)}
-                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#262626] text-[11px] font-semibold cursor-pointer"
+                                onClick={() => {
+                                  setEditingUser(u);
+                                  setEditingRoles([...u.roles]);
+                                }}
+                                className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11.5px] font-semibold cursor-pointer"
                               >
-                                {u.status === 'active' ? 'Suspend' : 'Reactivate'}
+                                Roles
                               </button>
-                              {u.status !== 'revoked' && (
-                                <button
-                                  type="button"
-                                  onClick={() => openRevokeModal(u)}
-                                  className="px-3 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Ban className="h-3 w-3" /> Revoke
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -1657,20 +1861,29 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           {section === 'authors' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-[26px] font-bold tracking-tight">Authors & Publishers ({data.authors.length})</h1>
-                <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">Manage verification badges, catalog footprint, and reader reach.</p>
+                <h1 className="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#18181A] dark:text-white">
+                  Authors & Publishers ({data.authors.length})
+                </h1>
+                <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                  Manage verification badges, inspect each author&apos;s books & audiobooks, and review follower reach.
+                </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {data.authors.map((a, idx) => (
                   <LayeredShowcaseCard
                     key={a.id}
-                    bannerStyle={`linear-gradient(135deg, ${a.avatarBg} 0%, ${idx % 2 === 0 ? '#6e7aa8' : '#b87664'} 100%)`}
+                    onClick={() => setInspectingAuthor(a)}
+                    bannerStyle={
+                      isDark
+                        ? `linear-gradient(135deg, #262626 0%, ${idx % 2 === 0 ? '#404040' : '#171717'} 100%)`
+                        : `linear-gradient(135deg, ${a.avatarBg} 0%, ${idx % 2 === 0 ? '#6C86C2' : '#8B7968'} 100%)`
+                    }
                     eyebrow={`${a.location} · ${a.verified ? 'VERIFIED' : 'UNVERIFIED'}`}
                     title={a.name}
                     footerLeft={
                       <div className="flex items-center gap-2 min-w-0">
                         <AuthorAvatar author={a} size="xs" ring />
-                        <span className="font-mono-num text-[11.5px] text-[#626670] dark:text-[#A4A1AA] truncate">
+                        <span className="font-mono-num text-[11.5px] text-[#5B5A55] dark:text-[#B5B5B5] truncate">
                           {a.publicationsCount} titles · {a.followersCount.toLocaleString()} fol.
                         </span>
                       </div>
@@ -1678,8 +1891,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                     footerRight={
                       <button
                         type="button"
-                        onClick={() => void toggleAuthorVerified(a)}
-                        className="h-7 px-3 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleAuthorVerified(a);
+                        }}
+                        className="h-7 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer"
                       >
                         {a.verified ? 'Unverify' : 'Verify'}
                       </button>
@@ -1690,20 +1906,31 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             </div>
           )}
 
-          {section === 'moderation' && (
-            <div className="space-y-6">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h1 className="text-[26px] font-bold tracking-tight">Catalog Review, Payment Gate & Pricing</h1>
-                    <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
-                      Paid ebooks and audiobooks must have confirmed payment before they can be published live.
-                    </p>
-                  </div>
+          {(section === 'books' || section === 'audiobooks' || section === 'moderation') && (
+            <div className="space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#18181A] dark:text-white">
+                    {section === 'books'
+                      ? `Books & Ebooks (${filteredPubs.length})`
+                      : section === 'audiobooks'
+                        ? `Audiobooks (${filteredPubs.length})`
+                        : `Catalog & Pricing (${filteredPubs.length})`}
+                  </h1>
+                  <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                    {section === 'books'
+                      ? 'Browse every ebook and bundle, check cover art and pricing, and open the review drawer to publish or moderate.'
+                      : section === 'audiobooks'
+                        ? 'Inspect narrated audiobooks, runtime metadata, payment gates, and hero showcase placements.'
+                        : 'Paid ebooks and audiobooks require confirmed payment before publishing live. Click any title to open full controls.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <AqiliSelect
                     value={pubStatusFilter}
                     onChange={setPubStatusFilter}
-                    className="w-48"
+                    className="w-44"
                     options={[
                       { value: 'all', label: 'Status: All' },
                       { value: 'published', label: 'Published' },
@@ -1711,292 +1938,305 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       { value: 'draft', label: 'Draft' },
                       { value: 'rejected', label: 'Rejected' },
                       { value: 'suspended', label: 'Suspended' },
+                      { value: 'unpublished', label: 'Unpublished' },
                     ]}
                   />
+                  <div className="inline-flex items-center p-1 rounded-full console-card">
+                    <button
+                      type="button"
+                      onClick={() => setCatalogViewMode('grid')}
+                      aria-label="Grid view"
+                      className={`h-8 w-8 rounded-full inline-flex items-center justify-center cursor-pointer transition ${
+                        catalogViewMode === 'grid'
+                          ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                          : 'text-[#7B7A74] dark:text-[#A3A3A3]'
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCatalogViewMode('table')}
+                      aria-label="Table view"
+                      className={`h-8 w-8 rounded-full inline-flex items-center justify-center cursor-pointer transition ${
+                        catalogViewMode === 'table'
+                          ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                          : 'text-[#7B7A74] dark:text-[#A3A3A3]'
+                      }`}
+                    >
+                      <List className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Title & Review Note</th>
-                      <th className="py-3 px-4">Author</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Payment Verification</th>
-                      <th className="py-3 px-4">USD Price</th>
-                      <th className="py-3 px-4">Hero Slot</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                    {filteredPubs.map((pub) => {
-                      const draft = priceDrafts[pub.id] ?? (pub.priceUsdCents / 100).toFixed(2);
-                      const payRef = payRefDrafts[pub.id] ?? (pub.paymentReference || '');
-                      const noteDraft = modNoteDrafts[pub.id] ?? (pub.moderationNote || '');
-                      const requiresPaymentGate = !pub.isFree && pub.priceUsdCents > 0;
-                      const blockedFromPublish = requiresPaymentGate && !pub.paymentConfirmed;
-                      return (
-                        <tr key={pub.id}>
-                          <td className="py-3 px-4 min-w-[210px]">
-                            <div className="font-semibold">{pub.title}</div>
-                            <input
-                              type="text"
-                              value={noteDraft}
-                              onChange={(e) => setModNoteDrafts((m) => ({ ...m, [pub.id]: e.target.value }))}
-                              placeholder="Optional editorial note..."
-                              className="mt-1.5 w-full h-7 px-2 rounded-lg bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[11px]"
-                            />
-                          </td>
-                          <td className="py-3 px-4 text-[#6C707A] dark:text-[#9E9AA4] whitespace-nowrap">{pub.authorName}</td>
-                          <td className="py-3 px-4 capitalize text-[12px] whitespace-nowrap">
-                            <div>{pub.status.replace('_', ' ')}</div>
-                            {pub.reviewedBy && (
-                              <div className="text-[10.5px] text-[#848894]">by {pub.reviewedBy}</div>
+              {/* KPI Folder Summary */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <FolderCard
+                  tint="sky"
+                  title="Ebooks"
+                  value={data.metrics.publishedBooks}
+                  meta="Published books"
+                  onClick={() => navigate('/admin/books')}
+                />
+                <FolderCard
+                  tint="lavender"
+                  title="Audiobooks"
+                  value={data.metrics.publishedAudiobooks}
+                  meta="Published audio"
+                  onClick={() => navigate('/admin/audiobooks')}
+                />
+                <FolderCard
+                  tint="amber"
+                  title="Pending Review"
+                  value={data.metrics.pendingSubmissions}
+                  meta="Needs moderation"
+                  onClick={() => {
+                    setPubStatusFilter('pending_review');
+                    navigate('/admin/moderation');
+                  }}
+                />
+                <FolderCard
+                  tint="rose"
+                  title="Total Catalog"
+                  value={data.publications.length}
+                  meta={`${(data.metrics.flaggedAiCount || 0) + (data.metrics.copyrightStruckCount || 0)} flagged`}
+                  onClick={() => {
+                    setPubStatusFilter('all');
+                    setCatalogFormatFilter('all');
+                  }}
+                />
+              </div>
+
+              {/* Format Switcher Pills on Moderation view */}
+              {section === 'moderation' && (
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { key: 'all', label: 'All Formats' },
+                    { key: 'ebook', label: 'Books & Ebooks' },
+                    { key: 'audiobook', label: 'Audiobooks' },
+                    { key: 'bundle', label: 'Bundles' },
+                  ] as const).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setCatalogFormatFilter(tab.key)}
+                      className={`h-8 px-3.5 rounded-full text-[11.5px] font-semibold cursor-pointer transition ${
+                        catalogFormatFilter === tab.key
+                          ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                          : 'console-card text-[#5B5A55] dark:text-[#B5B5B5]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredPubs.length === 0 ? (
+                <div className="console-card rounded-[24px] p-12 text-center space-y-2">
+                  {section === 'audiobooks' ? (
+                    <Headphones className="h-10 w-10 mx-auto text-[#7B7A74] dark:text-[#A3A3A3]" />
+                  ) : (
+                    <BookOpen className="h-10 w-10 mx-auto text-[#7B7A74] dark:text-[#A3A3A3]" />
+                  )}
+                  <div className="text-[15px] font-bold text-[#18181A] dark:text-white">No matching publications</div>
+                  <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                    Try clearing the search query or switching the status filter.
+                  </p>
+                </div>
+              ) : catalogViewMode === 'grid' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {filteredPubs.map((pub) => {
+                    const requiresPaymentGate = !pub.isFree && pub.priceUsdCents > 0;
+                    const blockedFromPublish = requiresPaymentGate && !pub.paymentConfirmed;
+                    return (
+                      <div
+                        key={pub.id}
+                        className="group console-card rounded-[24px] overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setInspectingPubId(pub.id)}
+                          className="relative w-full text-left cursor-pointer"
+                        >
+                          <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
+                          <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                            {pub.format === 'audiobook' ? (
+                              <Headphones className="h-3 w-3" />
+                            ) : (
+                              <BookOpen className="h-3 w-3" />
                             )}
-                            <div className="flex flex-wrap gap-1 mt-1">
+                            {pub.format}
+                          </span>
+                          {pub.featuredRank && (
+                            <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-white text-[#18181A] text-[10px] font-bold font-mono-num shadow-sm">
+                              Hero #{pub.featuredRank}
+                            </span>
+                          )}
+                        </button>
+
+                        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
+                                {pub.status.replace('_', ' ')}
+                              </span>
+                              {blockedFromPublish && (
+                                <span className="console-badge-outline px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                  Payment Pending
+                                </span>
+                              )}
                               {pub.humanAuthenticityStatus === 'verified_human' && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#E6F4EC] text-[#1D5E45] dark:bg-[#0D2119] dark:text-[#7CE0B5] text-[9.5px] font-bold normal-case">
-                                  Human-Verified
-                                </span>
-                              )}
-                              {pub.humanAuthenticityStatus === 'flagged_ai' && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A] text-[9.5px] font-bold normal-case">
-                                  Flagged AI
-                                </span>
-                              )}
-                              {pub.humanAuthenticityStatus === 'rejected_ai' && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A] text-[9.5px] font-bold normal-case">
-                                  Rejected AI
+                                <span className="console-badge-soft px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                  Human
                                 </span>
                               )}
                               {pub.copyrightStatus === 'struck' && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FEEBEB] text-[#9B2226] dark:bg-[#260D0D] dark:text-[#FF8A8A] text-[9.5px] font-bold normal-case">
-                                  Copyright Struck
-                                </span>
-                              )}
-                              {pub.copyrightStatus === 'under_review' && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FFF3DC] text-[#8E5D12] dark:bg-[#23190B] dark:text-[#F4C46A] text-[9.5px] font-bold normal-case">
-                                  Copyright Review
+                                <span className="console-badge-outline px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                  Struck
                                 </span>
                               )}
                             </div>
-                          </td>
-                          <td className="py-3 px-4 min-w-[220px]">
-                            {pub.isFree ? (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] text-[#6C707A]">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Free edition
+
+                            <h3 className="text-[14.5px] font-bold text-[#18181A] dark:text-white line-clamp-1">
+                              {pub.title}
+                            </h3>
+                            <p className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                              {pub.authorName} · {pub.category}
+                            </p>
+                          </div>
+
+                          <div className="pt-3 border-t border-[#E2E1DC] dark:border-white/10 space-y-2.5">
+                            <div className="flex items-center justify-between text-[12px]">
+                              <span className="font-mono-num font-extrabold text-[#18181A] dark:text-white">
+                                {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
                               </span>
-                            ) : (
-                              <div className="space-y-1.5">
-                                <div className="flex items-center gap-1.5">
-                                  {pub.paymentConfirmed ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                      <CheckCircle2 className="h-3.5 w-3.5" /> Confirmed
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                                      <AlertCircle className="h-3.5 w-3.5" /> Unconfirmed
-                                    </span>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void updatePub(
-                                        pub.id,
-                                        {
-                                          paymentConfirmed: !pub.paymentConfirmed,
-                                          paymentReference: payRef.trim() || undefined,
-                                        },
-                                        !pub.paymentConfirmed
-                                          ? `Payment confirmed for ${pub.title}`
-                                          : `Payment confirmation removed for ${pub.title}`
-                                      )
-                                    }
-                                    className={`ml-auto h-6 px-2 rounded-md text-[10.5px] font-semibold cursor-pointer ${
-                                      pub.paymentConfirmed
-                                        ? 'border border-[#DCDFE8] dark:border-[#32323E] text-[#6C707A]'
-                                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                    }`}
-                                  >
-                                    {pub.paymentConfirmed ? 'Revoke' : 'Confirm Paid'}
-                                  </button>
-                                </div>
-                                <input
-                                  type="text"
-                                  value={payRef}
-                                  onChange={(e) => setPayRefDrafts((m) => ({ ...m, [pub.id]: e.target.value }))}
-                                  placeholder="Paystack ref e.g. PSK-..."
-                                  className="w-full h-7 px-2 rounded-lg font-mono-num bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[10.5px]"
-                                />
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={draft}
-                                onChange={(e) => setPriceDrafts((p) => ({ ...p, [pub.id]: e.target.value }))}
-                                className="w-20 h-8 px-2 rounded-lg font-mono-num bg-[#F6F7FA] dark:bg-[#131317] border border-[#E0E2EA] dark:border-[#2C2C36] text-[12px]"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const val = Number(draft);
-                                  void updatePub(
-                                    pub.id,
-                                    val <= 0 ? { isFree: true } : { isFree: false, priceUsd: val },
-                                    `Updated price for ${pub.title}`
-                                  );
-                                }}
-                                className="h-8 px-2.5 rounded-lg card-tint-peach text-[11px] font-semibold cursor-pointer"
-                              >
-                                Set
-                              </button>
+                              <span className="text-[#7B7A74] dark:text-[#A3A3A3] font-mono-num text-[11px]">
+                                {pub.format === 'audiobook'
+                                  ? formatDurationShort(pub.totalDurationSec)
+                                  : `${pub.pages || 0} pages`}
+                              </span>
                             </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <AqiliSelect
-                              size="sm"
-                              className="w-28"
-                              value={pub.featuredRank ? String(pub.featuredRank) : 'none'}
-                              onChange={(val) =>
-                                void updatePub(
-                                  pub.id,
-                                  { featuredRank: val === 'none' ? null : Number(val) },
-                                  `Updated hero slot for ${pub.title}`
-                                )
-                              }
-                              options={[
-                                { value: 'none', label: 'None' },
-                                { value: '1', label: 'Slot 1' },
-                                { value: '2', label: 'Slot 2' },
-                                { value: '3', label: 'Slot 3' },
-                                { value: '4', label: 'Slot 4' },
-                              ]}
-                            />
-                          </td>
-                          <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                            {pub.status !== 'published' && (
-                              <button
-                                type="button"
-                                title={blockedFromPublish ? 'Confirm payment before publishing this paid edition' : 'Publish live'}
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    {
-                                      status: 'published',
-                                      moderationNote: noteDraft.trim() || undefined,
-                                    },
-                                    `${pub.title} published`
-                                  )
-                                }
-                                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                                  blockedFromPublish
-                                    ? 'bg-black/15 dark:bg-white/10 text-[#6C707A] dark:text-[#9E9AA4]'
-                                    : 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
-                                }`}
-                              >
-                                Publish
-                              </button>
-                            )}
-                            {pub.status === 'pending_review' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    { status: 'rejected', moderationNote: noteDraft.trim() || undefined },
-                                    `${pub.title} rejected`
-                                  )
-                                }
-                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            )}
-                            {pub.status === 'published' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    { status: 'suspended', moderationNote: noteDraft.trim() || undefined },
-                                    `${pub.title} suspended`
-                                  )
-                                }
-                                className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#262626] text-[11px] font-semibold cursor-pointer"
-                              >
-                                Suspend
-                              </button>
-                            )}
-                            {pub.humanAuthenticityStatus !== 'verified_human' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    {
-                                      humanAuthenticityStatus: 'verified_human',
-                                      copyrightStatus: 'clear',
-                                      moderationNote: noteDraft.trim() || undefined,
-                                    },
-                                    `${pub.title} verified as human-authored`
-                                  )
-                                }
-                                className="px-2.5 py-1.5 rounded-lg border border-[#9AD6B6] dark:border-[#1F4A38] bg-[#E6F4EC] dark:bg-[#0D2119] text-[#1D5E45] dark:text-[#7CE0B5] text-[10.5px] font-semibold cursor-pointer"
-                              >
-                                Verify Human
-                              </button>
-                            )}
-                            {pub.humanAuthenticityStatus !== 'rejected_ai' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    {
-                                      humanAuthenticityStatus: 'rejected_ai',
-                                      status: 'unpublished',
-                                      moderationNote: noteDraft.trim() || 'Unpublished: suspected AI-generated work',
-                                    },
-                                    `${pub.title} rejected for AI policy and unpublished`
-                                  )
-                                }
-                                className="px-2.5 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[10.5px] font-semibold cursor-pointer"
-                              >
-                                Reject AI
-                              </button>
-                            )}
-                            {pub.copyrightStatus !== 'struck' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updatePub(
-                                    pub.id,
-                                    {
-                                      copyrightStatus: 'struck',
-                                      copyrightNote: noteDraft.trim() || 'Unpublished due to copyright concern',
-                                      status: 'unpublished',
-                                    },
-                                    `${pub.title} unpublished for copyright concern`
-                                  )
-                                }
-                                className="px-2.5 py-1.5 rounded-lg border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] text-[#9B2226] dark:text-[#FF8A8A] text-[10.5px] font-semibold cursor-pointer"
-                              >
-                                Copyright Strike
-                              </button>
-                            )}
-                          </td>
+                            <button
+                              type="button"
+                              onClick={() => setInspectingPubId(pub.id)}
+                              className="w-full h-9 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-90"
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" /> Review & Manage
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="console-card rounded-[24px] overflow-hidden">
+                  {/* Mobile cards even when Table toggle is active */}
+                  <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                    {filteredPubs.map((pub) => (
+                      <div key={pub.id} className="p-4 flex gap-3 items-start">
+                        <div className="w-14 shrink-0 rounded-xl overflow-hidden border border-[#E2E1DC] dark:border-white/15">
+                          <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="font-bold text-[14px] text-[#18181A] dark:text-white truncate">{pub.title}</div>
+                          <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{pub.authorName} · {pub.format}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
+                              {pub.status.replace('_', ' ')}
+                            </span>
+                            <span className="text-[11.5px] font-mono-num font-bold text-[#18181A] dark:text-white">
+                              {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setInspectingPubId(pub.id)}
+                            className="h-8 px-3.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11.5px] font-semibold cursor-pointer mt-1"
+                          >
+                            Review
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop clean table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-[#E2E1DC] dark:border-white/10 text-[#7B7A74] dark:text-[#A3A3A3] text-[11.5px] uppercase tracking-wider">
+                          <th className="py-3.5 px-5 font-semibold">Title</th>
+                          <th className="py-3.5 px-4 font-semibold">Format</th>
+                          <th className="py-3.5 px-4 font-semibold">Status</th>
+                          <th className="py-3.5 px-4 font-semibold">Payment</th>
+                          <th className="py-3.5 px-4 font-semibold">Price</th>
+                          <th className="py-3.5 px-4 font-semibold">Hero</th>
+                          <th className="py-3.5 px-5 font-semibold text-right">Action</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E1DC]/70 dark:divide-white/8">
+                        {filteredPubs.map((pub) => (
+                          <tr key={pub.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                            <td className="py-3 px-5">
+                              <div className="flex items-center gap-3 min-w-[200px]">
+                                <div className="w-10 shrink-0 rounded-lg overflow-hidden border border-[#E2E1DC] dark:border-white/15">
+                                  <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-[#18181A] dark:text-white truncate max-w-[220px]">{pub.title}</div>
+                                  <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{pub.authorName}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 capitalize text-[12px] text-[#5B5A55] dark:text-[#D4D4D4]">
+                              <span className="inline-flex items-center gap-1.5">
+                                {pub.format === 'audiobook' ? <Headphones className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+                                {pub.format}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
+                                {pub.status.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-[12px]">
+                              {pub.isFree ? (
+                                <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Free edition</span>
+                              ) : pub.paymentConfirmed ? (
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#18181A] dark:text-white">
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Confirmed
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[#7B7A74] dark:text-[#A3A3A3]">
+                                  <AlertCircle className="h-3.5 w-3.5" /> Pending
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 font-mono-num font-bold text-[#18181A] dark:text-white">
+                              {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
+                            </td>
+                            <td className="py-3 px-4 font-mono-num text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                              {pub.featuredRank ? `Slot ${pub.featuredRank}` : '—'}
+                            </td>
+                            <td className="py-3 px-5 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setInspectingPubId(pub.id)}
+                                className="h-8 px-3.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                              >
+                                <SlidersHorizontal className="h-3 w-3" /> Review
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2034,7 +2274,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <form onSubmit={handleCreateAward} className="rounded-2xl card-tint-lavender p-6 space-y-5">
                 <div>
                   <h2 className="text-[17px] font-bold flex items-center gap-2">
-                    <Plus className="h-4 w-4 text-[#CF432E] dark:text-[#F4B49C]" /> Create New Award Category
+                    <Plus className="h-4 w-4 text-[#5B5A55] dark:text-[#D4D4D4]" /> Create New Award Category
                   </h2>
                   <p className="text-[12px] text-[#626268] dark:text-[#A19D97] mt-0.5">
                     Select at least two writers to open reader voting immediately.
@@ -2143,7 +2383,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           }
                           className={`rounded-xl p-2.5 border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
                             checked
-                              ? 'bg-[#CF432E]/10 dark:bg-[#F4B49C]/15 border-[#CF432E] dark:border-[#F4B49C]'
+                              ? 'bg-[#222224]/10 dark:bg-white/15 border-[#222224] dark:border-white'
                               : 'bg-white/70 dark:bg-black/20 border-black/10 dark:border-white/10'
                           }`}
                         >
@@ -2152,7 +2392,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <div className="text-[12.5px] font-semibold truncate">{a.name}</div>
                             <div className="text-[10.5px] text-[#6C707A] truncate">{a.publicationsCount} works</div>
                           </div>
-                          {checked && <Check className="h-3.5 w-3.5 text-[#CF432E] dark:text-[#F4B49C] shrink-0" />}
+                          {checked && <Check className="h-3.5 w-3.5 text-[#5B5A55] dark:text-[#D4D4D4] shrink-0" />}
                         </button>
                       );
                     })}
@@ -2162,7 +2402,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <button
                   type="submit"
                   disabled={creatingAward}
-                  className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Trophy className="h-4 w-4" />
                   {creatingAward ? 'Creating...' : 'Launch Award & Open Voting'}
@@ -2172,17 +2412,18 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               {/* Active & Past Awards Management Cards */}
               <div className="space-y-5">
                 {(data.awards || []).map((award) => {
+                  const palette = isDark ? AWARD_BAR_COLORS_DARK : AWARD_BAR_COLORS_LIGHT;
                   const chartRows = award.nominees.map((n, idx) => ({
                     name: n.author.name.split(' ')[0],
                     votes: n.votes,
-                    fill: n.isWinner ? '#C88D2E' : AWARD_BAR_COLORS[idx % AWARD_BAR_COLORS.length],
+                    fill: n.isWinner ? (isDark ? '#FFFFFF' : '#222224') : palette[idx % palette.length],
                   }));
                   return (
                     <div key={award.id} className="rounded-2xl card-tint-neutral p-6 space-y-5">
                       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#ECEEF3] dark:border-[#24242D] pb-4">
                         <div>
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em]">
-                            <span className="text-[#CF432E] dark:text-[#F4B49C]">{award.category}</span>
+                            <span className="text-[#5B5A55] dark:text-[#D4D4D4]">{award.category}</span>
                             <span>·</span>
                             <span className="text-[#6C707A]">{award.season}</span>
                             <span>·</span>
@@ -2190,17 +2431,17 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               ${((award.votePriceUsdCents || 200) / 100).toFixed(2)} / KES {Math.round((award.votePriceKesCents || 2000) / 100)}
                             </span>
                             <span>·</span>
-                            <span className="text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            <span className="text-[#18181A] dark:text-white font-mono-num">
                               ${((award.totalRaisedUsdCents || 0) / 100).toFixed(2)} · KES {Math.round((award.totalRaisedKesCents || 0) / 100).toLocaleString()} raised
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] ${award.status === 'open' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.06em] ${award.status === 'open' ? 'console-badge-solid' : 'console-badge-soft'}`}>
                               {award.status}
                             </span>
                           </div>
                           <h3 className="text-[20px] font-bold mt-1">{award.title}</h3>
                           <p className="text-[12.5px] text-[#6C707A] dark:text-[#9E9AA4] mt-0.5">{award.description}</p>
                           {award.prizeGiftNote && (
-                            <p className="text-[12px] font-medium text-[#CF432E] dark:text-[#F4B49C] mt-1">
+                            <p className="text-[12px] font-medium text-[#5B5A55] dark:text-[#D4D4D4] mt-1">
                               Prize & Writer Gift: {award.prizeGiftNote}
                             </p>
                           )}
@@ -2223,7 +2464,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           <button
                             type="button"
                             onClick={() => void handleDeleteAward(award.id)}
-                            className="h-8 px-3 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="h-8 px-3 rounded-full console-badge-outline text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </button>
@@ -2235,14 +2476,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           {award.nominees.map((nominee) => (
                             <div
                               key={nominee.author.id}
-                              className="flex items-center justify-between gap-3 rounded-xl p-3 bg-[#F6F7FA] dark:bg-[#1C1C24]"
+                              className="flex items-center justify-between gap-3 rounded-xl p-3 bg-[#F0EFEA] dark:bg-white/[0.06]"
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <AuthorAvatar author={nominee.author} size="sm" ring />
                                 <div className="min-w-0">
                                   <div className="text-[13px] font-bold flex items-center gap-1.5 truncate">
                                     <span>{nominee.author.name}</span>
-                                    {nominee.isWinner && <Crown className="h-3.5 w-3.5 text-amber-500 shrink-0" />}
+                                    {nominee.isWinner && <Crown className="h-3.5 w-3.5 text-[#18181A] dark:text-white shrink-0" />}
                                   </div>
                                   <div className="text-[11.5px] text-[#6C707A] font-mono-num">
                                     {nominee.votes} votes · {nominee.sharePct}%
@@ -2260,10 +2501,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                                       : `${nominee.author.name} declared winner`
                                   )
                                 }
-                                className={`h-7 px-3 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                className={`h-7 px-3 rounded-full text-[11px] font-semibold cursor-pointer ${
                                   nominee.isWinner
-                                    ? 'bg-amber-500 text-white'
-                                    : 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                                    ? 'console-badge-solid'
+                                    : 'bg-[#222224] text-white dark:bg-white dark:text-black hover:opacity-90'
                                 }`}
                               >
                                 {nominee.isWinner ? 'Winner ✓' : 'Declare Winner'}
@@ -2315,37 +2556,74 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           )}
 
           {section === 'subscriptions' && (
-            <div className="space-y-6">
-              <h1 className="text-[26px] font-bold tracking-tight">Writer Subscriptions & Trials ({data.subscriptions.length})</h1>
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Writer ID</th>
-                      <th className="py-3 px-4">Plan</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Period End</th>
-                      <th className="py-3 px-4 text-right">Amount</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D] tabular-nums">
-                    {data.subscriptions.map((sub) => (
-                      <tr key={sub.id}>
-                        <td className="py-3.5 px-4 font-mono-num text-[12px]">{sub.writerId}</td>
-                        <td className="py-3.5 px-4 font-semibold">{sub.packageName}</td>
-                        <td className="py-3.5 px-4 capitalize text-[12px]">{sub.status}</td>
-                        <td className="py-3.5 px-4 font-mono-num text-[12px]">{new Date(sub.currentPeriodEnd).toLocaleDateString()}</td>
-                        <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(sub.amountUsdCents, 'USD')}</td>
-                        <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
-                          <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="px-2.5 py-1 rounded-lg card-tint-mint text-[11px] font-semibold cursor-pointer">+14d</button>
-                          <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="px-2.5 py-1 rounded-lg card-tint-sky text-[11px] font-semibold cursor-pointer">Activate</button>
-                          <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="px-2.5 py-1 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">Suspend</button>
-                        </td>
+            <div className="space-y-5">
+              <div>
+                <h1 className="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#18181A] dark:text-white">
+                  Writer Subscriptions & Trials ({data.subscriptions.length})
+                </h1>
+                <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
+                  Extend active trials, activate accounts, or suspend subscriptions.
+                </p>
+              </div>
+              <div className="console-card rounded-[24px] overflow-hidden">
+                <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                  {data.subscriptions.map((sub) => (
+                    <div key={sub.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-[14px] text-[#18181A] dark:text-white truncate">{sub.packageName}</div>
+                          <div className="font-mono-num text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{sub.writerId}</div>
+                        </div>
+                        <span className="console-badge-soft px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize shrink-0">
+                          {sub.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[12px] font-mono-num text-[#5B5A55] dark:text-[#B5B5B5]">
+                        <span>Ends {new Date(sub.currentPeriodEnd).toLocaleDateString()}</span>
+                        <span className="font-bold text-[#18181A] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer">+14d</button>
+                        <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Activate</button>
+                        <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11px] font-semibold cursor-pointer">Suspend</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E2E1DC] dark:border-white/10 text-[#7B7A74] dark:text-[#A3A3A3] text-[11.5px] uppercase tracking-wider">
+                        <th className="py-3.5 px-5 font-semibold">Writer ID</th>
+                        <th className="py-3.5 px-4 font-semibold">Plan</th>
+                        <th className="py-3.5 px-4 font-semibold">Status</th>
+                        <th className="py-3.5 px-4 font-semibold">Period End</th>
+                        <th className="py-3.5 px-4 font-semibold text-right">Amount</th>
+                        <th className="py-3.5 px-5 font-semibold text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E1DC]/70 dark:divide-white/8 tabular-nums">
+                      {data.subscriptions.map((sub) => (
+                        <tr key={sub.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                          <td className="py-3.5 px-5 font-mono-num text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">{sub.writerId}</td>
+                          <td className="py-3.5 px-4 font-semibold text-[#18181A] dark:text-white">{sub.packageName}</td>
+                          <td className="py-3.5 px-4">
+                            <span className="console-badge-soft px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize">
+                              {sub.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono-num text-[12px] text-[#5B5A55] dark:text-[#B5B5B5]">{new Date(sub.currentPeriodEnd).toLocaleDateString()}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num font-bold text-[#18181A] dark:text-white">{formatMoney(sub.amountUsdCents, 'USD')}</td>
+                          <td className="py-3.5 px-5 text-right space-x-1.5 whitespace-nowrap">
+                            <button type="button" onClick={() => void updateSubscription(sub.id, { extendDays: 14 }, 'Extended 14 days')} className="h-8 px-3 rounded-full console-badge-soft text-[11px] font-semibold cursor-pointer">+14d</button>
+                            <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'active' }, 'Subscription activated')} className="h-8 px-3 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Activate</button>
+                            <button type="button" onClick={() => void updateSubscription(sub.id, { status: 'suspended' }, 'Subscription suspended')} className="h-8 px-3 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[11px] font-semibold cursor-pointer">Suspend</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -2401,7 +2679,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         onClick={() => setPayoutFilter(st)}
                         className={`h-8 px-3 rounded-full text-[11.5px] font-semibold capitalize cursor-pointer transition-colors ${
                           payoutFilter === st
-                            ? 'bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115]'
+                            ? 'bg-[#222224] text-white dark:bg-white dark:text-black'
                             : 'bg-white dark:bg-[#1B1B22] border border-[#E2E4EC] dark:border-[#2C2C36] text-[#6C707A]'
                         }`}
                       >
@@ -2440,15 +2718,17 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               )}
                             </td>
                             <td className="py-3.5 px-4 capitalize text-[12px] font-semibold">
-                              <span className={
-                                py.status === 'paid'
-                                  ? 'text-emerald-700 dark:text-emerald-300'
-                                  : py.status === 'pending'
-                                    ? 'text-amber-700 dark:text-amber-300'
-                                    : py.status === 'rejected'
-                                      ? 'text-red-600 dark:text-red-400'
-                                      : ''
-                              }>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${
+                                  py.status === 'paid'
+                                    ? 'console-badge-solid'
+                                    : py.status === 'pending'
+                                      ? 'console-badge-accent'
+                                      : py.status === 'rejected'
+                                        ? 'console-badge-outline'
+                                        : 'console-badge-soft'
+                                }`}
+                              >
                                 {py.status}
                               </span>
                             </td>
@@ -2462,7 +2742,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                             <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
                               {(py.status === 'pending' || py.status === 'approved') && (
                                 <>
-                                  <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">
+                                  <button type="button" onClick={() => openSettleModal(py)} className="px-3 py-1.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">
                                     Pay via Paystack
                                   </button>
                                   <button type="button" onClick={() => void updatePayoutStatus(py.id, 'rejected')} className="px-3 py-1.5 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[11px] font-semibold cursor-pointer">
@@ -2502,7 +2782,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           <td className="py-3.5 px-4 text-[#6C707A] dark:text-[#9E9AA4]">{tx.userName}</td>
                           <td className="py-3.5 px-4 uppercase text-[11px]">{tx.paymentMethod.replace('_', ' ')}</td>
                           <td className="py-3.5 px-4 text-right font-mono-num">{formatMoney(tx.netPaidCents, tx.currency)}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num text-[#CF432E] dark:text-[#F4B49C]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
+                          <td className="py-3.5 px-4 text-right font-mono-num text-[#5B5A55] dark:text-[#D4D4D4]">{formatMoney(tx.commissionAmountCents, tx.currency)}</td>
                           <td className="py-3.5 px-4 text-right font-mono-num font-semibold">{formatMoney(tx.writerEarningsCents, tx.currency)}</td>
                         </tr>
                       ))}
@@ -2530,7 +2810,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <span className="capitalize text-[12px] text-[#6C707A] mr-2">{rep.status}</span>
                         {rep.status === 'open' && (
                           <>
-                            <button type="button" onClick={() => void resolveReport(rep.id, 'resolved')} className="px-3.5 py-1.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[11px] font-semibold cursor-pointer">Resolve</button>
+                            <button type="button" onClick={() => void resolveReport(rep.id, 'resolved')} className="px-3.5 py-1.5 rounded-lg bg-[#222224] text-white dark:bg-white dark:text-black text-[11px] font-semibold cursor-pointer">Resolve</button>
                             <button type="button" onClick={() => void resolveReport(rep.id, 'dismissed')} className="px-3.5 py-1.5 rounded-lg border border-black/20 dark:border-white/20 text-[11px] font-semibold cursor-pointer">Dismiss</button>
                           </>
                         )}
@@ -2550,7 +2830,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       <div key={t.id} className="rounded-2xl card-tint-amber p-5 space-y-3 text-[13px]">
                         <div className="flex justify-between">
                           <strong>{t.subject} · <span className="font-normal text-[#6C707A]">{t.topic}</span></strong>
-                          <span className="capitalize text-[12px] text-[#CF432E] dark:text-[#F4B49C]">{t.status}</span>
+                          <span className="capitalize text-[12px] text-[#5B5A55] dark:text-[#D4D4D4]">{t.status}</span>
                         </div>
                         <p className="text-[#5C5C63] dark:text-[#C2BCAE]">{t.message}</p>
                         <div className="text-[11px] text-[#6C707A]">From {t.userName} ({t.userEmail})</div>
@@ -2565,7 +2845,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                               placeholder="Write reply..."
                               className={inputCls}
                             />
-                            <button type="button" onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold shrink-0 cursor-pointer">
+                            <button type="button" onClick={() => void replyTicket(t.id)} className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 cursor-pointer">
                               Send Reply
                             </button>
                           </div>
@@ -2585,7 +2865,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <div className="font-semibold">{r.userName} · <span className="text-[#6C707A] font-normal">{r.targetTitle}</span> · {'★'.repeat(r.rating)}</div>
                         <p className="text-[12.5px] text-[#626268] dark:text-[#A19D97] mt-1">{r.body}</p>
                       </div>
-                      <button type="button" onClick={() => void removeReview(r.id)} className="h-8 px-3 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[#CF432E] dark:text-[#F4B49C] inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 cursor-pointer">
+                      <button type="button" onClick={() => void removeReview(r.id)} className="h-8 px-3 rounded-lg border border-[#DCDFE8] dark:border-[#32323E] text-[#5B5A55] dark:text-[#D4D4D4] inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 cursor-pointer">
                         <Trash2 className="h-3 w-3" /> Remove
                       </button>
                     </div>
@@ -2605,7 +2885,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 <button
                   type="button"
                   onClick={exportSubscribersCsv}
-                  className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  className="h-9 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> Export Subscribers CSV
                 </button>
@@ -2858,15 +3138,15 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               </div>
               <div className="flex flex-wrap gap-6 text-[13px]">
                 <label className="inline-flex items-center gap-2.5 cursor-pointer">
-                  <input type="checkbox" checked={offersEnabled} onChange={(e) => setOffersEnabled(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <input type="checkbox" checked={offersEnabled} onChange={(e) => setOffersEnabled(e.target.checked)} className="accent-[#222224] dark:accent-white" />
                   <span>Allow writer offers</span>
                 </label>
                 <label className="inline-flex items-center gap-2.5 cursor-pointer">
-                  <input type="checkbox" checked={allowPublicUploads} onChange={(e) => setAllowPublicUploads(e.target.checked)} className="accent-[#CF432E] dark:accent-[#F4B49C]" />
+                  <input type="checkbox" checked={allowPublicUploads} onChange={(e) => setAllowPublicUploads(e.target.checked)} className="accent-[#222224] dark:accent-white" />
                   <span>Allow public submissions</span>
                 </label>
               </div>
-              <button type="submit" className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] dark:bg-[#F4B49C] dark:text-[#111115] text-white text-[13px] font-semibold cursor-pointer">
+              <button type="submit" className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] dark:bg-white dark:text-black dark:hover:bg-white/90 text-white text-[13px] font-semibold cursor-pointer">
                 Save Global Settings
               </button>
             </form>
@@ -2898,87 +3178,126 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
 
           {section === 'partners' && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-[26px] font-bold tracking-tight">Partner Verification Applications</h1>
-                  <p className="text-[13px] text-[#6C707A] dark:text-[#9E9AA4]">
+                  <h1 className="text-[24px] sm:text-[28px] font-extrabold tracking-tight text-[#18181A] dark:text-white">
+                    Partner Verification Applications
+                  </h1>
+                  <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5">
                     Review multi-step partner submissions before granting official AQILI partner status.
                   </p>
                 </div>
-                <span className="px-3 py-1.5 rounded-xl bg-[#FFF2EC] dark:bg-[#2A1914] text-[#CF432E] dark:text-[#F4B49C] text-[12px] font-bold">
+                <span className="console-badge-accent self-start sm:self-auto px-3 py-1.5 rounded-full text-[12px] font-bold">
                   {data.metrics.pendingPartners || 0} pending review
                 </span>
               </div>
 
-              <div className="rounded-2xl card-tint-neutral overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#ECEEF3] dark:border-[#24242D] text-[#6C707A]">
-                      <th className="py-3 px-4">Organization</th>
-                      <th className="py-3 px-4">Type</th>
-                      <th className="py-3 px-4">Applicant</th>
-                      <th className="py-3 px-4">Country</th>
-                      <th className="py-3 px-4">Masked IDs</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F0F1F5] dark:divide-[#24242D]">
-                    {!(data.partnerApplications || []).length ? (
-                      <tr>
-                        <td colSpan={7} className="py-10 text-center text-[#6C707A]">
-                          No partner applications submitted yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      (data.partnerApplications || []).map((app) => (
-                        <tr key={app.id}>
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold">{app.organizationName}</div>
-                            <div className="text-[11.5px] text-[#6C707A] truncate max-w-[200px]">{app.websiteUrl}</div>
-                          </td>
-                          <td className="py-3.5 px-4 capitalize text-[12px]">{app.partnershipType.replace(/_/g, ' ')}</td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-medium">{app.applicantName}</div>
-                            <div className="text-[11.5px] text-[#6C707A]">{app.applicantEmail}</div>
-                          </td>
-                          <td className="py-3.5 px-4 text-[12.5px]">{app.country}</td>
-                          <td className="py-3.5 px-4 font-mono-num text-[11.5px] text-[#6C707A]">
-                            <div>Reg: {app.registrationIdLast4 ? `•••• ${app.registrationIdLast4}` : '—'}</div>
-                            <div>Tax: {app.taxIdLast4 ? `•••• ${app.taxIdLast4}` : '—'}</div>
-                          </td>
-                          <td className="py-3.5 px-4">
+              <div className="console-card rounded-[24px] overflow-hidden">
+                {!(data.partnerApplications || []).length ? (
+                  <div className="py-10 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                    No partner applications submitted yet.
+                  </div>
+                ) : (
+                  <>
+                    <div className="md:hidden divide-y divide-[#E2E1DC] dark:divide-white/10">
+                      {(data.partnerApplications || []).map((app) => (
+                        <div key={app.id} className="p-4 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-[14px] text-[#18181A] dark:text-white truncate">{app.organizationName}</div>
+                              <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">{app.applicantName} · {app.country}</div>
+                            </div>
                             <span
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-bold capitalize ${
+                              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold capitalize shrink-0 ${
                                 app.status === 'approved'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  ? 'console-badge-solid'
                                   : app.status === 'rejected'
-                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                    ? 'console-badge-outline'
                                     : app.status === 'changes_requested'
-                                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                      : 'bg-[#F2F3F7] text-[#3F434D] dark:bg-[#22222A] dark:text-[#D4D4D8]'
+                                      ? 'console-badge-accent'
+                                      : 'console-badge-soft'
                               }`}
                             >
                               {app.status.replace(/_/g, ' ')}
                             </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReviewingPartner(app);
-                                setPartnerReviewNote(app.reviewNote || '');
-                              }}
-                              className="h-8 px-3.5 rounded-lg bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12px] font-semibold cursor-pointer"
-                            >
-                              Review
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReviewingPartner(app);
+                              setPartnerReviewNote(app.reviewNote || '');
+                            }}
+                            className="w-full h-9 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer"
+                          >
+                            Review Application
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left text-[13px]">
+                        <thead>
+                          <tr className="border-b border-[#E2E1DC] dark:border-white/10 text-[#7B7A74] dark:text-[#A3A3A3] text-[11.5px] uppercase tracking-wider">
+                            <th className="py-3.5 px-5 font-semibold">Organization</th>
+                            <th className="py-3.5 px-4 font-semibold">Type</th>
+                            <th className="py-3.5 px-4 font-semibold">Applicant</th>
+                            <th className="py-3.5 px-4 font-semibold">Country</th>
+                            <th className="py-3.5 px-4 font-semibold">Masked IDs</th>
+                            <th className="py-3.5 px-4 font-semibold">Status</th>
+                            <th className="py-3.5 px-5 font-semibold text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E2E1DC]/70 dark:divide-white/8">
+                          {(data.partnerApplications || []).map((app) => (
+                            <tr key={app.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                              <td className="py-3.5 px-5">
+                                <div className="font-bold text-[#18181A] dark:text-white">{app.organizationName}</div>
+                                <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate max-w-[200px]">{app.websiteUrl}</div>
+                              </td>
+                              <td className="py-3.5 px-4 capitalize text-[12px]">{app.partnershipType.replace(/_/g, ' ')}</td>
+                              <td className="py-3.5 px-4">
+                                <div className="font-medium text-[#18181A] dark:text-white">{app.applicantName}</div>
+                                <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3]">{app.applicantEmail}</div>
+                              </td>
+                              <td className="py-3.5 px-4 text-[12.5px]">{app.country}</td>
+                              <td className="py-3.5 px-4 font-mono-num text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                                <div>Reg: {app.registrationIdLast4 ? `•••• ${app.registrationIdLast4}` : '—'}</div>
+                                <div>Tax: {app.taxIdLast4 ? `•••• ${app.taxIdLast4}` : '—'}</div>
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold capitalize ${
+                                    app.status === 'approved'
+                                      ? 'console-badge-solid'
+                                      : app.status === 'rejected'
+                                        ? 'console-badge-outline'
+                                        : app.status === 'changes_requested'
+                                          ? 'console-badge-accent'
+                                          : 'console-badge-soft'
+                                  }`}
+                                >
+                                  {app.status.replace(/_/g, ' ')}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-5 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewingPartner(app);
+                                    setPartnerReviewNote(app.reviewNote || '');
+                                  }}
+                                  className="h-8 px-3.5 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer hover:opacity-90"
+                                >
+                                  Review
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -2993,7 +3312,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           <div className="w-full max-w-2xl rounded-2xl card-tint-neutral p-6 space-y-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#24242D] pb-3.5">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">Assign RBAC Roles</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">Assign RBAC Roles</div>
                 <h2 className="text-[20px] font-bold">{editingUser.name}</h2>
                 <div className="text-[12px] text-[#6C707A]">{editingUser.email}</div>
               </div>
@@ -3010,7 +3329,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 type="button"
                 disabled={savingRoles}
                 onClick={() => void saveEditedRoles()}
-                className="h-10 px-6 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                className="h-10 px-6 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[13px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 {savingRoles ? 'Saving...' : 'Save Roles'}
               </button>
@@ -3028,7 +3347,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
           >
             <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#24242D] pb-3.5">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#CF432E] dark:text-[#F4B49C]">Paystack Settlement</div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5B5A55] dark:text-[#D4D4D4]">Paystack Settlement</div>
                 <h2 className="text-[20px] font-bold">{settlingPayout.writerName}</h2>
                 <div className="text-[12.5px] font-mono-num text-[#6C707A]">
                   {formatMoney(settlingPayout.amountUsdCents, 'USD')} · {settlingPayout.destination}
@@ -3095,7 +3414,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <button
                 type="submit"
                 disabled={settlingBusy}
-                className="h-10 px-6 rounded-xl bg-[#18191D] hover:bg-[#CF432E] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                className="h-10 px-6 rounded-xl bg-[#222224] hover:bg-[#3A3A3D] text-white dark:bg-white dark:text-black dark:hover:bg-white/90 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 {settlingBusy ? 'Processing…' : 'Confirm Paid via Paystack'}
               </button>
@@ -3105,24 +3424,24 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       )}
       {/* Revoke Account Modal */}
       {revokingUser && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setRevokingUser(null)}>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4" onClick={() => setRevokingUser(null)}>
           <form
             onSubmit={handleConfirmRevokeUser}
-            className="w-full max-w-lg rounded-2xl border border-[#ECEEF3] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] p-6 space-y-5 shadow-2xl"
+            className="console-glass-modal w-full max-w-lg rounded-[26px] p-5 sm:p-6 space-y-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-[#ECEEF3] dark:border-[#262626] pb-3.5">
+            <div className="flex items-start justify-between border-b border-[#E2E1DC] dark:border-white/12 pb-3.5">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#9B2226] dark:text-[#FF8A8A]">
+                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5B5A55] dark:text-[#A3A3A3]">
                   Permanent Account Revocation
                 </div>
-                <h2 className="text-[20px] font-bold">{revokingUser.name}</h2>
-                <div className="text-[12px] text-[#6C707A] dark:text-[#A3A3A3]">{revokingUser.email}</div>
+                <h2 className="text-[20px] font-bold text-[#18181A] dark:text-white">{revokingUser.name}</h2>
+                <div className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">{revokingUser.email}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setRevokingUser(null)}
-                className="text-[#6C707A] hover:text-[#18191D] dark:hover:text-white cursor-pointer"
+                className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
                 aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
@@ -3137,18 +3456,18 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
                 placeholder="State copyright infringement, stolen work, or AI-generated content reason..."
-                className="w-full rounded-xl border border-[#DCE0E8] dark:border-[#262626] bg-[#F8F9FB] dark:bg-[#000000] p-3 text-[13px] outline-none focus:border-[#9B2226] dark:focus:border-[#FF8A8A]"
+                className="w-full rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/[0.06] p-3 text-[13px] outline-none focus:border-[#222224] dark:focus:border-white/50"
               />
             </div>
 
-            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#F0B8B8] dark:border-[#521D1D] bg-[#FEEBEB] dark:bg-[#260D0D] cursor-pointer">
+            <label className="flex items-start gap-2.5 p-3.5 rounded-2xl console-card cursor-pointer">
               <input
                 type="checkbox"
                 checked={revokeUnpublishAll}
                 onChange={(e) => setRevokeUnpublishAll(e.target.checked)}
-                className="mt-0.5 accent-[#9B2226]"
+                className="mt-0.5 accent-[#222224] dark:accent-white"
               />
-              <span className="text-[12.5px] font-medium text-[#7A1B1E] dark:text-[#FFB3B3]">
+              <span className="text-[12.5px] font-medium text-[#18181A] dark:text-white">
                 Unpublish all books and audiobooks belonging to this writer immediately.
               </span>
             </label>
@@ -3157,14 +3476,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               <button
                 type="button"
                 onClick={() => setRevokingUser(null)}
-                className="h-10 px-5 rounded-xl border border-[#DCDFE8] dark:border-[#262626] text-[13px] font-semibold cursor-pointer"
+                className="h-10 px-5 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[13px] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={revokingBusy}
-                className="h-10 px-6 rounded-xl bg-[#9B2226] hover:bg-[#7A1B1E] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50"
+                className="h-10 px-6 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[13px] font-bold cursor-pointer disabled:opacity-50"
               >
                 {revokingBusy ? 'Revoking…' : 'Revoke Account'}
               </button>
@@ -3216,10 +3535,10 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
             </div>
 
             <div className="flex flex-wrap gap-2 text-[11.5px]">
-              <span className={`px-2.5 py-1 rounded-md font-semibold ${reviewingPartner.authenticityDeclaration ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-800'}`}>
+              <span className={`px-2.5 py-1 rounded-full font-semibold ${reviewingPartner.authenticityDeclaration ? 'console-badge-solid' : 'console-badge-outline'}`}>
                 Human-Authored Policy {reviewingPartner.authenticityDeclaration ? 'Accepted' : 'Missing'}
               </span>
-              <span className={`px-2.5 py-1 rounded-md font-semibold ${reviewingPartner.termsDeclaration ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-800'}`}>
+              <span className={`px-2.5 py-1 rounded-full font-semibold ${reviewingPartner.termsDeclaration ? 'console-badge-solid' : 'console-badge-outline'}`}>
                 Partner Terms {reviewingPartner.termsDeclaration ? 'Accepted' : 'Missing'}
               </span>
             </div>
@@ -3231,11 +3550,11 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                 value={partnerReviewNote}
                 onChange={(e) => setPartnerReviewNote(e.target.value)}
                 placeholder="Include verification feedback, onboarding next steps, or requested documents..."
-                className="w-full rounded-xl border border-[#DCE0E8] dark:border-[#26262F] bg-white dark:bg-[#0C0C10] p-3 text-[13px]"
+                className="w-full rounded-2xl border border-[#D8D6CF] dark:border-white/18 bg-white dark:bg-white/6 p-3 text-[13px]"
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
               {(['approved', 'changes_requested', 'rejected'] as const).map((nextStatus) => (
                 <button
                   key={nextStatus}
@@ -3260,12 +3579,12 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       setPartnerReviewBusy(false);
                     }
                   }}
-                  className={`h-10 rounded-xl text-[12px] font-bold cursor-pointer disabled:opacity-50 ${
+                  className={`h-10 rounded-full text-[12px] font-bold cursor-pointer disabled:opacity-50 ${
                     nextStatus === 'approved'
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      ? 'bg-[#222224] text-white dark:bg-white dark:text-black hover:opacity-90'
                       : nextStatus === 'rejected'
-                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                        : 'border border-amber-400 text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40'
+                        ? 'border border-[#222224]/30 dark:border-white/25 text-[#18181A] dark:text-white hover:bg-black/8 dark:hover:bg-white/12'
+                        : 'console-badge-soft'
                   }`}
                 >
                   {nextStatus === 'approved' ? 'Approve' : nextStatus === 'rejected' ? 'Reject' : 'Request Info'}
@@ -3295,7 +3614,7 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                   <div className="font-bold text-[14px]">{a.title}</div>
                   <span className="px-2 py-0.5 rounded bg-[#F2F3F7] dark:bg-[#22222A] text-[10.5px] font-bold uppercase">{a.status}</span>
                 </div>
-                <div className="text-[12px] font-mono-num text-[#CF432E] dark:text-[#F4B49C]">
+                <div className="text-[12px] font-mono-num text-[#5B5A55] dark:text-[#D4D4D4]">
                   {a.totalVotes.toLocaleString()} votes · {a.nominees.length} nominees
                 </div>
               </div>
@@ -3316,12 +3635,469 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
               setAwardsPreviewOpen(false);
               navigate('/awards');
             }}
-            className="h-9 px-4 rounded-xl bg-[#18191D] text-white dark:bg-[#F4B49C] dark:text-[#111115] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ExternalLink className="h-3.5 w-3.5" /> Visit Public Page
           </button>
         </div>
       </ConsoleModal>
+
+      {/* Publication Review, Pricing & Payment Gate Drawer */}
+      <ConsoleDrawer
+        open={Boolean(inspectingPub)}
+        onClose={() => setInspectingPubId(null)}
+        eyebrow={inspectingPub ? `${inspectingPub.format.toUpperCase()} · ${inspectingPub.category}` : 'Publication'}
+        title={inspectingPub?.title || 'Publication'}
+        subtitle={inspectingPub ? `by ${inspectingPub.authorName}` : undefined}
+        widthClass="max-w-xl"
+      >
+        {inspectingPub && (() => {
+          const draft = priceDrafts[inspectingPub.id] ?? (inspectingPub.priceUsdCents / 100).toFixed(2);
+          const payRef = payRefDrafts[inspectingPub.id] ?? (inspectingPub.paymentReference || '');
+          const noteDraft = modNoteDrafts[inspectingPub.id] ?? (inspectingPub.moderationNote || '');
+          const requiresPaymentGate = !inspectingPub.isFree && inspectingPub.priceUsdCents > 0;
+          const blockedFromPublish = requiresPaymentGate && !inspectingPub.paymentConfirmed;
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="w-28 sm:w-32 shrink-0 rounded-2xl overflow-hidden border border-[#E2E1DC] dark:border-white/15 self-start">
+                  <BookCover pub={inspectingPub} aspect="portrait" className="dark:grayscale" />
+                </div>
+                <div className="space-y-2 min-w-0 flex-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${getPubStatusBadge(inspectingPub.status)}`}>
+                      {inspectingPub.status.replace('_', ' ')}
+                    </span>
+                    {inspectingPub.humanAuthenticityStatus === 'verified_human' && (
+                      <span className="console-badge-soft px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">
+                        Human-Verified
+                      </span>
+                    )}
+                    {inspectingPub.humanAuthenticityStatus === 'flagged_ai' && (
+                      <span className="console-badge-outline px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">
+                        Flagged AI
+                      </span>
+                    )}
+                    {inspectingPub.humanAuthenticityStatus === 'rejected_ai' && (
+                      <span className="console-badge-outline px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">
+                        Rejected AI
+                      </span>
+                    )}
+                    {inspectingPub.copyrightStatus === 'struck' && (
+                      <span className="console-badge-outline px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">
+                        Copyright Struck
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[12.5px] leading-relaxed text-[#5B5A55] dark:text-[#C5C5C5] line-clamp-4">
+                    {inspectingPub.description || inspectingPub.subtitle}
+                  </p>
+                  <div className="flex flex-wrap gap-3 text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] pt-1">
+                    <span>{inspectingPub.language}</span>
+                    {inspectingPub.pages ? <span>{inspectingPub.pages} pages</span> : null}
+                    {inspectingPub.totalDurationSec ? <span>{formatDurationShort(inspectingPub.totalDurationSec)}</span> : null}
+                    <span>{inspectingPub.purchasesCount} sales</span>
+                    <span>{inspectingPub.viewsCount} views</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pricing & Hero Showcase Controls */}
+              <div className="console-card rounded-2xl p-4 space-y-4">
+                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#7B7A74] dark:text-[#A3A3A3]">
+                  Pricing & Showcase Slot
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#7B7A74] dark:text-[#A3A3A3] mb-1">USD Price (0 = Free)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={draft}
+                        onChange={(e) => setPriceDrafts((p) => ({ ...p, [inspectingPub.id]: e.target.value }))}
+                        className={`${inputCls} font-mono-num`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const val = Number(draft);
+                          void updatePub(
+                            inspectingPub.id,
+                            val <= 0 ? { isFree: true } : { isFree: false, priceUsd: val },
+                            `Updated price for ${inspectingPub.title}`
+                          );
+                        }}
+                        className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold cursor-pointer shrink-0"
+                      >
+                        Set
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#7B7A74] dark:text-[#A3A3A3] mb-1">Homepage Hero Slot</label>
+                    <AqiliSelect
+                      value={inspectingPub.featuredRank ? String(inspectingPub.featuredRank) : 'none'}
+                      onChange={(val) =>
+                        void updatePub(
+                          inspectingPub.id,
+                          { featuredRank: val === 'none' ? null : Number(val) },
+                          `Updated hero slot for ${inspectingPub.title}`
+                        )
+                      }
+                      options={[
+                        { value: 'none', label: 'None' },
+                        { value: '1', label: 'Slot 1' },
+                        { value: '2', label: 'Slot 2' },
+                        { value: '3', label: 'Slot 3' },
+                        { value: '4', label: 'Slot 4' },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment Verification Gate */}
+              <div className="console-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#7B7A74] dark:text-[#A3A3A3]">
+                    Paystack Payment Gate
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingPub.isFree || inspectingPub.paymentConfirmed ? 'console-badge-solid' : 'console-badge-outline'}`}>
+                    {inspectingPub.isFree ? 'Free Edition' : inspectingPub.paymentConfirmed ? 'Confirmed' : 'Unconfirmed'}
+                  </span>
+                </div>
+                {!inspectingPub.isFree && (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={payRef}
+                      onChange={(e) => setPayRefDrafts((m) => ({ ...m, [inspectingPub.id]: e.target.value }))}
+                      placeholder="Paystack reference e.g. PSK-..."
+                      className={`${inputCls} font-mono-num`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          {
+                            paymentConfirmed: !inspectingPub.paymentConfirmed,
+                            paymentReference: payRef.trim() || undefined,
+                          },
+                          !inspectingPub.paymentConfirmed
+                            ? `Payment confirmed for ${inspectingPub.title}`
+                            : `Payment confirmation removed for ${inspectingPub.title}`
+                        )
+                      }
+                      className="h-10 px-4 rounded-xl bg-[#222224] text-white dark:bg-white dark:text-black text-[12px] font-semibold shrink-0 cursor-pointer"
+                    >
+                      {inspectingPub.paymentConfirmed ? 'Revoke' : 'Confirm Paid'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Editorial Note */}
+              <div className="space-y-2">
+                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#7B7A74] dark:text-[#A3A3A3]">
+                  Editorial / Moderation Note
+                </label>
+                <textarea
+                  rows={2}
+                  value={noteDraft}
+                  onChange={(e) => setModNoteDrafts((m) => ({ ...m, [inspectingPub.id]: e.target.value }))}
+                  placeholder="Optional editorial feedback or policy memo..."
+                  className="w-full p-3 rounded-2xl border border-[#D8D6CF] dark:border-white/16 bg-white dark:bg-white/[0.06] text-[13px] text-[#18181A] dark:text-white"
+                />
+              </div>
+
+              {/* Publish / Status Actions */}
+              <div className="space-y-2.5 pt-2 border-t border-[#E2E1DC] dark:border-white/10">
+                <div className="flex flex-wrap gap-2">
+                  {inspectingPub.status !== 'published' && (
+                    <button
+                      type="button"
+                      title={blockedFromPublish ? 'Confirm payment before publishing this paid edition' : 'Publish live'}
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          { status: 'published', moderationNote: noteDraft.trim() || undefined },
+                          `${inspectingPub.title} published`
+                        )
+                      }
+                      className={`flex-1 min-w-[130px] h-10 px-4 rounded-full text-[12.5px] font-bold cursor-pointer ${
+                        blockedFromPublish
+                          ? 'bg-[#E2E1DC] text-[#7B7A74] dark:bg-white/10 dark:text-white/50'
+                          : 'bg-[#222224] text-white dark:bg-white dark:text-black'
+                      }`}
+                    >
+                      Publish Live
+                    </button>
+                  )}
+                  {inspectingPub.status === 'published' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          { status: 'suspended', moderationNote: noteDraft.trim() || undefined },
+                          `${inspectingPub.title} suspended`
+                        )
+                      }
+                      className="flex-1 min-w-[130px] h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                    >
+                      Suspend
+                    </button>
+                  )}
+                  {inspectingPub.status === 'pending_review' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          { status: 'rejected', moderationNote: noteDraft.trim() || undefined },
+                          `${inspectingPub.title} rejected`
+                        )
+                      }
+                      className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {inspectingPub.humanAuthenticityStatus !== 'verified_human' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          {
+                            humanAuthenticityStatus: 'verified_human',
+                            copyrightStatus: 'clear',
+                            moderationNote: noteDraft.trim() || undefined,
+                          },
+                          `${inspectingPub.title} verified as human-authored`
+                        )
+                      }
+                      className="h-9 px-3.5 rounded-full console-badge-soft text-[11.5px] font-semibold cursor-pointer"
+                    >
+                      Verify Human
+                    </button>
+                  )}
+                  {inspectingPub.humanAuthenticityStatus !== 'rejected_ai' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          {
+                            humanAuthenticityStatus: 'rejected_ai',
+                            status: 'unpublished',
+                            moderationNote: noteDraft.trim() || 'Unpublished: suspected AI-generated work',
+                          },
+                          `${inspectingPub.title} rejected for AI policy and unpublished`
+                        )
+                      }
+                      className="h-9 px-3.5 rounded-full console-badge-outline text-[11.5px] font-semibold cursor-pointer"
+                    >
+                      Reject AI
+                    </button>
+                  )}
+                  {inspectingPub.copyrightStatus !== 'struck' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updatePub(
+                          inspectingPub.id,
+                          {
+                            copyrightStatus: 'struck',
+                            copyrightNote: noteDraft.trim() || 'Unpublished due to copyright concern',
+                            status: 'unpublished',
+                          },
+                          `${inspectingPub.title} unpublished for copyright concern`
+                        )
+                      }
+                      className="h-9 px-3.5 rounded-full console-badge-outline text-[11.5px] font-semibold cursor-pointer"
+                    >
+                      Copyright Strike
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </ConsoleDrawer>
+
+      {/* User Detail Drawer */}
+      <ConsoleDrawer
+        open={Boolean(inspectingUser)}
+        onClose={() => setInspectingUser(null)}
+        eyebrow="Account Inspection"
+        title={inspectingUser?.name || 'User'}
+        subtitle={inspectingUser?.email}
+      >
+        {inspectingUser && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize ${getUserStatusBadge(inspectingUser.status)}`}>
+                {inspectingUser.status}
+              </span>
+              {inspectingUser.roles.map((r) => (
+                <span key={r} className="console-badge-soft px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize">
+                  {r.replace('_', ' ')}
+                </span>
+              ))}
+            </div>
+
+            <div className="console-card rounded-2xl p-4 space-y-2.5 text-[12.5px]">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Account ID</span>
+                <span className="font-mono-num text-[#18181A] dark:text-white truncate">{inspectingUser.id}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Preferred Currency</span>
+                <span className="font-mono-num font-bold text-[#18181A] dark:text-white">{inspectingUser.preferredCurrency}</span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#7B7A74] dark:text-[#A3A3A3]">Joined</span>
+                <span className="font-mono-num text-[#18181A] dark:text-white">{new Date(inspectingUser.createdAt).toLocaleDateString()}</span>
+              </div>
+              {inspectingUser.revokedReason && (
+                <div className="pt-2 border-t border-[#E2E1DC] dark:border-white/10">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#7B7A74] dark:text-[#A3A3A3]">Revocation Reason</div>
+                  <p className="text-[12.5px] mt-1">{inspectingUser.revokedReason}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E2E1DC] dark:border-white/10">
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = inspectingUser;
+                    setInspectingUser(null);
+                    setEditingUser(target);
+                    setEditingRoles([...target.roles]);
+                  }}
+                  className="flex-1 min-w-[140px] h-10 px-4 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold cursor-pointer"
+                >
+                  Edit RBAC Roles
+                </button>
+              )}
+              {inspectingUser.id !== user.id && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void toggleUserStatus(inspectingUser);
+                      setInspectingUser(null);
+                    }}
+                    className="h-10 px-4 rounded-full border border-[#D8D6CF] dark:border-white/20 text-[12.5px] font-semibold cursor-pointer"
+                  >
+                    {inspectingUser.status === 'active' ? 'Suspend' : 'Reactivate'}
+                  </button>
+                  {inspectingUser.status !== 'revoked' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = inspectingUser;
+                        setInspectingUser(null);
+                        openRevokeModal(target);
+                      }}
+                      className="h-10 px-4 rounded-full console-badge-outline text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Ban className="h-3.5 w-3.5" /> Revoke
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </ConsoleDrawer>
+
+      {/* Author Detail Drawer */}
+      <ConsoleDrawer
+        open={Boolean(inspectingAuthor)}
+        onClose={() => setInspectingAuthor(null)}
+        eyebrow="Author Profile"
+        title={inspectingAuthor?.name || 'Author'}
+        subtitle={inspectingAuthor?.location}
+      >
+        {inspectingAuthor && (() => {
+          const authorPubs = (data?.publications || []).filter((p) => p.authorId === inspectingAuthor.id || p.authorName === inspectingAuthor.name);
+          return (
+            <div className="space-y-5">
+              <div className="flex items-center gap-4">
+                <AuthorAvatar author={inspectingAuthor} size="lg" ring />
+                <div className="space-y-1 min-w-0">
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${inspectingAuthor.verified ? 'console-badge-solid' : 'console-badge-outline'}`}>
+                    {inspectingAuthor.verified ? 'Verified Author' : 'Unverified'}
+                  </span>
+                  <div className="text-[12.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                    {inspectingAuthor.publicationsCount} titles · {inspectingAuthor.followersCount.toLocaleString()} followers
+                  </div>
+                </div>
+              </div>
+
+              {inspectingAuthor.bio && (
+                <p className="text-[13px] leading-relaxed text-[#5B5A55] dark:text-[#C5C5C5]">
+                  {inspectingAuthor.bio}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void toggleAuthorVerified(inspectingAuthor)}
+                className="w-full h-10 rounded-full bg-[#222224] text-white dark:bg-white dark:text-black text-[12.5px] font-bold cursor-pointer"
+              >
+                {inspectingAuthor.verified ? 'Remove Verification Badge' : 'Verify Author Badge'}
+              </button>
+
+              <div className="space-y-2.5 pt-2 border-t border-[#E2E1DC] dark:border-white/10">
+                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#7B7A74] dark:text-[#A3A3A3]">
+                  Catalog by {inspectingAuthor.name} ({authorPubs.length})
+                </div>
+                {authorPubs.length === 0 ? (
+                  <p className="text-[12.5px] text-[#7B7A74] dark:text-[#A3A3A3]">No titles linked to this author profile yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {authorPubs.map((pub) => (
+                      <button
+                        key={pub.id}
+                        type="button"
+                        onClick={() => {
+                          setInspectingAuthor(null);
+                          setInspectingPubId(pub.id);
+                        }}
+                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl console-card hover:border-[#6C86C2] dark:hover:border-white/35 text-left cursor-pointer transition"
+                      >
+                        <div className="w-10 shrink-0 rounded-lg overflow-hidden border border-[#E2E1DC] dark:border-white/15">
+                          <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[13px] font-bold text-[#18181A] dark:text-white truncate">{pub.title}</div>
+                          <div className="text-[11px] text-[#7B7A74] dark:text-[#A3A3A3] capitalize">{pub.format} · {pub.status.replace('_', ' ')}</div>
+                        </div>
+                        <span className="font-mono-num text-[11.5px] font-bold shrink-0">
+                          {pub.isFree ? 'Free' : formatMoney(pub.priceUsdCents, 'USD')}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </ConsoleDrawer>
     </ConsoleShell>
   );
 }

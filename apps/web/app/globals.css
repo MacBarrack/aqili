@@ -417,6 +417,9 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
    - Light mode: Warm-cool stone canvas, floating charcoal pill rail, hairline
      editorial cards, cornflower-periwinkle focal card, soft sand/blush accents.
    - Dark mode: Pure BLACK & WHITE liquid glassmorphism ONLY (zero color hues).
+   - Performance: NO background-attachment: fixed and NO nested backdrop-filter
+     on scrolling cards/frames; blur is reserved strictly for floating chrome
+     (rail, popovers, drawers, modals) to guarantee smooth 60fps scrolling.
    ========================================================================== */
 
 .console-canvas {
@@ -429,11 +432,9 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .dark .console-canvas {
   background-color: #000000;
   background-image:
-    radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.14) 0%, transparent 38%),
-    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.08) 0%, transparent 36%),
-    radial-gradient(circle at 52% 88%, rgba(255, 255, 255, 0.1) 0%, transparent 42%),
-    radial-gradient(circle at 90% 80%, rgba(255, 255, 255, 0.06) 0%, transparent 32%);
-  background-attachment: fixed;
+    radial-gradient(ellipse 60% 45% at 14% 8%, rgba(255, 255, 255, 0.11) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 40% at 86% 14%, rgba(255, 255, 255, 0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 55% 45% at 50% 92%, rgba(255, 255, 255, 0.08) 0%, transparent 65%);
 }
 
 .console-frame {
@@ -445,13 +446,11 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-frame {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.07) 0%, rgba(16, 16, 16, 0.72) 48%, rgba(255, 255, 255, 0.04) 100%);
-  backdrop-filter: blur(28px) saturate(110%);
-  -webkit-backdrop-filter: blur(28px) saturate(110%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(12, 12, 12, 0.94) 48%, rgba(255, 255, 255, 0.035) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
     0 32px 80px -24px rgba(0, 0, 0, 0.9);
 }
 
@@ -462,13 +461,13 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-rail {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
-  backdrop-filter: blur(24px) saturate(100%);
-  -webkit-backdrop-filter: blur(24px) saturate(100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(20, 20, 20, 0.88) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #b3b3b3;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 20px 44px -16px rgba(0, 0, 0, 0.85);
 }
 
@@ -481,7 +480,7 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .dark .console-rail-active {
   background-color: #ffffff;
   color: #000000;
-  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.18);
 }
 
 .console-card {
@@ -490,13 +489,12 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-card {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.04) 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 12px 32px -18px rgba(0, 0, 0, 0.85);
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.04),
+    0 12px 28px -18px rgba(0, 0, 0, 0.82);
 }
 
 .console-hero-card {
@@ -507,13 +505,12 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-hero-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.12) 100%);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 58%, rgba(255, 255, 255, 0.13) 100%);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
     0 20px 44px -18px rgba(0, 0, 0, 0.9);
 }
 
@@ -524,11 +521,9 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-cta-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.045) 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
@@ -540,11 +535,11 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-popover {
-  background: rgba(18, 18, 18, 0.86);
-  backdrop-filter: blur(26px);
-  -webkit-backdrop-filter: blur(26px);
+  background: rgba(16, 16, 16, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 24px 60px -12px rgba(0, 0, 0, 0.95);
@@ -556,13 +551,55 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 }
 
 .dark .console-glass-modal {
-  background: linear-gradient(155deg, rgba(28, 28, 28, 0.88) 0%, rgba(8, 8, 8, 0.92) 100%);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
+  background: linear-gradient(160deg, rgba(26, 26, 26, 0.94) 0%, rgba(8, 8, 8, 0.96) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     0 30px 70px -16px rgba(0, 0, 0, 0.96);
+}
+
+/* Monochrome & stone status badges used across all console views */
+.console-badge-solid {
+  background-color: #222224;
+  color: #ffffff;
+  border: 1px solid #222224;
+}
+.dark .console-badge-solid {
+  background-color: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+.console-badge-soft {
+  background-color: #eae9e3;
+  color: #3f3e3a;
+  border: 1px solid #d8d6cf;
+}
+.dark .console-badge-soft {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #f5f5f5;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.console-badge-outline {
+  background-color: transparent;
+  color: #5b5a55;
+  border: 1px solid #cfcdc6;
+}
+.dark .console-badge-outline {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #d4d4d4;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.console-badge-accent {
+  background-color: #e6ecf8;
+  color: #3b538a;
+  border: 1px solid #c6d4ee;
+}
+.dark .console-badge-accent {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 /* Strict monochrome liquid glass overrides for ALL console sub-pages in dark mode */
@@ -586,13 +623,11 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .dark .console-shell .card-tint-amber,
 .dark .console-shell .card-tint-rose,
 .dark .console-shell .card-tint-neutral {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 12px 32px -18px rgba(0, 0, 0, 0.85);
+    0 12px 28px -18px rgba(0, 0, 0, 0.82);
 }
 
 .dark .console-shell .folder-lavender,
@@ -603,11 +638,11 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .dark .console-shell .folder-rose {
   --folder-bg: rgba(255, 255, 255, 0.055);
   --folder-tab: rgba(255, 255, 255, 0.09);
-  --folder-border: rgba(255, 255, 255, 0.15);
+  --folder-border: rgba(255, 255, 255, 0.16);
   --folder-ink: #e5e5e5;
 }
 
-/* Strip leftover warm accent hues inside dark-mode consoles so everything is strictly B&W */
+/* Strip leftover accent hues inside dark-mode consoles so everything stays strictly B&W */
 .dark .console-shell .dark\:bg-\[\#F4B49C\] {
   background-color: #ffffff !important;
   color: #000000 !important;
@@ -637,9 +672,6 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .dark .console-shell .dark\:text-\[\#FCA5A5\] {
   color: #e5e5e5 !important;
 }
-.dark .console-shell .recharts-surface {
-  filter: grayscale(1) contrast(1.08);
-}
 
 /* Light-mode console cards match reference soft hairline aesthetic */
 .console-shell .card-tint-neutral {
@@ -654,5 +686,16 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
 .console-shell .card-tint-rose {
   border-radius: 1.5rem;
 }
+
+/* Keep card-depth-shadow crisp and zero-lag inside consoles */
+.console-shell .card-depth-shadow {
+  box-shadow: 0 8px 20px -14px rgba(24, 24, 26, 0.14);
+}
+.dark .console-shell .card-depth-shadow {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 28px -18px rgba(0, 0, 0, 0.85);
+}
+
 
 

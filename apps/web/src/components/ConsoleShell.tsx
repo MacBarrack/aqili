@@ -86,6 +86,7 @@ export function ConsoleShell({
 }: ConsoleShellProps) {
   const { user, isAdmin, isWriter, activateWriter, theme, toggleTheme, navigate, logout, toast } = useAqili();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
   const [confirmPublicOpen, setConfirmPublicOpen] = useState(false);
   const [activatingWriter, setActivatingWriter] = useState(false);
@@ -491,114 +492,147 @@ export function ConsoleShell({
     <div className="console-shell console-canvas min-h-screen text-[#18181A] dark:text-white p-0 sm:p-3 lg:p-5 flex justify-center">
       <ScrollDotsRail count={5} />
 
-      <div className="console-frame w-full max-w-[1520px] min-h-screen sm:min-h-[calc(100vh-40px)] sm:rounded-[32px] flex flex-col px-4 sm:px-6 lg:px-7 py-4 sm:py-5 gap-5">
+      <div className="console-frame w-full max-w-[1520px] min-h-screen sm:min-h-[calc(100vh-40px)] sm:rounded-[32px] flex flex-col px-3.5 sm:px-6 lg:px-7 py-3.5 sm:py-5 gap-4 sm:gap-5">
         {/* Top Bar matching reference image */}
-        <header className="flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden h-10 w-10 rounded-full border border-[#D8D6CF] dark:border-white/20 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
-              aria-label="Open console menu"
-            >
-              <Menu className="h-4.5 w-4.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (navItems[0]?.to) navigate(navItems[0].to);
-              }}
-              className="flex items-center gap-3 text-left cursor-pointer min-w-0 group"
-              title={`Stay in ${portalLabel}`}
-            >
-              <span className="h-11 w-11 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black flex items-center justify-center font-serif-read font-bold text-[19px] shrink-0 shadow-sm">
-                A
-              </span>
-              <span className="min-w-0 hidden sm:block">
-                <span className="block text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
-                  {portalLabel}
-                </span>
-                <span className="block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
-                  Aqili
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleCollapse}
-              className="hidden lg:inline-flex h-9 w-9 ml-1 rounded-full border border-[#DCDBD5] dark:border-white/15 items-center justify-center text-[#5A5954] dark:text-[#D4D4D4] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!collapsed}
-            >
-              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {topRightMeta && (
-              <div className="hidden xl:block text-[12px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mr-1 whitespace-nowrap">
-                {topRightMeta}
-              </div>
-            )}
-
-            {notificationTo && (
+        <header className="flex flex-col gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
-                onClick={() => navigate(notificationTo)}
-                className="relative h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white cursor-pointer"
-                aria-label="Notifications"
-                title="Notifications"
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden h-10 w-10 rounded-full border border-[#D8D6CF] dark:border-white/20 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                aria-label="Open console menu"
               >
-                <Bell className="h-[17px] w-[17px]" />
-                {notificationCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#6C86C2] dark:bg-white" />
-                )}
+                <Menu className="h-4.5 w-4.5" />
               </button>
-            )}
 
-            <div className="relative flex items-center">
-              <span className="h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 flex items-center justify-center text-[#18181A] dark:text-white pointer-events-none shrink-0">
-                <Search className="h-[17px] w-[17px]" />
-              </span>
-              <input
-                type="text"
-                value={searchValue}
-                onChange={(e) => onSearchChange?.(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-2 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (navItems[0]?.to) navigate(navItems[0].to);
+                }}
+                className="flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer min-w-0 group"
+                title={`Stay in ${portalLabel}`}
+              >
+                <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black flex items-center justify-center font-serif-read font-bold text-[18px] sm:text-[19px] shrink-0 shadow-sm">
+                  A
+                </span>
+                <span className="min-w-0 hidden sm:block">
+                  <span className="block text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
+                    {portalLabel}
+                  </span>
+                  <span className="block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
+                    Aqili
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleCollapse}
+                className="hidden lg:inline-flex h-9 w-9 ml-1 rounded-full border border-[#DCDBD5] dark:border-white/15 items-center justify-center text-[#5A5954] dark:text-[#D4D4D4] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-expanded={!collapsed}
+              >
+                {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="h-10 w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer"
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
-            </button>
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              {topRightMeta && (
+                <div className="hidden xl:block text-[12px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mr-1 whitespace-nowrap">
+                  {topRightMeta}
+                </div>
+              )}
 
-            {user && (
+              {notificationTo && (
+                <button
+                  type="button"
+                  onClick={() => navigate(notificationTo)}
+                  className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white cursor-pointer"
+                  aria-label="Notifications"
+                  title="Notifications"
+                >
+                  <Bell className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
+                  {notificationCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#6C86C2] dark:bg-white" />
+                  )}
+                </button>
+              )}
+
+              <div className="relative flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen((v) => !v)}
+                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white shrink-0 md:pointer-events-none cursor-pointer"
+                  aria-label="Toggle search"
+                  aria-expanded={mobileSearchOpen}
+                >
+                  <Search className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
+                </button>
+                <input
+                  type="text"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange?.(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-2 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
+                />
+              </div>
+
               <button
                 type="button"
-                onClick={() => setAccountDrawerOpen(true)}
-                className="h-11 w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
-                title="Open account & console switcher"
-                aria-label="Open account drawer"
+                onClick={toggleTheme}
+                className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer"
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label="Toggle theme"
               >
-                {user.initials}
+                {theme === 'dark' ? <Sun className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" /> : <Moon className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />}
               </button>
-            )}
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => setAccountDrawerOpen(true)}
+                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
+                  title="Open account & console switcher"
+                  aria-label="Open account drawer"
+                >
+                  {user.initials}
+                </button>
+              )}
+            </div>
           </div>
+
+          {mobileSearchOpen && onSearchChange && (
+            <div className="md:hidden relative flex items-center">
+              <Search className="h-4 w-4 absolute left-3.5 text-[#7B7A74] dark:text-[#A3A3A3] pointer-events-none" />
+              <input
+                type="text"
+                autoFocus
+                value={searchValue}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                className="w-full h-10 pl-10 pr-9 rounded-full border border-[#D8D6CF] dark:border-white/20 bg-white/80 dark:bg-white/6 text-[13px] text-[#18181A] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#6C86C2] dark:focus:border-white/50"
+              />
+              {searchValue && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 h-5 w-5 rounded-full flex items-center justify-center text-[#7B7A74] dark:text-[#A3A3A3] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Body Layout: Floating Pill Rail + Main Canvas */}
-        <div className="flex-1 flex gap-5 lg:gap-7 min-h-0">
+        <div className="flex-1 flex gap-4 lg:gap-7 min-h-0">
           {/* Desktop Rail / Collapsible Sidebar */}
           <aside
             className={`hidden lg:flex flex-col shrink-0 sticky top-5 self-start transition-[width] duration-200 ease-out ${
@@ -611,15 +645,15 @@ export function ConsoleShell({
           {/* Mobile Sidebar Drawer */}
           {mobileOpen && (
             <div className="fixed inset-0 z-50 lg:hidden flex">
-              <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
-              <aside className="relative z-10 w-[276px] max-w-[85vw] h-full p-3 bg-[#E8E7E3] dark:bg-black">
+              <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
+              <aside className="relative z-10 w-[280px] max-w-[86vw] h-full p-3 bg-[#E8E7E3] dark:bg-black shadow-2xl">
                 {renderExpandedNav(true)}
               </aside>
             </div>
           )}
 
           {/* Main Content Area */}
-          <main className="flex-1 min-w-0 space-y-6 pb-4 overflow-x-hidden">
+          <main className="flex-1 min-w-0 space-y-5 sm:space-y-6 pb-6 overflow-x-clip">
             {children}
           </main>
         </div>
@@ -997,16 +1031,16 @@ export function ConsoleDrawer({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="fixed inset-0 bg-black/55 backdrop-blur-[3px]" onClick={onClose} />
-      <aside className={`console-glass-modal relative z-10 w-full ${widthClass} h-full border-l flex flex-col shadow-2xl`}>
-        <div className="p-6 border-b border-[#E2E1DC] dark:border-white/12 flex items-start justify-between gap-4">
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
+      <aside className={`console-glass-modal animate-slide-in-right relative z-10 w-[calc(100vw-1rem)] sm:w-full ${widthClass} h-full border-l flex flex-col shadow-2xl`}>
+        <div className="p-4 sm:p-6 border-b border-[#E2E1DC] dark:border-white/12 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             {eyebrow && (
               <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6C86C2] dark:text-[#A3A3A3] mb-1">
                 {eyebrow}
               </div>
             )}
-            <h2 className="text-[20px] font-extrabold tracking-tight truncate text-[#18181A] dark:text-white">{title}</h2>
+            <h2 className="text-[18px] sm:text-[20px] font-extrabold tracking-tight truncate text-[#18181A] dark:text-white">{title}</h2>
             {subtitle && (
               <p className="text-[12.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-0.5 truncate">{subtitle}</p>
             )}
@@ -1020,7 +1054,7 @@ export function ConsoleDrawer({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
       </aside>
     </div>
   );
@@ -1058,24 +1092,24 @@ export function ConsoleModal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`console-glass-modal w-full ${maxWidthClass} rounded-[28px] p-6 space-y-4 shadow-2xl`}
+        className={`console-glass-modal w-full max-w-[96vw] ${maxWidthClass} max-h-[90vh] overflow-y-auto rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 space-y-4 shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E2E1DC] dark:border-white/12 pb-3.5">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-[#E2E1DC] dark:border-white/12 pb-3.5">
+          <div className="min-w-0">
             {eyebrow && (
               <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6C86C2] dark:text-[#A3A3A3] mb-1">
                 {eyebrow}
               </div>
             )}
-            <h2 className="text-[19px] font-extrabold tracking-tight text-[#18181A] dark:text-white">{title}</h2>
+            <h2 className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-[#18181A] dark:text-white">{title}</h2>
             {description && (
               <p className="text-[13px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">{description}</p>
             )}
