@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { AqiliLogo } from './AqiliLogo.tsx';
+import { M3_EASE } from './MaterialMotion.tsx';
 
 export function NavigationDrawer() {
   const {
@@ -27,18 +29,28 @@ export function NavigationDrawer() {
     library,
   } = useAqili();
 
-  if (!menuDrawerOpen) return null;
-
   const unreadCount = library.notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="AQILI Menu">
-      <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={() => setMenuDrawerOpen(false)}
-      />
+    <AnimatePresence>
+      {menuDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="AQILI Menu">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: M3_EASE.standard }}
+            className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+            onClick={() => setMenuDrawerOpen(false)}
+          />
 
-      <aside className="animate-slide-in-right relative z-10 flex h-full w-full max-w-[380px] flex-col bg-[#FAF8F6] dark:bg-[#141416] text-[#141414] dark:text-[#F5F3F0] border-l border-[#E2E2E6] dark:border-[#29292D] overflow-y-auto">
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.3, ease: M3_EASE.emphasizedDecel }}
+            className="relative z-10 flex h-full w-full max-w-[380px] flex-col bg-[#FAF8F6] dark:bg-[#141416] text-[#141414] dark:text-[#F5F3F0] border-l border-[#E2E2E6] dark:border-[#29292D] overflow-y-auto will-change-transform"
+          >
         {/* Header */}
         <div className="flex items-center justify-between px-7 py-6 border-b border-[#E5E4E0] dark:border-[#262629]">
           <AqiliLogo variant="full" size="sm" />
@@ -205,7 +217,9 @@ export function NavigationDrawer() {
             </div>
           )}
         </div>
-      </aside>
-    </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

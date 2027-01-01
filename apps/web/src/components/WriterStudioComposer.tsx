@@ -16,7 +16,6 @@ import {
   Headphones,
   ImagePlus,
   Layers,
-  Loader2,
   Minus,
   Music2,
   Pause,
@@ -40,6 +39,7 @@ import {
 import { apiFetch, compressCoverImage, uploadBinaryWithProgress } from '../lib/api.ts';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
+import { M3CircularProgress, M3LinearProgress, M3PageTransition } from './MaterialMotion.tsx';
 
 type StudioTab = 'write' | 'upload' | 'details';
 
@@ -510,7 +510,12 @@ export function WriterStudioComposer({
   return (
     <div className="w-full space-y-4">
       {/* ===== GOOGLE DOCS STYLE STICKY DOCUMENT HEADER ===== */}
-      <div className="bg-white dark:bg-[#0B0B0C] border border-[#E5E3DE] dark:border-white/12 rounded-[24px] px-4 sm:px-6 py-3.5 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.06)]">
+      <div className="relative overflow-hidden bg-white dark:bg-[#0B0B0C] border border-[#E5E3DE] dark:border-white/12 rounded-[24px] px-4 sm:px-6 py-3.5 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.06)]">
+        {(submitting !== null || uploadingCover || uploadingPdf) && (
+          <div className="absolute top-0 inset-x-0 z-10">
+            <M3LinearProgress className="rounded-none h-[3px]" />
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Left: Doc icon + inline editable title + live metadata */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -559,7 +564,7 @@ export function WriterStudioComposer({
               type="button"
               disabled={submitting !== null}
               onClick={() => void handleSubmit('draft')}
-              className="h-9 px-4 rounded-full bg-[#F3F2EF] hover:bg-[#E7E5E0] dark:bg-white/10 dark:hover:bg-white/15 text-[#1F1F1F] dark:text-white text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="m3-press h-9 px-4 rounded-full bg-[#F3F2EF] hover:bg-[#E7E5E0] dark:bg-white/10 dark:hover:bg-white/15 text-[#1F1F1F] dark:text-white text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
               {submitting === 'draft' ? 'Saving…' : 'Save draft'}
             </button>
@@ -567,10 +572,10 @@ export function WriterStudioComposer({
               type="button"
               disabled={submitting !== null}
               onClick={() => void handleSubmit('pending_review')}
-              className="h-9 px-5 rounded-full bg-[#C65D3B] hover:bg-[#A84A2C] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+              className="m3-press h-9 px-5 rounded-full bg-[#C65D3B] hover:bg-[#A84A2C] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-50"
             >
               {submitting === 'pending_review' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <M3CircularProgress size={14} strokeWidth={2} className="brightness-0 invert" />
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
@@ -638,6 +643,8 @@ export function WriterStudioComposer({
         </div>
       </div>
 
+      {/* ===== TAB CONTENT WITH MATERIAL 3 SHARED-AXIS TRANSITION ===== */}
+      <M3PageTransition motionKey={activeTab}>
       {/* ===== TAB 1: GOOGLE DOCS-STYLE BOOK COMPOSER ===== */}
       {activeTab === 'write' && (
         <div className="space-y-3">
@@ -703,7 +710,7 @@ export function WriterStudioComposer({
                 />
               </button>
               {colorPopoverOpen && (
-                <div className="absolute left-0 top-9 z-30 bg-white dark:bg-[#161618] border border-[#E5E3DE] dark:border-white/15 rounded-2xl p-2 shadow-xl flex items-center gap-1.5">
+                <div className="animate-dialog-in absolute left-0 top-9 z-30 bg-white dark:bg-[#161618] border border-[#E5E3DE] dark:border-white/15 rounded-2xl p-2 shadow-xl flex items-center gap-1.5">
                   {TEXT_COLORS.map((c) => (
                     <button
                       key={c.hex}
@@ -1047,7 +1054,7 @@ export function WriterStudioComposer({
                   <div className="p-6 space-y-2.5">
                     <div className="h-12 w-12 rounded-2xl bg-[#F9EAE4] dark:bg-[#C65D3B]/20 text-[#C65D3B] flex items-center justify-center mx-auto">
                       {uploadingCover ? (
-                        <Loader2 className="h-6 w-6 animate-spin" />
+                        <M3CircularProgress size={22} strokeWidth={2.4} />
                       ) : (
                         <ImagePlus className="h-6 w-6" />
                       )}
@@ -1107,7 +1114,7 @@ export function WriterStudioComposer({
                   }`}
                 >
                   <div className="h-12 w-12 rounded-2xl bg-[#F3F2EF] dark:bg-white/10 text-[#1F1F1F] dark:text-white flex items-center justify-center mx-auto mb-3">
-                    {uploadingPdf ? <Loader2 className="h-6 w-6 animate-spin text-[#C65D3B]" /> : <FileUp className="h-6 w-6" />}
+                    {uploadingPdf ? <M3CircularProgress size={22} strokeWidth={2.4} /> : <FileUp className="h-6 w-6" />}
                   </div>
                   <div className="text-[14px] font-semibold text-[#1F1F1F] dark:text-white">
                     {uploadingPdf ? `Uploading PDF… ${pdfProgress}%` : 'Drag & drop your PDF here'}
@@ -1117,11 +1124,8 @@ export function WriterStudioComposer({
                   </p>
 
                   {uploadingPdf && (
-                    <div className="mt-4 max-w-xs mx-auto h-1.5 rounded-full bg-[#E5E3DE] dark:bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full bg-[#C65D3B] transition-all duration-200 rounded-full"
-                        style={{ width: `${pdfProgress}%` }}
-                      />
+                    <div className="mt-4 max-w-xs mx-auto">
+                      <M3LinearProgress value={pdfProgress} className="h-1.5" />
                     </div>
                   )}
                 </div>
@@ -1237,12 +1241,7 @@ export function WriterStudioComposer({
                             <span>Uploading &amp; generating waveform…</span>
                             <span className="font-mono-num">{ch.audioProgress || 0}%</span>
                           </div>
-                          <div className="h-1.5 rounded-full bg-[#E5E3DE] dark:bg-white/15 overflow-hidden">
-                            <div
-                              className="h-full bg-[#C65D3B] transition-all duration-200 rounded-full"
-                              style={{ width: `${ch.audioProgress || 0}%` }}
-                            />
-                          </div>
+                          <M3LinearProgress value={ch.audioProgress || 0} className="h-1.5" />
                         </div>
                       ) : ch.audioUrl ? (
                         <WaveformBars
@@ -1500,10 +1499,10 @@ export function WriterStudioComposer({
                 type="button"
                 disabled={submitting !== null}
                 onClick={() => void handleSubmit('pending_review')}
-                className="mt-2 w-full h-11 rounded-full bg-[#C65D3B] hover:bg-[#A84A2C] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="m3-press mt-2 w-full h-11 rounded-full bg-[#C65D3B] hover:bg-[#A84A2C] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {submitting === 'pending_review' ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <M3CircularProgress size={16} strokeWidth={2.2} className="brightness-0 invert" />
                 ) : (
                   <Send className="h-4 w-4" />
                 )}
@@ -1513,6 +1512,7 @@ export function WriterStudioComposer({
           </div>
         </div>
       )}
+      </M3PageTransition>
     </div>
   );
 }

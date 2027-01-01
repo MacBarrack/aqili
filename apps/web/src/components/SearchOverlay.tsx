@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { formatMoney } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
+import { AuthorAvatar } from './AuthorAvatar.tsx';
 import { BookCover } from './BookCover.tsx';
+import { M3_EASE } from './MaterialMotion.tsx';
 
 export function SearchOverlay() {
   const { searchOverlayOpen, setSearchOverlayOpen, publications, authors, navigate, currency } = useAqili();
@@ -48,13 +51,26 @@ export function SearchOverlay() {
     };
   }, [query, publications, authors]);
 
-  if (!searchOverlayOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4" role="dialog" aria-modal="true" aria-label="Search AQILI">
-      <div className="fixed inset-0 bg-black/45 backdrop-blur-sm" onClick={() => setSearchOverlayOpen(false)} />
+    <AnimatePresence>
+      {searchOverlayOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4" role="dialog" aria-modal="true" aria-label="Search AQILI">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: M3_EASE.standard }}
+            className="fixed inset-0 bg-black/45 backdrop-blur-sm"
+            onClick={() => setSearchOverlayOpen(false)}
+          />
 
-      <div className="animate-fade-up relative z-10 w-full max-w-[680px] bg-[#FAF8F6] dark:bg-[#161619] border border-[#E2E2E6] dark:border-[#2C2C31] shadow-2xl overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: -12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -8 }}
+            transition={{ duration: 0.24, ease: M3_EASE.emphasizedDecel }}
+            className="relative z-10 w-full max-w-[680px] rounded-[24px] bg-[#FAF8F6] dark:bg-[#161619] border border-[#E2E2E6] dark:border-[#2C2C31] shadow-2xl overflow-hidden will-change-transform"
+          >
         <div className="flex items-center gap-3 px-5 py-4 border-b border-[#E5E4E0] dark:border-[#26262A]">
           <Search className="h-5 w-5 text-[#76767C] shrink-0" />
           <input
@@ -122,12 +138,7 @@ export function SearchOverlay() {
                     onClick={() => navigate(`/authors/${a.slug}`)}
                     className="flex items-center gap-3 p-2.5 text-left hover:bg-[#F0EEEB] dark:hover:bg-[#202024] transition-colors cursor-pointer"
                   >
-                    <div
-                      className="h-9 w-9 shrink-0 flex items-center justify-center text-[12px] font-bold text-white"
-                      style={{ backgroundColor: a.avatarBg }}
-                    >
-                      {a.initials}
-                    </div>
+                    <AuthorAvatar author={a} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-semibold truncate">{a.name}</div>
                       <div className="text-[11px] text-[#6E6E74] dark:text-[#96928C] truncate">{a.headline}</div>
@@ -139,7 +150,9 @@ export function SearchOverlay() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

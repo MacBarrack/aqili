@@ -4,7 +4,16 @@
  */
 
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AqiliProvider, useAqili } from './context/AqiliContext.tsx';
+import {
+  M3_EASE,
+  M3CircularProgress,
+  M3LinearProgress,
+  M3PageTransition,
+  M3Skeleton,
+  M3WorkspaceSkeleton,
+} from './components/MaterialMotion.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Footer } from './components/Footer.tsx';
 import { NavigationDrawer } from './components/NavigationDrawer.tsx';
@@ -27,40 +36,52 @@ import { AdvertisePage } from './views/AdvertisePage.tsx';
 
 function ToastStack({ isConsole = false }: { isConsole?: boolean }) {
   const { toasts } = useAqili();
-  if (toasts.length === 0) return null;
   return (
     <div
       className={`fixed z-[70] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-sm ${
         isConsole ? 'top-16 sm:top-20 right-4 sm:right-8' : 'bottom-24 right-5'
       }`}
     >
-      {toasts.map((t) => {
-        const toneClass =
-          t.tone === 'error'
-            ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#DC2626]/45 dark:bg-[#1A0808] dark:text-[#F87171] dark:border-[#F87171]/45'
-            : t.tone === 'success'
-              ? 'bg-[#ECFDF3] text-[#15803D] border-[#16A34A]/45 dark:bg-[#071A0E] dark:text-[#4ADE80] dark:border-[#4ADE80]/45'
-              : 'bg-[#111111] text-white border-[#C65D3B]/60 dark:bg-[#0A0A0A] dark:text-[#C65D3B] dark:border-[#C65D3B]/50';
-        return (
-          <div
-            key={t.id}
-            role="status"
-            aria-live="polite"
-            className={`${isConsole ? 'animate-toast-to-bell' : 'animate-fade-up'} rounded-2xl px-4 py-2.5 text-[12.5px] font-semibold shadow-xl border flex items-center gap-2 ${toneClass}`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full shrink-0 ${
-                t.tone === 'error'
-                  ? 'bg-[#DC2626] dark:bg-[#F87171]'
-                  : t.tone === 'success'
-                    ? 'bg-[#16A34A] dark:bg-[#4ADE80]'
-                    : 'bg-[#C65D3B]'
-              }`}
-            />
-            <span className="leading-snug">{t.message}</span>
-          </div>
-        );
-      })}
+      <AnimatePresence initial={false}>
+        {toasts.map((t) => {
+          const toneClass =
+            t.tone === 'error'
+              ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#DC2626]/45 dark:bg-[#1A0808] dark:text-[#F87171] dark:border-[#F87171]/45'
+              : t.tone === 'success'
+                ? 'bg-[#ECFDF3] text-[#15803D] border-[#16A34A]/45 dark:bg-[#071A0E] dark:text-[#4ADE80] dark:border-[#4ADE80]/45'
+                : 'bg-[#111111] text-white border-[#C65D3B]/60 dark:bg-[#0A0A0A] dark:text-[#C65D3B] dark:border-[#C65D3B]/50';
+          return (
+            <motion.div
+              key={t.id}
+              layout
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: isConsole ? -12 : 16, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                y: isConsole ? -18 : 12,
+                x: isConsole ? 18 : 0,
+                scale: 0.88,
+                transition: { duration: 0.18, ease: M3_EASE.emphasizedAccel },
+              }}
+              transition={{ duration: 0.28, ease: M3_EASE.emphasizedDecel }}
+              className={`rounded-2xl px-4 py-2.5 text-[12.5px] font-semibold shadow-xl border flex items-center gap-2 ${toneClass}`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full shrink-0 ${
+                  t.tone === 'error'
+                    ? 'bg-[#DC2626] dark:bg-[#F87171]'
+                    : t.tone === 'success'
+                      ? 'bg-[#16A34A] dark:bg-[#4ADE80]'
+                      : 'bg-[#C65D3B]'
+                }`}
+              />
+              <span className="leading-snug">{t.message}</span>
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>
   );
 }
@@ -71,8 +92,11 @@ function AqiliShell() {
 
   if (!pathHydrated) {
     return (
-      <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#000000] flex items-center justify-center">
-        <div className="w-9 h-9 rounded-full border-2 border-[#E5E3DE] dark:border-[#262626] border-t-[#C65D3B] animate-spin" />
+      <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#000000] flex flex-col items-center justify-center gap-4">
+        <div className="fixed top-0 inset-x-0 z-50">
+          <M3LinearProgress className="rounded-none h-[3px]" />
+        </div>
+        <M3CircularProgress size={38} strokeWidth={3} label="Starting AQILI" />
       </div>
     );
   }
@@ -165,12 +189,11 @@ function AqiliShell() {
           </div>
         )}
         {loading || authLoading ? (
-          <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#FAF9F7] dark:bg-[#000000]">
-            <div className="w-10 h-10 rounded-full border-2 border-[#E5E3DE] dark:border-[#262626] border-t-[#C65D3B] animate-spin" />
-            <span className="text-[12.5px] font-medium text-[#6C6A64] dark:text-[#A3A3A3]">Loading workspace…</span>
-          </div>
+          <M3WorkspaceSkeleton label="Loading workspace…" />
         ) : (
-          page
+          <M3PageTransition motionKey={clean.split('/').slice(0, 2).join('/')}>
+            {page}
+          </M3PageTransition>
         )}
         <EbookReader />
         <AudiobookPlayer />
@@ -215,22 +238,27 @@ function AqiliShell() {
           </div>
         )}
         {loading ? (
-          <div className="mx-auto max-w-[1160px] w-full px-6 md:px-12 flex-1 flex items-center justify-center py-12">
-            <div className="w-full flex items-center justify-center animate-pulse">
+          <div className="mx-auto max-w-[1160px] w-full px-6 md:px-12 flex-1 flex flex-col items-center justify-center py-12 gap-5">
+            <div className="fixed top-0 inset-x-0 z-50">
+              <M3LinearProgress className="rounded-none h-[3px]" />
+            </div>
+            <div className="w-full flex items-center justify-center gap-4">
               {[0, 1, 2, 3].map((i) => (
-                <div
+                <M3Skeleton
                   key={i}
                   className={
                     i === 1
-                      ? 'w-[280px] h-[280px] bg-[#DDDDE3] dark:bg-[#1B1B1B]'
-                      : 'hidden md:block w-[220px] h-[200px] bg-[#E8E8EE] dark:bg-[#121212]'
+                      ? 'w-[280px] h-[280px] rounded-[24px]'
+                      : 'hidden md:block w-[220px] h-[200px] rounded-[20px]'
                   }
                 />
               ))}
             </div>
           </div>
         ) : (
-          page
+          <M3PageTransition motionKey={clean} className={isHomeRoute ? 'flex-1 min-h-0 flex flex-col' : undefined}>
+            {page}
+          </M3PageTransition>
         )}
         {!loading && bootstrapError && publications.length === 0 && clean === '/' && (
           <div className="mx-auto max-w-[1440px] px-6 md:px-12 pb-6 text-center text-[12.5px] text-[#626268] dark:text-[#A19D97]">

@@ -496,19 +496,19 @@ export function ConsoleShell({
               >
                 <Icon className="h-[18px] w-[18px]" />
                 {badgeTotal > 0 && !active && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#C65D3B] ring-2 ring-white dark:ring-black" />
+                  <span className="absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-[#C65D3B] ring-2 ring-white dark:ring-[#0A0A0A]" />
                 )}
               </button>
 
               {!flyoutOpen && (
-                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-40 whitespace-nowrap rounded-full bg-[#111111] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
+                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[60] whitespace-nowrap rounded-full bg-[#111111] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
                   {item.label}
                   {badgeTotal > 0 ? ` · ${badgeTotal}` : ''}
                 </div>
               )}
 
               {hasChildren && flyoutOpen && (
-                <div className="console-popover animate-fade-up absolute left-[calc(100%+14px)] top-0 z-50 w-56 rounded-2xl p-2 space-y-0.5">
+                <div className="console-popover animate-fade-up absolute left-[calc(100%+14px)] top-0 z-[60] w-56 rounded-2xl p-2 space-y-0.5">
                   <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#7A7770] dark:text-white/50">
                     {item.label}
                   </div>
@@ -782,7 +782,7 @@ export function ConsoleShell({
         <div className="flex-1 flex gap-4 lg:gap-7 min-h-0">
           {/* Desktop Rail / Collapsible Sidebar */}
           <aside
-            className={`hidden lg:flex flex-col shrink-0 sticky top-5 self-start transition-[width] duration-200 ease-out ${
+            className={`hidden lg:flex flex-col shrink-0 sticky top-5 self-start z-40 transition-[width] duration-200 ease-out ${
               collapsed ? 'w-[60px] min-h-[calc(100vh-148px)]' : 'w-[248px] max-h-[calc(100vh-132px)]'
             }`}
           >
@@ -800,7 +800,7 @@ export function ConsoleShell({
           )}
 
           {/* Main Content Area */}
-          <main className="flex-1 min-w-0 space-y-5 sm:space-y-6 pb-24 lg:pb-6 overflow-x-clip">
+          <main className="relative z-10 flex-1 min-w-0 space-y-5 sm:space-y-6 pb-24 lg:pb-6 overflow-x-clip">
             {children}
           </main>
         </div>

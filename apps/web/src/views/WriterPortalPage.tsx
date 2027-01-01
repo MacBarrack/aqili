@@ -2400,6 +2400,145 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
             </form>
           )}
 
+          {section === 'streaks' && (
+            <GamificationPanel defaultTrack="writer" />
+          )}
+
+          {section === 'audience' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight text-[#18181A] dark:text-white">
+                  Followers &amp; Top Readers
+                </h1>
+                <p className="text-[13.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">
+                  See who follows your studio, reads the most, and supports your releases.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="console-card rounded-[22px] p-4 sm:p-5">
+                  <div className="text-[11.5px] font-medium text-[#7B7A74] dark:text-[#A3A3A3]">Followers</div>
+                  <div className="text-[24px] sm:text-[28px] font-extrabold font-mono-num mt-1 text-[#18181A] dark:text-white">
+                    {(data.followers || []).length}
+                  </div>
+                </div>
+                <div className="console-card rounded-[22px] p-4 sm:p-5">
+                  <div className="text-[11.5px] font-medium text-[#7B7A74] dark:text-[#A3A3A3]">Top Readers</div>
+                  <div className="text-[24px] sm:text-[28px] font-extrabold font-mono-num mt-1 text-[#18181A] dark:text-white">
+                    {(data.topReaders || []).length}
+                  </div>
+                </div>
+                <div className="console-card rounded-[22px] p-4 sm:p-5">
+                  <div className="text-[11.5px] font-medium text-[#7B7A74] dark:text-[#A3A3A3]">Books Owned by Followers</div>
+                  <div className="text-[24px] sm:text-[28px] font-extrabold font-mono-num mt-1 text-[#18181A] dark:text-white">
+                    {(data.followers || []).reduce((sum, f) => sum + (f.booksOwned || 0), 0)}
+                  </div>
+                </div>
+                <div className="console-card rounded-[22px] p-4 sm:p-5">
+                  <div className="text-[11.5px] font-medium text-[#7B7A74] dark:text-[#A3A3A3]">Top Reader Spend</div>
+                  <div className="text-[24px] sm:text-[28px] font-extrabold font-mono-num mt-1 text-[#A84A2C] dark:text-[#C65D3B]">
+                    {formatMoney((data.topReaders || []).reduce((sum, r) => sum + (r.spentUsdCents || 0), 0), 'USD')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                <section className="console-card rounded-[24px] p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-bold text-[#18181A] dark:text-white">Top Readers</h2>
+                    <span className="text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                      {(data.topReaders || []).length} ranked
+                    </span>
+                  </div>
+                  {(data.topReaders || []).length === 0 ? (
+                    <div className="py-10 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                      Readers who purchase or finish your titles will appear here.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#ECEAE4] dark:divide-white/10">
+                      {(data.topReaders || []).map((reader, idx) => (
+                        <div key={reader.userId} className="py-3 first:pt-0 last:pb-0 flex items-center gap-3">
+                          <span className={`h-7 w-7 rounded-full text-[11px] font-bold font-mono-num flex items-center justify-center shrink-0 ${
+                            idx === 0
+                              ? 'bg-[#C65D3B] text-white'
+                              : 'bg-[#ECEBE6] dark:bg-white/10 text-[#18181A] dark:text-white'
+                          }`}>
+                            {idx + 1}
+                          </span>
+                          <div className="h-9 w-9 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black text-[12px] font-bold flex items-center justify-center shrink-0">
+                            {reader.initials}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-semibold text-[#18181A] dark:text-white truncate">
+                              {reader.name}
+                            </div>
+                            <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                              {reader.emailMasked} · {reader.ownedCount} owned · {reader.purchasesCount} bought
+                            </div>
+                            <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#EAE8E3] dark:bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#C65D3B]"
+                                style={{ width: `${Math.max(4, Math.min(100, reader.avgProgressPct || 0))}%` }}
+                              />
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[12.5px] font-bold font-mono-num text-[#18181A] dark:text-white">
+                              {formatMoney(reader.spentUsdCents || 0, 'USD')}
+                            </div>
+                            <div className="text-[10.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                              {Math.round(reader.avgProgressPct || 0)}% read
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="console-card rounded-[24px] p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-bold text-[#18181A] dark:text-white">Followers</h2>
+                    <span className="text-[11.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                      {(data.followers || []).length} total
+                    </span>
+                  </div>
+                  {(data.followers || []).length === 0 ? (
+                    <div className="py-10 text-center text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
+                      No followers yet. Share your author page to grow your audience.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#ECEAE4] dark:divide-white/10">
+                      {(data.followers || []).map((follower) => (
+                        <div key={follower.userId} className="py-3 first:pt-0 last:pb-0 flex items-center gap-3">
+                          <div className="h-9 w-9 rounded-full bg-[#F9EAE4] dark:bg-[#C65D3B]/20 text-[#8A3B22] dark:text-[#E89678] text-[12px] font-bold flex items-center justify-center shrink-0">
+                            {follower.initials}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-semibold text-[#18181A] dark:text-white truncate">
+                              {follower.name}
+                            </div>
+                            <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
+                              {follower.emailMasked}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[12px] font-semibold text-[#18181A] dark:text-white">
+                              {follower.booksOwned} {follower.booksOwned === 1 ? 'book' : 'books'}
+                            </div>
+                            <div className="text-[10.5px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3]">
+                              {new Date(follower.followedAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+
           {section === 'account' && (
             <AccountSettingsPanel portalLabel="Writer" initialTab="billing" />
           )}

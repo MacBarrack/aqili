@@ -93,7 +93,7 @@ export function AuthorProfileDrawer() {
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.3, ease: [0.05, 0.7, 0.1, 1] }}
             className="relative z-10 w-full max-w-[490px] h-full bg-[#FAF9F7] dark:bg-[#131317] text-[#141414] dark:text-[#F5F3F0] border-l border-[#E2E2E6] dark:border-[#26262F] shadow-2xl flex flex-col will-change-transform"
           >
             {/* Top Bar */}

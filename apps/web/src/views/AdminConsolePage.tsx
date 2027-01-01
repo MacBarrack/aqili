@@ -1616,17 +1616,17 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                       >
                         <div className="relative">
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
-                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/75 text-white inline-flex items-center gap-1">
-                            {pub.format === 'audiobook' ? (
-                              <Headphones className="h-2.5 w-2.5" />
-                            ) : (
-                              <BookOpen className="h-2.5 w-2.5" />
-                            )}
-                            {pub.format}
-                          </span>
                         </div>
-                        <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                        <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
                           <div>
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#737373] dark:text-[#A3A3A3] mb-1">
+                              {pub.format === 'audiobook' ? (
+                                <Headphones className="h-3 w-3 text-[#C65D3B]" />
+                              ) : (
+                                <BookOpen className="h-3 w-3 text-[#C65D3B]" />
+                              )}
+                              <span>{pub.format}</span>
+                            </div>
                             <div className="text-[12.5px] font-bold text-[#111111] dark:text-white line-clamp-1">
                               {pub.title}
                             </div>
@@ -2206,14 +2206,6 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                           className="relative w-full text-left cursor-pointer"
                         >
                           <BookCover pub={pub} aspect="portrait" className="dark:grayscale" />
-                          <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
-                            {pub.format === 'audiobook' ? (
-                              <Headphones className="h-3 w-3" />
-                            ) : (
-                              <BookOpen className="h-3 w-3" />
-                            )}
-                            {pub.format}
-                          </span>
                           {pub.featuredRank && (
                             <span className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-white text-[#18181A] text-[10px] font-bold font-mono-num shadow-sm">
                               Hero #{pub.featuredRank}
@@ -2224,6 +2216,14 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
                         <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                           <div className="space-y-1.5">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ECEBE6] dark:bg-white/10 text-[#3F3D39] dark:text-white/90 text-[10px] font-bold uppercase tracking-wider">
+                                {pub.format === 'audiobook' ? (
+                                  <Headphones className="h-2.5 w-2.5 text-[#C65D3B]" />
+                                ) : (
+                                  <BookOpen className="h-2.5 w-2.5 text-[#C65D3B]" />
+                                )}
+                                {pub.format}
+                              </span>
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${getPubStatusBadge(pub.status)}`}>
                                 {pub.status.replace('_', ' ')}
                               </span>
