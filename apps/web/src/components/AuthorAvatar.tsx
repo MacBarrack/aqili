@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AuthorProfile } from '@shared/types';
 import { cn } from '../lib/utils';
 
@@ -28,6 +28,9 @@ export function AuthorAvatar({
   eager = false,
 }: AuthorAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [author.portraitUrl]);
   const showPortrait = Boolean(author.portraitUrl && !imgFailed);
 
   return (

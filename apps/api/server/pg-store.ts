@@ -40,6 +40,7 @@ let sqlClient: Sql | null = null;
 let lastSnapshot: Map<string, Map<string, string>> | null = null;
 let lastLoadedAt = 0;
 let hasProfileExtendedCols: boolean | null = null;
+let hasProfileAvatarCol: boolean | null = null;
 
 async function checkProfileExtendedCols(sql: Sql): Promise<boolean> {
   if (hasProfileExtendedCols === true) return true;
@@ -54,6 +55,23 @@ async function checkProfileExtendedCols(sql: Sql): Promise<boolean> {
     const names = new Set(rows.map((r) => String(r.column_name)));
     hasProfileExtendedCols = names.has('notification_prefs') && names.has('billing_contact');
     return hasProfileExtendedCols;
+  } catch {
+    return false;
+  }
+}
+
+async function checkProfileAvatarCol(sql: Sql): Promise<boolean> {
+  if (hasProfileAvatarCol === true) return true;
+  try {
+    const rows = await sql`
+      select column_name
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'profiles'
+        and column_name = 'avatar_url'
+    `;
+    hasProfileAvatarCol = rows.length > 0;
+    return hasProfileAvatarCol;
   } catch {
     return false;
   }
@@ -223,7 +241,7 @@ function diffTable<T>(
 
 export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
   const sql = getSql();
-  await checkProfileExtendedCols(sql);
+  await Promise.all([checkProfileExtendedCols(sql), checkProfileAvatarCol(sql)]);
   // Run table reads in small batches so serverless/Supabase poolers never saturate.
   const [profileRows, authorRows, packageRows, pubRows] = await Promise.all([
     sql`select * from public.profiles order by created_at desc`,
@@ -313,6 +331,7 @@ export async function loadDbFromPostgres(): Promise<AqiliDatabase> {
       preferredCurrency: r.preferred_currency === 'KES' ? 'KES' : 'USD',
       preferredLanguage: String(r.preferred_language || 'English'),
       bio: r.bio ? String(r.bio) : undefined,
+      avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
       notificationPrefs: r.notification_prefs && typeof r.notification_prefs === 'object'
         ? (r.notification_prefs as NotificationPrefs)
         : undefined,
@@ -907,7 +926,10 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
 
   if (totalOps === 0) return;
 
-  const writeExtendedProfileCols = await checkProfileExtendedCols(sql);
+  const [writeExtendedProfileCols, writeProfileAvatarCol] = await Promise.all([
+    checkProfileExtendedCols(sql),
+    checkProfileAvatarCol(sql),
+  ]);
   await sql.begin(async (tx) => {
     for (const u of userDiff.upserts) {
       const id = ensureUuid(u.id);
@@ -973,6 +995,13 @@ export async function syncDbToPostgres(db: AqiliDatabase): Promise<void> {
             revoked_at = excluded.revoked_at,
             revoked_by = excluded.revoked_by,
             updated_at = now()
+        `;
+      }
+      if (writeProfileAvatarCol) {
+        await tx`
+          update public.profiles
+          set avatar_url = ${u.avatarUrl ?? null}
+          where id = ${id}
         `;
       }
     }

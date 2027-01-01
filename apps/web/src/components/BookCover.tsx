@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Headphones } from 'lucide-react';
 import type { Publication } from '@shared/types';
 
@@ -22,6 +22,9 @@ export function BookCover({
   const normalizedCoverUrl = pub.coverUrl?.startsWith('/src/assets/images/')
     ? pub.coverUrl.replace('/src/assets/images/', '/images/')
     : pub.coverUrl;
+  useEffect(() => {
+    setImgFailed(false);
+  }, [normalizedCoverUrl]);
   const hasImage = Boolean(normalizedCoverUrl && !imgFailed);
 
   return (

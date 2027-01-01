@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { ScrollDotsRail } from './StyledPickers.tsx';
+import { UserAvatar } from './UserAvatar.tsx';
 
 export type FolderTint = 'lavender' | 'sky' | 'peach' | 'mint' | 'amber' | 'rose';
 
@@ -142,15 +143,19 @@ export function ConsoleShell({
     }
   };
 
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
+  const [collapsed, setCollapsed] = useState<boolean>(true);
+  const sidebarHydratedRef = useRef(false);
+
+  useEffect(() => {
     try {
       const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      if (stored === '0') return false;
-      return true;
+      if (stored === '0') setCollapsed(false);
     } catch {
-      return true;
+      // Ignore storage restrictions
+    } finally {
+      sidebarHydratedRef.current = true;
     }
-  });
+  }, []);
 
   const activeParentKey = useMemo(() => {
     const match = navItems.find((item) => item.children?.some((c) => c.key === activeSection));
@@ -198,10 +203,12 @@ export function ConsoleShell({
   }, [activeParentKey]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
-    } catch {
-      // Ignore storage restrictions
+    if (sidebarHydratedRef.current) {
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+      } catch {
+        // Ignore storage restrictions
+      }
     }
     if (!collapsed) setOpenFlyoutKey(null);
   }, [collapsed]);
@@ -732,19 +739,14 @@ export function ConsoleShell({
                 <button
                   type="button"
                   onClick={() => setAccountDrawerOpen(true)}
-                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30 overflow-hidden"
+                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
                   title="Open account & console switcher"
                   aria-label="Open account drawer"
                 >
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt={user.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    user.initials
-                  )}
+                  <UserAvatar
+                    user={user}
+                    className="h-full w-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px]"
+                  />
                 </button>
               )}
             </div>
@@ -854,13 +856,10 @@ export function ConsoleShell({
         {user && (
           <div className="space-y-6">
             <div className="flex items-center gap-3.5 pb-4 border-b border-[#E6E4DF] dark:border-white/12">
-              <div className="h-12 w-12 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-bold text-[15px] flex items-center justify-center overflow-hidden shrink-0">
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
-                ) : (
-                  user.initials
-                )}
-              </div>
+              <UserAvatar
+                user={user}
+                className="h-12 w-12 bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-bold text-[15px]"
+              />
               <div className="min-w-0">
                 <div className="text-[14px] font-bold truncate">{user.name}</div>
                 <div className="text-[12px] text-[#737373] dark:text-[#A3A3A3] truncate">{user.email}</div>

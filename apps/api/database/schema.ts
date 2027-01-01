@@ -25,6 +25,7 @@ export const profiles = pgTable(
     preferredCurrency: text('preferred_currency').notNull().default('USD'),
     preferredLanguage: text('preferred_language').notNull().default('English'),
     bio: text('bio'),
+    avatarUrl: text('avatar_url'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

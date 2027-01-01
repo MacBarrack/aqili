@@ -32,6 +32,7 @@ import { apiFetch, compressCoverImage } from '../lib/api.ts';
 import { PasswordInput } from './PasswordInput.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
 import { ConsoleModal } from './ConsoleShell.tsx';
+import { UserAvatar } from './UserAvatar.tsx';
 
 type SettingsTab = 'profile' | 'preferences' | 'security' | 'billing';
 
@@ -319,11 +320,10 @@ export function AccountSettingsPanel({
               aria-label="Upload profile picture"
               className="relative w-16 h-16 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[18px] font-extrabold overflow-hidden ring-2 ring-[#E6E4DF] dark:ring-white/15 hover:ring-[#C65D3B] transition-all cursor-pointer"
             >
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
-              ) : (
-                user.initials
-              )}
+              <UserAvatar
+                user={user}
+                className="w-full h-full bg-[#C65D3B] text-white text-[18px] font-extrabold"
+              />
               <span className="absolute inset-0 bg-black/45 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 {uploadingAvatar ? (
                   <Loader2 className="w-5 h-5 text-white animate-spin" />

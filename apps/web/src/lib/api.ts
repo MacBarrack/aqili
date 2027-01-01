@@ -159,12 +159,21 @@ export function compressCoverImage(file: File, maxDimension = 840, quality = 0.8
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, width, height);
         let out = canvas.toDataURL('image/webp', quality);
-        if (!out.startsWith('data:image/webp')) {
-          out = canvas.toDataURL('image/jpeg', quality);
-        }
-        // Extra pass if still heavy for serverless inline storage
-        if (out.length > 420_000) {
-          out = canvas.toDataURL('image/jpeg', 0.72);
+        if (!out.startsWith('data:image/webp') || out.length > 420_000) {
+          const jpgCanvas = document.createElement('canvas');
+          jpgCanvas.width = width;
+          jpgCanvas.height = height;
+          const jpgCtx = jpgCanvas.getContext('2d');
+          if (jpgCtx) {
+            jpgCtx.fillStyle = '#FFFFFF';
+            jpgCtx.fillRect(0, 0, width, height);
+            jpgCtx.imageSmoothingEnabled = true;
+            jpgCtx.imageSmoothingQuality = 'high';
+            jpgCtx.drawImage(img, 0, 0, width, height);
+            out = jpgCanvas.toDataURL('image/jpeg', out.length > 420_000 ? 0.72 : quality);
+          } else {
+            out = canvas.toDataURL('image/jpeg', out.length > 420_000 ? 0.72 : quality);
+          }
         }
         resolve(out);
       };

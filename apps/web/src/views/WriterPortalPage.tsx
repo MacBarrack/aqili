@@ -64,7 +64,7 @@ import {
 import { GamificationPanel, StreakMiniWidget } from '../components/GamificationPanel.tsx';
 import { WriterStudioComposer } from '../components/WriterStudioComposer.tsx';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch, getStoredToken, isSafeCheckoutUrl } from '../lib/api.ts';
+import { apiFetch, compressCoverImage, getStoredToken, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
 import { WriterMonetizationPanel } from '../components/WriterMonetizationPanel.tsx';
@@ -991,18 +991,13 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
       toast('Please choose a JPG, PNG, or WebP portrait image.', 'error');
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      toast('Portrait photo must be under 2 MB.', 'error');
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Portrait photo must be under 5 MB.', 'error');
       return;
     }
     setUploadingPortrait(true);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Could not read file'));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await compressCoverImage(file, 400, 0.85);
       const res = await apiFetch<{ portraitUrl?: string; user?: typeof user }>('/writer/portrait', {
         method: 'POST',
         body: JSON.stringify({ dataUrl }),

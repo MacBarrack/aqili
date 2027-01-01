@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import {
   BOOK_CATEGORIES,
@@ -647,6 +648,27 @@ const PORTRAITS_DIR = path.join(UPLOADS_DIR, 'portraits');
 const COVERS_DIR = path.join(UPLOADS_DIR, 'covers');
 const AUDIO_DIR = path.join(UPLOADS_DIR, 'audio');
 const MANUSCRIPTS_DIR = path.join(UPLOADS_DIR, 'manuscripts');
+
+function isEphemeralStorage(): boolean {
+  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) return true;
+  const storageDir = process.env.AQILI_STORAGE_DIR?.trim();
+  if (!storageDir) return false;
+  const resolved = path.resolve(storageDir);
+  const tmpRoot = path.resolve(os.tmpdir());
+  return resolved.startsWith(tmpRoot + path.sep) || resolved === tmpRoot;
+}
+
+function isSafePortraitUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/uploads/portraits/') && !trimmed.includes('..')) return trimmed.slice(0, 300);
+  if (/^https:\/\/.+/i.test(trimmed)) return trimmed.slice(0, 500);
+  if (/^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 500_000) {
+    return trimmed;
+  }
+  return undefined;
+}
 
 function isSafeAudioUrl(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -1574,17 +1596,14 @@ api.patch('/auth/profile', requireAuth, (req: AuthedRequest, res) => {
       if (linkedAuthor) linkedAuthor.portraitUrl = undefined;
     }
   } else if (typeof req.body?.avatarUrl === 'string') {
-    const candidate = req.body.avatarUrl.trim();
-    const safe =
-      (candidate.startsWith('/uploads/portraits/') && !candidate.includes('..')) ||
-      /^https:\/\/.+/i.test(candidate) ||
-      (/^data:image\/(webp|jpeg|png);base64,/i.test(candidate) && candidate.length <= 500_000);
-    if (safe) {
-      user.avatarUrl = candidate;
+    const safeUrl = isSafePortraitUrl(req.body.avatarUrl);
+    if (safeUrl) {
+      user.avatarUrl = safeUrl;
       if (user.authorId) {
         const linkedAuthor = getDb().authors.find((a) => a.id === user.authorId);
-        if (linkedAuthor) linkedAuthor.portraitUrl = candidate;
+        if (linkedAuthor) linkedAuthor.portraitUrl = safeUrl;
       }
+      void invalidateCatalogCache();
     }
   }
   saveDb();
@@ -1616,7 +1635,7 @@ api.post('/auth/uploads/avatar', requireAuth, rateLimit('auth-avatar-upload', 20
     saveDb();
     void invalidateCatalogCache();
   };
-  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+  if (isEphemeralStorage() || isPostgresStoreMode()) {
     if (dataUrl.length > 500_000) {
       res.status(400).json({ error: 'Please choose a smaller image (compressed under 360 KB).' });
       return;
@@ -1641,6 +1660,11 @@ api.post('/auth/uploads/avatar', requireAuth, rateLimit('auth-avatar-upload', 20
     res.status(201).json({ avatarUrl, user: toPublicUser(user) });
   } catch (err) {
     console.error('[avatar] Upload failed:', err);
+    if (dataUrl.length <= 500_000) {
+      applyAvatar(dataUrl);
+      res.status(201).json({ avatarUrl: dataUrl, user: toPublicUser(user) });
+      return;
+    }
     res.status(500).json({ error: 'Failed to store profile image.' });
   }
 });
@@ -1834,6 +1858,7 @@ api.post('/auth/activate-writer', requireAuth, (req: AuthedRequest, res) => {
       location: String(req.body?.location || 'Nairobi, Kenya').trim().slice(0, 80),
       initials: makeInitials(authorName),
       avatarBg: '#B85134',
+      portraitUrl: user.avatarUrl,
       ratingAvg: 0,
       ratingCount: 0,
       followersCount: 0,
@@ -2647,10 +2672,10 @@ api.patch('/writer/profile', requireAuth, (req: AuthedRequest, res) => {
     author.portraitUrl = undefined;
     user.avatarUrl = undefined;
   } else if (typeof req.body?.portraitUrl === 'string') {
-    const candidate = req.body.portraitUrl.trim();
-    if (candidate.startsWith('/uploads/portraits/') || /^https:\/\/.+/i.test(candidate)) {
-      author.portraitUrl = candidate.slice(0, 300);
-      user.avatarUrl = author.portraitUrl;
+    const safeUrl = isSafePortraitUrl(req.body.portraitUrl);
+    if (safeUrl) {
+      author.portraitUrl = safeUrl;
+      user.avatarUrl = safeUrl;
     }
   }
   saveDb();
@@ -2682,10 +2707,17 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
     res.status(400).json({ error: 'Portrait image must be under 2 MB.' });
     return;
   }
-  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
-    res.status(503).json({
-      error: 'Durable object storage is not configured for portrait uploads in this deployment.',
-    });
+  if (isEphemeralStorage() || isPostgresStoreMode()) {
+    if (dataUrl.length > 500_000) {
+      res.status(400).json({ error: 'Portrait image is too large. Please choose a smaller photo.' });
+      return;
+    }
+    author.portraitUrl = dataUrl;
+    user.avatarUrl = dataUrl;
+    addAuditLog(user, 'author.portrait_updated', 'author', author.id, `${author.name} uploaded a new portrait photo.`);
+    saveDb();
+    void invalidateCatalogCache();
+    res.json({ portraitUrl: author.portraitUrl, author, user: toPublicUser(user) });
     return;
   }
   try {
@@ -2707,6 +2739,14 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
     res.json({ portraitUrl: author.portraitUrl, author, user: toPublicUser(user) });
   } catch (err) {
     console.error('[portrait] Upload failed:', err);
+    if (dataUrl.length <= 500_000) {
+      author.portraitUrl = dataUrl;
+      user.avatarUrl = dataUrl;
+      saveDb();
+      void invalidateCatalogCache();
+      res.json({ portraitUrl: author.portraitUrl, author, user: toPublicUser(user) });
+      return;
+    }
     res.status(500).json({ error: 'Failed to store portrait image.' });
   }
 });
@@ -2904,8 +2944,8 @@ api.post('/writer/uploads/cover', requireAuth, rateLimit('writer-cover-upload', 
     res.status(400).json({ error: 'Cover image must be under 3 MB.' });
     return;
   }
-  // If running on serverless without persistent disk, allow compact compressed data URL directly so covers load instantaneously
-  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+  // If running on serverless, ephemeral temp storage, or DB-backed mode, persist compact compressed data URL directly so covers load instantaneously with zero 404s
+  if (isEphemeralStorage() || isPostgresStoreMode()) {
     if (dataUrl.length <= 480_000) {
       res.status(201).json({ coverUrl: dataUrl, sizeBytes: buffer.length });
       return;
@@ -4380,6 +4420,7 @@ api.get('/admin/system', requireAdmin, (_req, res) => {
       { file: 'database/migrations/0012_fix_backend_role_guards_and_profile_status.sql', description: 'Permit trusted backend DB writes in guard triggers, allow revoked profile status, add subscription payment_reference' },
       { file: 'database/migrations/0013_update_ad_packages_21_monthly.sql', description: 'Add profile preferences & billing contact JSONB columns and seed $21/month + creative ad packages' },
       { file: 'database/migrations/0014_partner_applications.sql', description: 'Add multi-step partner verification workflow table and owner_user_id on ad_campaigns' },
+      { file: 'database/migrations/0015_profile_avatar_url.sql', description: 'Persist uploaded profile pictures for all user roles on public.profiles' },
     ],
     migrationCommand: 'npm run db:migrate',
   });

@@ -272,6 +272,8 @@ export function WriterStudioComposer({
       return;
     }
     setUploadingCover(true);
+    const prevCoverUrl = coverUrl;
+    const prevCoverSizeKb = coverSizeKb;
     try {
       const optimizedDataUrl = await compressCoverImage(file, 840, 0.82);
       const approxBytes = Math.round((optimizedDataUrl.length * 3) / 4);
@@ -284,6 +286,8 @@ export function WriterStudioComposer({
       setCoverUrl(res.coverUrl);
       toast('Cover art optimized & ready', 'success');
     } catch (err) {
+      setCoverUrl(prevCoverUrl);
+      setCoverSizeKb(prevCoverSizeKb);
       toast(err instanceof Error ? err.message : 'Cover upload failed', 'error');
     } finally {
       setUploadingCover(false);
