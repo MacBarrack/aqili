@@ -17,11 +17,19 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Star,
   Sun,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+} from 'recharts';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { ScrollDotsRail } from './StyledPickers.tsx';
 import { UserAvatar } from './UserAvatar.tsx';
@@ -263,19 +271,47 @@ export function ConsoleShell({
     }
   };
 
+  const shortDisplayName = useMemo(() => {
+    const raw = (user?.name || 'Member').trim();
+    const parts = raw.split(/\s+/);
+    if (parts.length <= 1) return parts[0];
+    return `${parts[0]} ${parts[1].slice(0, 1).toUpperCase()}.`;
+  }, [user?.name]);
+
+  const brandMark = (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 10.5L11.5 5.5V9.5L5 14.5V10.5Z" fill="#141416" />
+      <path d="M12.5 5.5L19 10.5V14.5L12.5 9.5V5.5Z" fill="#141416" opacity="0.88" />
+      <path d="M7.5 15L12 11.5L16.5 15L12 18.5L7.5 15Z" fill="#141416" />
+    </svg>
+  );
+
   const renderExpandedNav = (isMobile = false) => (
-    <div className="flex flex-col h-full gap-3">
-      {/* Main Capsule Panel */}
-      <div className="console-rail flex-1 rounded-[26px] p-3 flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-2 pb-3 mb-2 border-b border-[#ECEAE4] dark:border-white/10">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6E6C66] dark:text-white/60 truncate">
-            {portalLabel}
-          </span>
+    <div className="flex flex-col h-full justify-between px-3 py-5 gap-4">
+      <div className="flex flex-col min-h-0 flex-1">
+        {/* Top Cream Brand Badge + Portal Name */}
+        <div className="flex items-center justify-between gap-2 px-1.5 mb-6 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (navItems[0]?.to) navigate(navItems[0].to);
+              setMobileOpen(false);
+            }}
+            className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+          >
+            <span className="console-brand-badge h-11 w-11 rounded-[14px] flex items-center justify-center shrink-0 shadow-sm">
+              {brandMark}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-bold text-white leading-tight truncate">Aqili</span>
+              <span className="block text-[11px] font-medium text-[#8C919D] truncate">{portalLabel}</span>
+            </span>
+          </button>
           {isMobile ? (
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="h-7 w-7 rounded-full flex items-center justify-center text-[#55534E] hover:bg-black/[0.06] dark:text-white/75 dark:hover:bg-white/12 cursor-pointer"
+              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#9DA2AD] hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
               aria-label="Close sidebar"
             >
               <X className="h-4 w-4" />
@@ -284,7 +320,7 @@ export function ConsoleShell({
             <button
               type="button"
               onClick={handleToggleCollapse}
-              className="h-7 w-7 rounded-full flex items-center justify-center text-[#55534E] hover:bg-black/[0.06] dark:text-white/75 dark:hover:bg-white/12 cursor-pointer"
+              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#9DA2AD] hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
               title="Collapse sidebar to icon rail"
               aria-label="Collapse sidebar"
             >
@@ -310,22 +346,16 @@ export function ConsoleShell({
                     navigate(item.to);
                     setMobileOpen(false);
                   }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
                     active
                       ? 'console-rail-active font-semibold'
-                      : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
+                      : 'text-[#9DA2AD] hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
-                  <Icon className="h-[17px] w-[17px] shrink-0" />
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
                   <span className="truncate flex-1 text-left">{item.label}</span>
                   {badgeTotal > 0 && (
-                    <span
-                      className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center ${
-                        active
-                          ? 'bg-[#111111] text-white dark:bg-black dark:text-white'
-                          : 'bg-[#F9EAE4] text-[#111111] border border-[#C65D3B]/60 dark:bg-white/18 dark:text-white dark:border-transparent'
-                      }`}
-                    >
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#C7DFF6] text-[#111317] text-[10.5px] font-bold font-mono-num inline-flex items-center justify-center">
                       {badgeTotal}
                     </span>
                   )}
@@ -339,18 +369,18 @@ export function ConsoleShell({
                   type="button"
                   onClick={() => handleToggleGroup(item.key)}
                   aria-expanded={isOpen}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
                     active && !isOpen
                       ? 'console-rail-active font-semibold'
                       : active
-                        ? 'bg-[#F9EAE4] text-[#111111] dark:bg-white/14 dark:text-white font-semibold'
-                        : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
+                        ? 'bg-white/[0.08] text-white font-semibold'
+                        : 'text-[#9DA2AD] hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
-                  <Icon className="h-[17px] w-[17px] shrink-0" />
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
                   <span className="truncate flex-1 text-left">{item.label}</span>
                   {badgeTotal > 0 && (
-                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#F9EAE4] text-[#111111] border border-[#C65D3B]/60 dark:bg-white/18 dark:text-white dark:border-transparent text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#C7DFF6] text-[#111317] text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
                       {badgeTotal}
                     </span>
                   )}
@@ -361,7 +391,7 @@ export function ConsoleShell({
                   />
                 </button>
                 {isOpen && (
-                  <div className="pl-5 pr-1 py-1 space-y-0.5 border-l border-[#E6E4DF] dark:border-white/12 ml-5">
+                  <div className="pl-4 pr-1 py-1 space-y-0.5 border-l border-white/10 ml-5">
                     {item.children!.map((sub) => {
                       const SubIcon = sub.icon;
                       const subActive = activeSection === sub.key;
@@ -373,22 +403,16 @@ export function ConsoleShell({
                             navigate(sub.to);
                             setMobileOpen(false);
                           }}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-full text-[12.5px] font-medium transition-all cursor-pointer ${
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] font-medium transition-all cursor-pointer ${
                             subActive
                               ? 'console-rail-active font-semibold'
-                              : 'text-[#5C5A54] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/68 dark:hover:text-white dark:hover:bg-white/10'
+                              : 'text-[#8C919D] hover:text-white hover:bg-white/[0.06]'
                           }`}
                         >
                           <SubIcon className="h-3.5 w-3.5 shrink-0 opacity-85" />
                           <span className="truncate flex-1 text-left">{sub.label}</span>
                           {typeof sub.badge === 'number' && sub.badge > 0 && (
-                            <span
-                              className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
-                                subActive
-                                  ? 'bg-[#111111] text-white'
-                                  : 'bg-[#F9EAE4] text-[#111111] dark:bg-white/18 dark:text-white'
-                              }`}
-                            >
+                            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#C7DFF6] text-[#111317] text-[10px] font-bold font-mono-num inline-flex items-center justify-center">
                               {sub.badge}
                             </span>
                           )}
@@ -402,8 +426,8 @@ export function ConsoleShell({
           })}
 
           {favourites.length > 0 && (
-            <div className="pt-3 mt-3 border-t border-[#ECEAE4] dark:border-white/10 space-y-1">
-              <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7A7770] dark:text-white/45">
+            <div className="pt-4 mt-4 border-t border-white/10 space-y-1">
+              <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#6D727E]">
                 Quick Access
               </div>
               {favourites.map((fav) => (
@@ -414,17 +438,14 @@ export function ConsoleShell({
                     navigate(fav.to);
                     setMobileOpen(false);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-full text-[12px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-[#9DA2AD] hover:text-white hover:bg-white/[0.06] cursor-pointer"
                 >
-                  <span
-                    className="h-4.5 w-4.5 rounded-full shrink-0 flex items-center justify-center text-[9.5px] font-bold text-white dark:text-black dark:bg-white"
-                    style={theme === 'dark' ? undefined : { backgroundColor: fav.color }}
-                  >
+                  <span className="h-5 w-5 rounded-md bg-white/12 text-white shrink-0 flex items-center justify-center text-[9.5px] font-bold">
                     {fav.label.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="truncate flex-1 text-left">{fav.label}</span>
                   {fav.starred !== false && (
-                    <Star className="h-3 w-3 shrink-0 text-[#A84A2C] fill-[#C65D3B] dark:text-white/45 dark:fill-white/45" />
+                    <Star className="h-3 w-3 shrink-0 text-[#C7DFF6] fill-[#C7DFF6]/35" />
                   )}
                 </button>
               ))}
@@ -433,12 +454,12 @@ export function ConsoleShell({
         </nav>
       </div>
 
-      {/* Bottom Utility Capsule */}
-      <div className="console-rail rounded-[24px] p-2 space-y-1">
+      {/* Bottom Utility Actions */}
+      <div className="pt-3 border-t border-white/10 space-y-1 shrink-0">
         <button
           type="button"
           onClick={() => setConfirmPublicOpen(true)}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/78 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[12.5px] font-medium text-[#9DA2AD] hover:text-white hover:bg-white/[0.06] cursor-pointer"
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
           <span>Visit Public Page</span>
@@ -446,7 +467,7 @@ export function ConsoleShell({
         <button
           type="button"
           onClick={toggleTheme}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-medium text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/78 dark:hover:text-white dark:hover:bg-white/10 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[12.5px] font-medium text-[#9DA2AD] hover:text-white hover:bg-white/[0.06] cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
           <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -454,7 +475,7 @@ export function ConsoleShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[12.5px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] dark:text-white dark:hover:bg-white/14 cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-[#F87171] hover:bg-white/[0.06] cursor-pointer"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           <span>Log Out</span>
@@ -464,102 +485,117 @@ export function ConsoleShell({
   );
 
   const renderCollapsedRail = () => (
-    <div ref={railRef} className="flex flex-col items-center justify-between h-full py-1 gap-4">
-      {/* Main Floating Vertical Pill Rail */}
-      <div className="console-rail rounded-full p-2 flex flex-col items-center gap-2 relative">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const hasChildren = Boolean(item.children?.length);
-          const active = isItemActive(item, activeSection);
-          const flyoutOpen = openFlyoutKey === item.key;
-          const badgeTotal = getItemBadgeTotal(item);
+    <div ref={railRef} className="flex flex-col items-center justify-between h-full py-5 px-2">
+      <div className="flex flex-col items-center gap-6">
+        {/* Top Cream Rounded Brand Badge (reference centerpiece) */}
+        <button
+          type="button"
+          onClick={() => {
+            if (navItems[0]?.to) navigate(navItems[0].to);
+          }}
+          title={`${portalLabel} · Home`}
+          aria-label={`${portalLabel} home`}
+          className="console-brand-badge h-11 w-11 rounded-[14px] flex items-center justify-center shrink-0 shadow-sm hover:scale-[1.03] transition-transform cursor-pointer"
+        >
+          {brandMark}
+        </button>
 
-          return (
-            <div key={item.key} className="relative group/rail">
-              <button
-                type="button"
-                aria-label={item.label}
-                aria-expanded={hasChildren ? flyoutOpen : undefined}
-                onClick={() => {
-                  if (hasChildren) {
-                    setOpenFlyoutKey((prev) => (prev === item.key ? null : item.key));
-                  } else {
-                    setOpenFlyoutKey(null);
-                    navigate(item.to);
-                  }
-                }}
-                className={`relative h-10 w-10 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                  active || flyoutOpen
-                    ? 'console-rail-active'
-                    : 'text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12'
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-                {badgeTotal > 0 && !active && (
-                  <span className="absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-[#C65D3B] ring-2 ring-white dark:ring-[#0A0A0A]" />
-                )}
-              </button>
+        {/* Primary Icon Stack */}
+        <div className="flex flex-col items-center gap-2.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const hasChildren = Boolean(item.children?.length);
+            const active = isItemActive(item, activeSection);
+            const flyoutOpen = openFlyoutKey === item.key;
+            const badgeTotal = getItemBadgeTotal(item);
 
-              {!flyoutOpen && (
-                <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[60] whitespace-nowrap rounded-full bg-[#111111] dark:bg-white text-white dark:text-black px-3 py-1.5 text-[11.5px] font-semibold shadow-lg">
-                  {item.label}
-                  {badgeTotal > 0 ? ` · ${badgeTotal}` : ''}
-                </div>
-              )}
+            return (
+              <div key={item.key} className="relative group/rail">
+                <button
+                  type="button"
+                  aria-label={item.label}
+                  aria-expanded={hasChildren ? flyoutOpen : undefined}
+                  onClick={() => {
+                    if (hasChildren) {
+                      setOpenFlyoutKey((prev) => (prev === item.key ? null : item.key));
+                    } else {
+                      setOpenFlyoutKey(null);
+                      navigate(item.to);
+                    }
+                  }}
+                  className={`relative h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                    active || flyoutOpen
+                      ? 'console-rail-active'
+                      : 'text-[#8E939E] hover:text-white hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <Icon className="h-[19px] w-[19px]" />
+                  {badgeTotal > 0 && !active && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#C7DFF6] ring-2 ring-[#141416]" />
+                  )}
+                </button>
 
-              {hasChildren && flyoutOpen && (
-                <div className="console-popover animate-fade-up absolute left-[calc(100%+14px)] top-0 z-[60] w-56 rounded-2xl p-2 space-y-0.5">
-                  <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#7A7770] dark:text-white/50">
+                {!flyoutOpen && (
+                  <div className="pointer-events-none opacity-0 translate-x-1 group-hover/rail:opacity-100 group-hover/rail:translate-x-0 group-focus-within/rail:opacity-100 group-focus-within/rail:translate-x-0 transition-all duration-150 absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 z-[60] whitespace-nowrap rounded-lg bg-[#1A1B20] border border-white/12 text-white px-3 py-1.5 text-[11.5px] font-semibold shadow-xl">
                     {item.label}
+                    {badgeTotal > 0 ? ` · ${badgeTotal}` : ''}
                   </div>
-                  {item.children!.map((sub) => {
-                    const SubIcon = sub.icon;
-                    const subActive = activeSection === sub.key;
-                    return (
-                      <button
-                        key={sub.key}
-                        type="button"
-                        onClick={() => {
-                          setOpenFlyoutKey(null);
-                          navigate(sub.to);
-                        }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
-                          subActive
-                            ? 'bg-[#C65D3B] text-white font-semibold'
-                            : 'text-[#4A4844] hover:text-[#111111] hover:bg-black/[0.05] dark:text-white/80 dark:hover:text-white dark:hover:bg-white/10'
-                        }`}
-                      >
-                        <SubIcon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate flex-1 text-left">{sub.label}</span>
-                        {typeof sub.badge === 'number' && sub.badge > 0 && (
-                          <span
-                            className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
-                              subActive
-                                ? 'bg-[#111111] text-white'
-                                : 'bg-[#F9EAE4] text-[#111111] dark:bg-white/18 dark:text-white'
-                            }`}
-                          >
-                            {sub.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                )}
+
+                {hasChildren && flyoutOpen && (
+                  <div className="console-popover animate-fade-up absolute left-[calc(100%+16px)] top-0 z-[60] w-56 rounded-2xl p-2 space-y-0.5">
+                    <div className="px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#8E939E]">
+                      {item.label}
+                    </div>
+                    {item.children!.map((sub) => {
+                      const SubIcon = sub.icon;
+                      const subActive = activeSection === sub.key;
+                      return (
+                        <button
+                          key={sub.key}
+                          type="button"
+                          onClick={() => {
+                            setOpenFlyoutKey(null);
+                            navigate(sub.to);
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors cursor-pointer ${
+                            subActive
+                              ? 'bg-[#C7DFF6] text-[#111317] font-semibold'
+                              : 'text-[#D6DAE2] hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate flex-1 text-left">{sub.label}</span>
+                          {typeof sub.badge === 'number' && sub.badge > 0 && (
+                            <span
+                              className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold font-mono-num inline-flex items-center justify-center ${
+                                subActive
+                                  ? 'bg-[#141416] text-white'
+                                  : 'bg-white/15 text-white'
+                              }`}
+                            >
+                              {sub.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Bottom Floating Utility Pill */}
-      <div className="console-rail rounded-full p-2 flex flex-col items-center gap-2">
+      {/* Bottom Utility Icons */}
+      <div className="flex flex-col items-center gap-1.5">
         <button
           type="button"
           onClick={handleToggleCollapse}
           title="Expand sidebar"
           aria-label="Expand sidebar"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
+          className="h-9 w-9 rounded-xl flex items-center justify-center text-[#8E939E] hover:text-white hover:bg-white/[0.08] cursor-pointer"
         >
           <PanelLeftOpen className="h-[17px] w-[17px]" />
         </button>
@@ -568,7 +604,7 @@ export function ConsoleShell({
           onClick={toggleTheme}
           title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
           aria-label={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
+          className="h-9 w-9 rounded-xl flex items-center justify-center text-[#8E939E] hover:text-white hover:bg-white/[0.08] cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" /> : <Moon className="h-[17px] w-[17px]" />}
         </button>
@@ -577,7 +613,7 @@ export function ConsoleShell({
           onClick={() => setConfirmPublicOpen(true)}
           title="Visit Public Page"
           aria-label="Visit Public Page"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
+          className="h-9 w-9 rounded-xl flex items-center justify-center text-[#8E939E] hover:text-white hover:bg-white/[0.08] cursor-pointer"
         >
           <ExternalLink className="h-[17px] w-[17px]" />
         </button>
@@ -586,232 +622,196 @@ export function ConsoleShell({
           onClick={handleLogout}
           title="Log Out"
           aria-label="Log Out"
-          className="h-10 w-10 rounded-full flex items-center justify-center text-[#B91C1C] hover:bg-[#FEF2F2] dark:text-white/72 dark:hover:text-white dark:hover:bg-white/12 cursor-pointer"
+          className="h-9 w-9 rounded-xl flex items-center justify-center text-[#8E939E] hover:text-[#F87171] hover:bg-white/[0.08] cursor-pointer"
         >
-          <LogOut className="h-[17px] w-[17px]" />
+          <LogOut className="h-[18px] w-[18px]" />
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="console-shell console-canvas min-h-screen w-full text-[#18181A] dark:text-white flex flex-col">
+    <div className="console-shell console-canvas min-h-screen w-full flex text-[#111317] dark:text-white">
       <ScrollDotsRail count={5} />
 
-      <div className="w-full max-w-[1600px] mx-auto flex-1 flex flex-col px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-5 gap-4 sm:gap-5">
-        {/* Top Bar */}
-        <header className="flex flex-col gap-3 shrink-0">
-          <div className="flex items-center justify-between gap-2 sm:gap-4">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden h-10 w-10 rounded-full border border-[#D8D6CF] dark:border-white/20 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
-                aria-label="Open console menu"
-              >
-                <Menu className="h-4.5 w-4.5" />
-              </button>
+      {/* Desktop Flush Obsidian Left Sidebar */}
+      <aside
+        className={`console-rail hidden lg:flex flex-col shrink-0 sticky top-0 self-start h-screen z-40 transition-[width] duration-200 ease-out ${
+          collapsed ? 'w-[76px]' : 'w-[244px]'
+        }`}
+      >
+        {collapsed ? renderCollapsedRail() : renderExpandedNav(false)}
+      </aside>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (navItems[0]?.to) navigate(navItems[0].to);
-                }}
-                className="flex items-center gap-2.5 sm:gap-3 text-left cursor-pointer min-w-0 group"
-                title={`Stay in ${portalLabel}`}
-              >
-                <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black flex items-center justify-center font-serif-read font-bold text-[18px] sm:text-[19px] shrink-0 shadow-sm">
-                  A
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[10.5px] sm:text-[11px] font-medium text-[#7B7A74] dark:text-[#A3A3A3] leading-tight truncate">
-                    {portalLabel}
-                  </span>
-                  <span className="block sm:hidden text-[15px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate max-w-[118px]">
+      {/* Mobile Obsidian Sidebar Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
+          <aside className="console-rail relative z-10 w-[278px] max-w-[85vw] h-full shadow-2xl">
+            {renderExpandedNav(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Nested White Sheet (matching exact rounded frame in reference) */}
+      <div className="console-main-sheet flex-1 min-w-0 min-h-screen lg:min-h-[calc(100vh-20px)] lg:my-2.5 lg:mr-2.5 lg:rounded-[28px] flex flex-col">
+        <div className="w-full max-w-[1440px] mx-auto flex-1 flex flex-col px-4 sm:px-7 lg:px-10 py-5 sm:py-6 gap-5 sm:gap-6">
+          {/* Clean Sheet Header */}
+          <header className="flex flex-col gap-3 shrink-0">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  className="lg:hidden h-10 w-10 rounded-full bg-[#F3F5F8] dark:bg-white/10 flex items-center justify-center text-[#111317] dark:text-white cursor-pointer shrink-0"
+                  aria-label="Open console menu"
+                >
+                  <Menu className="h-4.5 w-4.5" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-[22px] sm:text-[28px] font-bold tracking-[-0.02em] leading-tight text-[#111317] dark:text-white truncate">
                     {activeNavLabel}
-                  </span>
-                  <span className="hidden sm:block text-[18px] font-extrabold tracking-tight leading-tight text-[#18181A] dark:text-white truncate">
-                    Aqili
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleCollapse}
-                className="hidden lg:inline-flex h-9 w-9 ml-1 rounded-full border border-[#DCDBD5] dark:border-white/15 items-center justify-center text-[#5A5954] dark:text-[#D4D4D4] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
-                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                aria-expanded={!collapsed}
-              >
-                {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {topRightMeta && (
-                <div className="hidden xl:block text-[12px] font-mono-num text-[#7B7A74] dark:text-[#A3A3A3] mr-1 whitespace-nowrap">
-                  {topRightMeta}
+                  </h1>
                 </div>
-              )}
+              </div>
 
-              {onRefresh && (
-                <button
-                  type="button"
-                  onClick={() => void onRefresh()}
-                  disabled={isRefreshing}
-                  className="hidden sm:inline-flex h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 items-center justify-center text-[#18181A] dark:text-white cursor-pointer disabled:opacity-60"
-                  aria-label="Refresh live data"
-                  title={lastSyncLabel}
-                >
-                  <RefreshCw className={`h-[15px] w-[15px] sm:h-[16px] sm:w-[16px] ${isRefreshing ? 'animate-spin' : ''}`} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={openNotificationDrawer}
-                className={`relative h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#111111] dark:text-white cursor-pointer ${
-                  bellPop ? 'aqili-bell-pop border-[#C65D3B] dark:border-[#C65D3B]' : ''
-                }`}
-                aria-label="Open notifications drawer"
-                title="Notifications"
-              >
-                <Bell className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
-                {totalBellBadge > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C65D3B] text-white border border-white dark:border-black text-[10px] font-bold font-mono-num inline-flex items-center justify-center shadow-sm">
-                    {totalBellBadge > 9 ? '9+' : totalBellBadge}
-                  </span>
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {topRightMeta && (
+                  <div className="hidden xl:block text-[12px] font-mono-num text-[#7B808C] dark:text-[#9CA3AF] mr-1 whitespace-nowrap">
+                    {topRightMeta}
+                  </div>
                 )}
-              </button>
 
-              <div className="relative flex items-center md:rounded-full md:border md:border-transparent md:focus-within:border-[#C9C8C2] dark:md:focus-within:border-white/25 md:focus-within:bg-black/[0.03] dark:md:focus-within:bg-white/[0.06] transition-colors">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.innerWidth >= 768) {
-                      desktopSearchRef.current?.focus();
-                    } else {
-                      setMobileSearchOpen((v) => !v);
-                    }
-                  }}
-                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 md:group-focus-within:border-transparent hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#18181A] dark:text-white shrink-0 cursor-pointer"
-                  aria-label="Toggle search"
-                  aria-expanded={mobileSearchOpen}
-                >
-                  <Search className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />
-                </button>
-                <input
-                  ref={desktopSearchRef}
-                  type="text"
-                  value={searchValue}
-                  onChange={(e) => onSearchChange?.(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  className="hidden md:block w-36 lg:w-44 h-10 pl-2.5 pr-7 bg-transparent text-[13px] placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] text-[#18181A] dark:text-white focus:outline-none"
-                />
-                {searchValue && onSearchChange && (
+                {/* Search circular icon expanding softly on focus */}
+                <div className="relative flex items-center md:rounded-full md:bg-[#F3F5F8] dark:md:bg-white/[0.08] md:focus-within:ring-2 md:focus-within:ring-[#C7DFF6] transition-all">
                   <button
                     type="button"
                     onClick={() => {
-                      onSearchChange('');
-                      desktopSearchRef.current?.focus();
+                      if (window.innerWidth >= 768) {
+                        desktopSearchRef.current?.focus();
+                      } else {
+                        setMobileSearchOpen((v) => !v);
+                      }
                     }}
+                    className="h-10 w-10 rounded-full bg-[#F3F5F8] dark:bg-white/[0.08] md:bg-transparent md:dark:bg-transparent hover:bg-[#E7EBF1] dark:hover:bg-white/14 flex items-center justify-center text-[#111317] dark:text-white shrink-0 cursor-pointer"
+                    aria-label="Toggle search"
+                    aria-expanded={mobileSearchOpen}
+                  >
+                    <Search className="h-[17px] w-[17px]" />
+                  </button>
+                  <input
+                    ref={desktopSearchRef}
+                    type="text"
+                    value={searchValue}
+                    onChange={(e) => onSearchChange?.(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    className="hidden md:block w-0 focus:w-44 lg:focus:w-48 peer h-10 pr-0 focus:pl-0 focus:pr-7 bg-transparent text-[13px] placeholder:text-[#8E94A0] text-[#111317] dark:text-white focus:outline-none transition-[width] duration-200"
+                    style={searchValue ? { width: '11rem', paddingRight: '1.75rem' } : undefined}
+                  />
+                  {searchValue && onSearchChange && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSearchChange('');
+                        desktopSearchRef.current?.focus();
+                      }}
+                      aria-label="Clear search"
+                      className="hidden md:inline-flex absolute right-2 h-5 w-5 rounded-full items-center justify-center text-[#7B808C] hover:text-[#111317] dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {onRefresh && (
+                  <button
+                    type="button"
+                    onClick={() => void onRefresh()}
+                    disabled={isRefreshing}
+                    className="hidden sm:inline-flex h-10 w-10 rounded-full bg-[#F3F5F8] dark:bg-white/[0.08] hover:bg-[#E7EBF1] dark:hover:bg-white/14 items-center justify-center text-[#111317] dark:text-white cursor-pointer disabled:opacity-60"
+                    aria-label="Refresh live data"
+                    title={lastSyncLabel}
+                  >
+                    <RefreshCw className={`h-[15px] w-[15px] ${isRefreshing ? 'animate-spin' : ''}`} />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={openNotificationDrawer}
+                  className={`relative h-10 w-10 rounded-full bg-[#F3F5F8] dark:bg-white/[0.08] hover:bg-[#E7EBF1] dark:hover:bg-white/14 flex items-center justify-center text-[#111317] dark:text-white cursor-pointer ${
+                    bellPop ? 'aqili-bell-pop ring-2 ring-[#E15252]' : ''
+                  }`}
+                  aria-label="Open notifications drawer"
+                  title="Notifications"
+                >
+                  <Bell className="h-[17px] w-[17px]" />
+                  {totalBellBadge > 0 && (
+                    <span className="absolute top-2 right-2.5 h-2 w-2 rounded-full bg-[#E15252] ring-2 ring-[#F3F5F8] dark:ring-[#1C1D22]" />
+                  )}
+                </button>
+
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => setAccountDrawerOpen(true)}
+                    className="h-10 pl-1 pr-2.5 sm:pr-3 rounded-full bg-white dark:bg-white/[0.06] hover:bg-[#F3F5F8] dark:hover:bg-white/12 border border-[#EAEDF2] dark:border-white/10 inline-flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
+                    title="Open account & console switcher"
+                    aria-label="Open account drawer"
+                  >
+                    <UserAvatar
+                      user={user}
+                      className="h-8 w-8 rounded-full bg-[#E9E3F5] text-[#141416] dark:bg-white dark:text-black font-semibold text-[12px]"
+                    />
+                    <span className="hidden sm:inline text-[13px] font-semibold text-[#111317] dark:text-white max-w-[100px] truncate">
+                      {shortDisplayName}
+                    </span>
+                    <ChevronDown className="hidden sm:block h-3.5 w-3.5 text-[#7B808C] dark:text-[#9CA3AF]" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {mobileSearchOpen && onSearchChange && (
+              <div className="md:hidden relative flex items-center">
+                <Search className="h-4 w-4 absolute left-3.5 text-[#7B808C] pointer-events-none" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="w-full h-10 pl-10 pr-9 rounded-full border border-[#E4E6EC] dark:border-white/16 bg-[#F7F8FA] dark:bg-white/[0.06] text-[13px] text-[#111317] dark:text-white placeholder:text-[#8E94A0] focus:outline-none focus:border-[#6DA4D8]"
+                />
+                {searchValue && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
                     aria-label="Clear search"
-                    className="hidden md:inline-flex absolute right-2 h-5 w-5 rounded-full items-center justify-center text-[#7B7A74] hover:text-[#18181A] dark:text-[#A3A3A3] dark:hover:text-white cursor-pointer"
+                    className="absolute right-3 h-5 w-5 rounded-full flex items-center justify-center text-[#7B808C] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-[#C9C8C2] dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 inline-flex items-center justify-center cursor-pointer"
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-label="Toggle theme"
-              >
-                {theme === 'dark' ? <Sun className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" /> : <Moon className="h-[16px] w-[16px] sm:h-[17px] sm:w-[17px]" />}
-              </button>
-
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => setAccountDrawerOpen(true)}
-                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
-                  title="Open account & console switcher"
-                  aria-label="Open account drawer"
-                >
-                  <UserAvatar
-                    user={user}
-                    className="h-full w-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px]"
-                  />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {mobileSearchOpen && onSearchChange && (
-            <div className="md:hidden relative flex items-center">
-              <Search className="h-4 w-4 absolute left-3.5 text-[#7B7A74] dark:text-[#A3A3A3] pointer-events-none" />
-              <input
-                type="text"
-                autoFocus
-                value={searchValue}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="w-full h-10 pl-10 pr-9 rounded-full border border-[#D8D6CF] dark:border-white/20 bg-white dark:bg-white/6 text-[13px] text-[#111111] dark:text-white placeholder:text-[#8E8D87] dark:placeholder:text-[#7A7A7A] focus:outline-none focus:border-[#C65D3B] dark:focus:border-[#C65D3B]"
-              />
-              {searchValue && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 h-5 w-5 rounded-full flex items-center justify-center text-[#7B7A74] dark:text-[#A3A3A3] cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-        </header>
-
-        {/* Body Layout: Floating Pill Rail + Main Canvas */}
-        <div className="flex-1 flex gap-4 lg:gap-7 min-h-0">
-          {/* Desktop Rail / Collapsible Sidebar */}
-          <aside
-            className={`hidden lg:flex flex-col shrink-0 sticky top-5 self-start z-40 transition-[width] duration-200 ease-out ${
-              collapsed ? 'w-[60px] min-h-[calc(100vh-148px)]' : 'w-[248px] max-h-[calc(100vh-132px)]'
-            }`}
-          >
-            {collapsed ? renderCollapsedRail() : renderExpandedNav(false)}
-          </aside>
-
-          {/* Mobile Sidebar Drawer */}
-          {mobileOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden flex">
-              <div className="fixed inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
-              <aside className="relative z-10 w-[280px] max-w-[86vw] h-full p-3 bg-[#FAF9F7] dark:bg-black shadow-2xl">
-                {renderExpandedNav(true)}
-              </aside>
-            </div>
-          )}
+            )}
+          </header>
 
           {/* Main Content Area */}
-          <main className="relative z-10 flex-1 min-w-0 space-y-5 sm:space-y-6 pb-24 lg:pb-6 overflow-x-clip">
+          <main className="relative z-10 flex-1 min-w-0 space-y-6 pb-24 lg:pb-4 overflow-x-clip">
             {children}
           </main>
         </div>
       </div>
 
-      {/* Floating Pill Mobile Bottom Dock (matches desktop floating rail) */}
+      {/* Floating Obsidian Mobile Bottom Dock */}
       <nav
         aria-label="Quick console navigation"
         className="lg:hidden fixed bottom-3 inset-x-3 z-30 flex justify-center pointer-events-none"
       >
-        <div className="console-rail pointer-events-auto h-[54px] rounded-full px-2 flex items-center gap-1 shadow-2xl max-w-full">
+        <div className="console-rail border border-white/10 pointer-events-auto h-[54px] rounded-full px-2 flex items-center gap-1 shadow-2xl max-w-full">
           {resolvedMobileDock.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.key;
@@ -825,7 +825,7 @@ export function ConsoleShell({
                 className={`h-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
                     ? 'console-rail-active'
-                    : 'text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
+                    : 'text-[#8E939E] hover:text-white hover:bg-white/[0.08]'
                 }`}
               >
                 <Icon className="h-[17px] w-[17px] shrink-0" />
@@ -838,7 +838,7 @@ export function ConsoleShell({
             onClick={() => setMobileOpen(true)}
             aria-label="All menu sections"
             title="Menu"
-            className="h-10 w-10 rounded-full inline-flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10 shrink-0 cursor-pointer"
+            className="h-10 w-10 rounded-full inline-flex items-center justify-center text-[#8E939E] hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
           >
             <Menu className="h-[17px] w-[17px]" />
           </button>
@@ -1626,3 +1626,333 @@ export function LayeredShowcaseCard({
     </div>
   );
 }
+
+const PORTFOLIO_TIMEFRAMES = ['1H', '24H', '1W', '1M', '1Y', 'ALL'] as const;
+export type PortfolioTimeframe = (typeof PORTFOLIO_TIMEFRAMES)[number];
+
+/**
+ * Ice Sky Blue hero area chart card matching the Portfolio card in the reference image.
+ */
+export function ConsolePortfolioCard({
+  heading,
+  value,
+  subtitle,
+  highlightBadge,
+  data,
+  valuePrefix = '',
+  valueSuffix = '',
+  onMenuClick,
+  menuLabel = 'More options',
+  defaultTimeframe = '1W',
+  onTimeframeChange,
+}: {
+  heading: string;
+  value: string;
+  subtitle: string;
+  highlightBadge?: string;
+  data: { label: string; value: number }[];
+  valuePrefix?: string;
+  valueSuffix?: string;
+  onMenuClick?: () => void;
+  menuLabel?: string;
+  defaultTimeframe?: PortfolioTimeframe;
+  onTimeframeChange?: (tf: PortfolioTimeframe) => void;
+}) {
+  const { theme } = useAqili();
+  const [timeframe, setTimeframe] = useState<PortfolioTimeframe>(defaultTimeframe);
+  const gradId = useMemo(() => `aqiliSkyGrad-${heading.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'main'}`, [heading]);
+  const chartData = useMemo(() => {
+    if (data.length >= 2) return data;
+    if (data.length === 1) return [{ label: 'Start', value: 0 }, data[0]];
+    return [
+      { label: 'Mon', value: 0 },
+      { label: 'Tue', value: 0 },
+      { label: 'Wed', value: 0 },
+      { label: 'Thu', value: 0 },
+    ];
+  }, [data]);
+
+  const handleSelectTimeframe = (tf: PortfolioTimeframe) => {
+    setTimeframe(tf);
+    onTimeframeChange?.(tf);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 h-full">
+      <div className="flex items-center justify-between gap-2 min-h-[24px]">
+        <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] text-[#111317] dark:text-white">
+          {heading}
+        </h2>
+      </div>
+      <div className="console-sky-card rounded-[22px] p-5 sm:p-6 flex-1 flex flex-col justify-between gap-3 relative overflow-hidden min-h-[228px]">
+        <div className="flex items-start justify-between gap-3 relative z-10">
+          <div className="min-w-0">
+            <div className="text-[28px] sm:text-[32px] font-bold font-mono-num tracking-[-0.02em] leading-none text-[#111317] dark:text-white">
+              {value}
+            </div>
+            <div className="text-[12.5px] font-medium text-[#4F6175] dark:text-[#98B4CE] mt-2">
+              {subtitle}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {highlightBadge && (
+              <div className="relative bg-[#181A1F] dark:bg-white text-white dark:text-[#111317] px-3.5 py-1.5 rounded-full text-[12px] font-bold font-mono-num shadow-md whitespace-nowrap">
+                {highlightBadge}
+                <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 h-0 w-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#181A1F] dark:border-t-white" />
+              </div>
+            )}
+            {onMenuClick && (
+              <button
+                type="button"
+                onClick={onMenuClick}
+                aria-label={menuLabel}
+                className="h-8 w-8 rounded-full flex items-center justify-center text-[#5A6C80] hover:bg-black/5 dark:text-[#98B4CE] dark:hover:bg-white/10 cursor-pointer"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="w-full h-[108px] sm:h-[118px] -mx-1 relative z-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 12, right: 8, left: 8, bottom: 2 }}>
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={theme === 'dark' ? '#7AB8F5' : '#6DA4D8'} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={theme === 'dark' ? '#7AB8F5' : '#6DA4D8'} stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="label" hide />
+              <RechartsTooltip
+                cursor={{
+                  stroke: theme === 'dark' ? 'rgba(158,203,250,0.45)' : 'rgba(109,164,216,0.5)',
+                  strokeDasharray: '3 3',
+                }}
+                content={({ active, payload, label }) => {
+                  if (!active || !payload?.length) return null;
+                  const val = payload[0]?.value;
+                  return (
+                    <div className="relative bg-[#181A1F] dark:bg-white text-white dark:text-[#111317] px-3 py-1.5 rounded-full text-[11.5px] font-bold font-mono-num shadow-lg whitespace-nowrap">
+                      {valuePrefix}{typeof val === 'number' ? val.toLocaleString() : val}{valueSuffix}
+                      <span className="ml-1.5 font-normal opacity-70">{label}</span>
+                    </div>
+                  );
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke={theme === 'dark' ? '#86C1F7' : '#6DA4D8'}
+                strokeWidth={2}
+                fill={`url(#${gradId})`}
+                activeDot={{
+                  r: 5,
+                  fill: theme === 'dark' ? '#86C1F7' : '#5896D3',
+                  stroke: theme === 'dark' ? '#0F1C28' : '#E8F3FC',
+                  strokeWidth: 2,
+                }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap relative z-10">
+          {PORTFOLIO_TIMEFRAMES.map((tf) => {
+            const active = timeframe === tf;
+            return (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => handleSelectTimeframe(tf)}
+                className={`px-2 py-0.5 rounded-md text-[11px] tracking-wide transition-colors cursor-pointer ${
+                  active
+                    ? 'font-bold text-[#111317] dark:text-white bg-white/55 dark:bg-white/14'
+                    : 'font-medium text-[#70869C] hover:text-[#111317] dark:text-[#7E9AB5] dark:hover:text-white'
+                }`}
+              >
+                {tf}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export type AssetCardVariant = 'lavender' | 'mint' | 'cream' | 'sky';
+
+const ASSET_CARD_CLASSES: Record<AssetCardVariant, { surface: string; delta: string; iconInk: string }> = {
+  lavender: {
+    surface: 'console-pastel-lavender',
+    delta: 'text-[#8C74B8] dark:text-[#C5B3EE]',
+    iconInk: 'text-[#1E192B] dark:text-[#E9E3F5]',
+  },
+  mint: {
+    surface: 'console-pastel-mint',
+    delta: 'text-[#3F9359] dark:text-[#7BD898]',
+    iconInk: 'text-[#122619] dark:text-[#D7F3E0]',
+  },
+  cream: {
+    surface: 'console-pastel-cream',
+    delta: 'text-[#C1982B] dark:text-[#F0CC6B]',
+    iconInk: 'text-[#2B230C] dark:text-[#FAF1D2]',
+  },
+  sky: {
+    surface: 'console-sky-card',
+    delta: 'text-[#3B77B0] dark:text-[#9ECBFA]',
+    iconInk: 'text-[#102336] dark:text-[#DCEBFA]',
+  },
+};
+
+/**
+ * Vertical pastel metric card matching the "Your Assets" trio (Lavender, Mint, Cream)
+ * in the reference image.
+ */
+export function ConsoleAssetCard({
+  variant,
+  value,
+  subtitle,
+  delta,
+  icon,
+  onClick,
+}: {
+  variant: AssetCardVariant;
+  value: string | number;
+  subtitle: string;
+  delta?: string;
+  icon: React.ReactNode;
+  onClick?: () => void;
+}) {
+  const styles = ASSET_CARD_CLASSES[variant];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${styles.surface} group rounded-[22px] p-4 sm:p-5 text-left flex flex-col justify-between min-h-[176px] sm:min-h-[228px] w-full transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer`}
+    >
+      <div className="flex items-start justify-between gap-2 w-full">
+        <div className="min-w-0">
+          <div className="text-[18px] sm:text-[19px] font-bold font-mono-num tracking-[-0.015em] leading-tight text-[#111317] dark:text-white truncate">
+            {value}
+          </div>
+          <div className="text-[12px] font-medium text-[#525660] dark:text-[#B4B8C4] mt-1.5 truncate">
+            {subtitle}
+          </div>
+        </div>
+        <MoreVertical className="h-4 w-4 text-[#5A5E68] dark:text-[#9DA2AD] shrink-0 opacity-70 group-hover:opacity-100" />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 w-full mt-6">
+        <span className={`h-10 w-10 rounded-xl bg-white dark:bg-black/35 shadow-sm flex items-center justify-center shrink-0 ${styles.iconInk}`}>
+          {icon}
+        </span>
+        {delta && (
+          <span className={`text-[12px] font-semibold font-mono-num truncate ${styles.delta}`}>
+            {delta}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+/**
+ * Dark obsidian feature promo card with tilted mini badge tag, powder-blue #C7DFF6 CTA pill,
+ * subtle bottom wireframe lines, and stacked depth strip beneath.
+ */
+export function ConsolePromoCard({
+  headingPrefix,
+  tiltTag,
+  headingSuffix,
+  description,
+  ctaLabel,
+  onCtaClick,
+}: {
+  headingPrefix: string;
+  tiltTag?: string;
+  headingSuffix: string;
+  description: string;
+  ctaLabel: string;
+  onCtaClick: () => void;
+}) {
+  return (
+    <div className="relative pb-2.5">
+      {/* Subtle stacked sheet underneath */}
+      <div className="pointer-events-none absolute bottom-0 inset-x-5 h-6 rounded-b-[20px] bg-[#16171A]/10 dark:bg-white/[0.06]" />
+      <div className="console-promo-card rounded-[24px] p-6 sm:p-7 relative overflow-hidden flex flex-col justify-between min-h-[248px] h-full">
+        {/* Subtle geometric wireframe accent lines bottom-right */}
+        <svg
+          viewBox="0 0 180 140"
+          fill="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-2 -bottom-2 w-44 h-36 opacity-55"
+        >
+          <path d="M22 140 L76 48 L178 24" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+          <path d="M46 140 L92 66 L180 48" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+          <path d="M74 140 L108 88 L180 74" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+          <rect x="64" y="62" width="110" height="72" rx="14" transform="rotate(-12 64 62)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        </svg>
+
+        <div className="relative z-10 space-y-3 max-w-[290px]">
+          <h3 className="text-[22px] sm:text-[24px] font-bold leading-[1.22] tracking-[-0.02em] text-white">
+            <span>{headingPrefix} </span>
+            {tiltTag && (
+              <span className="inline-flex items-center align-middle mx-0.5 -mt-1 -rotate-6 rounded-[10px] border border-white/60 bg-white/[0.08] px-2.5 py-0.5 text-[16px] font-semibold tracking-tight text-white shadow-sm">
+                {tiltTag}
+              </span>
+            )}
+            <span> {headingSuffix}</span>
+          </h3>
+          <p className="text-[12.5px] leading-relaxed text-[#9CA0AA]">
+            {description}
+          </p>
+        </div>
+
+        <div className="relative z-10 pt-6">
+          <button
+            type="button"
+            onClick={onCtaClick}
+            className="console-promo-cta h-10 px-6 rounded-full text-[13px] font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {ctaLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Compact header helper for the "Your Assets" row matching the reference sliders icon.
+ */
+export function ConsoleSectionHeader({
+  title,
+  onAction,
+  actionLabel = 'View all',
+}: {
+  title: string;
+  onAction?: () => void;
+  actionLabel?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 min-h-[24px]">
+      <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] text-[#111317] dark:text-white">
+        {title}
+      </h2>
+      {onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          aria-label={actionLabel}
+          title={actionLabel}
+          className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3D424D] hover:bg-[#F3F5F8] dark:text-[#C2C7D2] dark:hover:bg-white/10 cursor-pointer"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+

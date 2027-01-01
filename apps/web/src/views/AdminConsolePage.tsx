@@ -45,6 +45,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Star,
   Sun,
   Trash2,
   Trophy,
@@ -94,11 +95,15 @@ import {
 } from '../components/ui/chart.tsx';
 import {
   ConsoleArcGauge,
+  ConsoleAssetCard,
   ConsoleAvatarStrip,
   ConsoleCollapsibleSection,
   ConsoleDrawer,
   ConsoleModal,
   ConsolePillBarChart,
+  ConsolePortfolioCard,
+  ConsolePromoCard,
+  ConsoleSectionHeader,
   ConsoleShell,
   FolderCard,
   LayeredShowcaseCard,
@@ -1317,247 +1322,165 @@ export function AdminConsolePage({ subPath }: { subPath: string }) {
       ) : (
         <>
           {section === 'overview' && (
-            <div className="space-y-6">
-              {/* Greeting Row + Avatar Strip matching reference image */}
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                <div>
-                  <h1 className="text-[32px] sm:text-[38px] font-bold tracking-tight leading-[1.08] text-[#111111] dark:text-white">
-                    Hello, <span className="text-[#A84A2C] dark:text-[#C65D3B]">{firstName}</span>
-                  </h1>
-                  <p className="text-[13.5px] text-[#737373] dark:text-[#A3A3A3] mt-1">
-                    Monitor revenue, catalog quality, and team activity from one place.
-                  </p>
-                </div>
-                <ConsoleAvatarStrip
-                  items={data.users.slice(0, 7).map((u) => ({
-                    key: u.id,
-                    label: `${u.name} (${u.email})`,
-                    initials: u.initials,
-                  }))}
-                  onClick={() => navigate('/admin/users')}
-                  ariaLabel="Open Clients & Users"
-                />
-              </div>
-
-              {/* 3-Column Bento Row: Balance Statistics | Focal Balance Card | Analytics Arc Gauge */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="lg:col-span-5 console-card rounded-[26px] p-6 flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Revenue Statistics</div>
-                    <div className="flex items-baseline gap-2.5 mt-2 flex-wrap">
-                      <span className="text-[32px] sm:text-[36px] font-extrabold font-mono-num tracking-tight leading-none text-[#18181A] dark:text-white">
-                        {formatMoney(data.metrics.grossSalesUsdCents, 'USD')}
-                      </span>
-                      <span className="text-[12px] text-[#7B7A74] dark:text-[#A3A3A3]">Total volume</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
-                    <div className="sm:col-span-2 space-y-2">
-                      <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#18181A] dark:text-white">
-                        <span className="h-6 w-6 rounded-full border border-[#C9C8C2] dark:border-white/25 inline-flex items-center justify-center">
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </span>
-                        <span className="font-mono-num">{platformSharePct}% fee</span>
-                      </div>
-                      <p className="text-[11.5px] text-[#7B7A74] dark:text-[#8E8E8E] leading-relaxed">
-                        {data.metrics.totalPurchases} orders across {data.metrics.totalUsers} accounts
-                      </p>
-                    </div>
-                    <div className="sm:col-span-3">
-                      <ConsolePillBarChart data={pillBarData} height={82} />
-                    </div>
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.05 }}
-                  onClick={() => navigate('/admin/payouts')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') navigate('/admin/payouts');
-                  }}
-                  className="lg:col-span-4 console-hero-card rounded-[26px] p-6 flex flex-col justify-between min-h-[214px] relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5"
-                >
-                  <div className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full bg-white/30 blur-xl" />
-                  <div className="flex items-start justify-between gap-3 relative z-10">
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#111111]/70">
-                        AQILI PLATFORM LEDGER
-                      </div>
-                      <div className="text-[28px] font-extrabold font-mono-num mt-3 leading-none text-[#111111]">
-                        {formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
-                      </div>
-                    </div>
-                    <div className="h-8 w-11 rounded-md bg-black/10 border border-black/15 shrink-0" />
-                  </div>
-                  <div className="space-y-2 relative z-10">
-                    <div className="flex items-center gap-3 font-mono-num text-[13px] tracking-[0.18em] text-[#111111]/85">
-                      <span>••••</span>
-                      <span>••••</span>
-                      <span>••••</span>
-                      <span className="tracking-normal font-bold">{String(data.metrics.pendingPayouts).padStart(4, '0')}</span>
-                    </div>
-                    <div className="flex items-end justify-between gap-2 pt-2">
-                      <div>
-                        <div className="text-[10.5px] font-medium text-[#111111]/70">Writer Net · Pending Payouts</div>
-                        <div className="text-[14px] font-bold font-mono-num text-[#111111]">
-                          {formatMoney(data.metrics.writerEarningsUsdCents, 'USD')} · {data.metrics.pendingPayouts} open
-                        </div>
-                      </div>
-                      <div className="flex items-center -space-x-2">
-                        <span className="h-6 w-6 rounded-full bg-[#111111]/85" />
-                        <span className="h-6 w-6 rounded-full bg-white/85" />
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.08 }}
-                  className="lg:col-span-3 console-card rounded-[26px] p-6 flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-[14px] font-semibold text-[#18181A] dark:text-white">Analytics</div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/admin/moderation')}
-                      aria-label="Open catalog moderation"
-                      className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <ConsoleArcGauge
-                    percentage={Math.min(100, publishedPct)}
-                    centerLabel="Published"
-                    segments={[
-                      { label: 'Published', value: data.metrics.publishedBooks, lightColor: '#16A34A', darkShade: '#4ADE80' },
-                      { label: 'Audiobooks', value: data.metrics.publishedAudiobooks, lightColor: '#C65D3B', darkShade: '#C65D3B' },
-                      { label: 'Pending', value: Math.max(0, data.metrics.pendingSubmissions), lightColor: '#DC2626', darkShade: '#F87171' },
-                    ]}
+            <div className="space-y-8">
+              {/* Top Bento Row: Sky Portfolio Area Chart | 3 Vertical Pastel Asset Cards */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                <div className="xl:col-span-6 min-w-0">
+                  <ConsolePortfolioCard
+                    heading="Revenue"
+                    value={formatMoney(data.metrics.grossSalesUsdCents, 'USD')}
+                    subtitle={`Platform fee ${platformSharePct}% · ${data.metrics.totalPurchases} orders`}
+                    highlightBadge={formatMoney(data.metrics.platformRevenueUsdCents, 'USD')}
+                    data={
+                      salesSeriesData.length >= 2
+                        ? salesSeriesData.map((pt) => ({
+                            label: pt.label,
+                            value: Number((pt.writerNet + pt.commission).toFixed(2)),
+                          }))
+                        : pillBarData.map((pt) => ({ label: pt.label, value: pt.value }))
+                    }
+                    valuePrefix="$"
+                    onMenuClick={() => navigate('/admin/payouts')}
+                    menuLabel="Open payouts"
                   />
-                </motion.div>
-              </div>
-
-              {/* 2-Column Bento Row: Recent Activity & Transactions | Split Share + Dark CTA Card */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-7 console-card rounded-[26px] p-6 flex flex-col">
-                  <div className="flex items-center justify-between gap-2 mb-4">
-                    <div>
-                      <h2 className="text-[16px] font-bold text-[#111111] dark:text-white">Recent Transactions & Activity</h2>
-                      <p className="text-[12px] text-[#737373] dark:text-[#A3A3A3]">
-                        Latest orders, sign-ins, and moderation events
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/admin/system')}
-                      className="text-[12px] font-semibold text-[#111111] dark:text-[#C65D3B] hover:underline cursor-pointer"
-                    >
-                      View logs
-                    </button>
-                  </div>
-                  <div className="divide-y divide-[#E6E5DF] dark:divide-white/10">
-                    {(data.purchases || []).slice(0, 4).map((tx) => (
-                      <div key={tx.id} className="py-3.5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="h-10 w-10 rounded-full bg-[#222224] dark:bg-white text-white dark:text-black font-bold text-[12px] flex items-center justify-center shrink-0">
-                            {tx.userName.slice(0, 2).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-[13.5px] font-semibold text-[#18181A] dark:text-white truncate">
-                              {tx.publicationTitle}
-                            </div>
-                            <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] truncate">
-                              {tx.userName} · {new Date(tx.createdAt).toLocaleDateString()}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="text-[14px] font-bold font-mono-num text-[#18181A] dark:text-white">
-                            {formatMoney(tx.netPaidCents, tx.currency)}
-                          </div>
-                          <div className="text-[10.5px] text-[#7B7A74] dark:text-[#8E8E8E] capitalize">{tx.status}</div>
-                        </div>
-                      </div>
-                    ))}
-                    {data.purchases.length === 0 && (
-                      <div className="py-6 text-[13px] text-[#7B7A74] dark:text-[#A3A3A3]">
-                        No completed transactions recorded yet.
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                <div className="lg:col-span-5 flex flex-col gap-5">
-                  <div className="console-card rounded-[26px] p-6 flex flex-col justify-between flex-1 gap-5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-[15px] font-bold text-[#18181A] dark:text-white">Writer & Platform Split</h2>
+                <div className="xl:col-span-6 flex flex-col gap-3 min-w-0">
+                  <ConsoleSectionHeader
+                    title="Your Platform"
+                    onAction={() => navigate('/admin/moderation')}
+                    actionLabel="Open catalog moderation"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                    <ConsoleAssetCard
+                      variant="lavender"
+                      value={`${data.metrics.publishedBooks}`}
+                      subtitle="Published books"
+                      delta={`${publishedPct}% live`}
+                      icon={<BookOpen className="h-5 w-5" />}
+                      onClick={() => navigate('/admin/books')}
+                    />
+                    <ConsoleAssetCard
+                      variant="mint"
+                      value={`${data.metrics.publishedAudiobooks}`}
+                      subtitle="Audiobooks"
+                      delta={`${data.metrics.pendingSubmissions} queue`}
+                      icon={<Headphones className="h-5 w-5" />}
+                      onClick={() => navigate('/admin/books')}
+                    />
+                    <ConsoleAssetCard
+                      variant="cream"
+                      value={`${data.metrics.totalUsers.toLocaleString()}`}
+                      subtitle="Total users"
+                      delta={`${data.metrics.activeSubscriptions} plans`}
+                      icon={<Users className="h-5 w-5" />}
+                      onClick={() => navigate('/admin/users')}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Bento Row: Clean Borderless Transactions Table | Dark Obsidian Promo Card */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                <div className="xl:col-span-7 min-w-0 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] text-[#111317] dark:text-white">
+                      {platformSharePct}% fee · {data.metrics.pendingPayouts} pending payouts
+                    </h2>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => navigate('/admin/settings')}
-                        aria-label="Adjust split"
-                        className="text-[#7B7A74] hover:text-[#18181A] dark:hover:text-white cursor-pointer"
+                        onClick={() => navigate('/admin/payouts')}
+                        className="h-8 px-3 rounded-full border border-[#E4E6EC] dark:border-white/14 text-[12px] font-medium text-[#2F333D] dark:text-[#E5E7EB] hover:bg-[#F3F5F8] dark:hover:bg-white/10 inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <MoreVertical className="h-4 w-4" />
+                        Payouts
                       </button>
-                    </div>
-                    <div className="flex items-end justify-between gap-4">
-                      <div>
-                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
-                          {writerSharePct}%
-                        </div>
-                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Writer Share</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[30px] font-extrabold font-mono-num leading-none text-[#18181A] dark:text-white">
-                          {platformSharePct}%
-                        </div>
-                        <div className="text-[11.5px] text-[#7B7A74] dark:text-[#A3A3A3] mt-1">Platform Fee</div>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 h-8">
-                      <div
-                        className="rounded-xl bg-[#111111] dark:bg-white transition-all"
-                        style={{ width: `${Math.max(12, writerSharePct)}%` }}
-                      />
-                      <div
-                        className="rounded-xl bg-[#C65D3B] dark:bg-[#C65D3B] transition-all"
-                        style={{ width: `${Math.max(12, platformSharePct)}%` }}
-                      />
+                      <button
+                        type="button"
+                        onClick={() => navigate('/admin/system')}
+                        className="h-8 px-3 rounded-full border border-[#E4E6EC] dark:border-white/14 text-[12px] font-medium text-[#2F333D] dark:text-[#E5E7EB] hover:bg-[#F3F5F8] dark:hover:bg-white/10 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        View logs
+                      </button>
                     </div>
                   </div>
 
-                  <div className="console-cta-card rounded-[26px] p-5 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <span className="h-11 w-11 rounded-2xl bg-white/12 flex items-center justify-center shrink-0">
-                        <Sparkles className="h-5 w-5 text-white" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[15px] font-bold text-white truncate">Activity & Settings</div>
-                        <div className="text-[12px] text-white/70 truncate">
-                          {loginLogs.length} logins · {visitLogs.length} visits tracked
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/admin/system')}
-                      className="h-10 px-4 rounded-full bg-white text-[#18181A] dark:text-black text-[12.5px] font-semibold shrink-0 cursor-pointer hover:opacity-90"
-                    >
-                      Open Logs
-                    </button>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[460px]">
+                      <thead>
+                        <tr className="text-[11.5px] font-medium text-[#8B909C] dark:text-[#8E939E]">
+                          <th className="py-2.5 pr-3 font-medium">Title / Buyer</th>
+                          <th className="py-2.5 px-3 font-medium">Amount</th>
+                          <th className="py-2.5 px-3 font-medium">Status</th>
+                          <th className="py-2.5 px-3 font-medium">Date</th>
+                          <th className="py-2.5 pl-3 font-medium text-right">Flag</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(data.purchases || []).slice(0, 4).map((tx) => {
+                          const isPaid = tx.status === 'completed';
+                          return (
+                            <tr
+                              key={tx.id}
+                              className="group hover:bg-[#F7F8FA] dark:hover:bg-white/[0.04] transition-colors"
+                            >
+                              <td className="py-3 pr-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <span className="h-10 w-10 rounded-xl bg-[#181A1F] dark:bg-white/12 text-white font-bold text-[12px] flex items-center justify-center shrink-0">
+                                    {tx.userName.slice(0, 2).toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-[13.5px] font-semibold text-[#111317] dark:text-white truncate max-w-[180px]">
+                                      {tx.publicationTitle}
+                                    </div>
+                                    <div className="text-[11px] uppercase tracking-wide text-[#8B909C] dark:text-[#8E939E] truncate max-w-[180px]">
+                                      {tx.userName}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 text-[13.5px] font-semibold font-mono-num text-[#111317] dark:text-white whitespace-nowrap">
+                                {formatMoney(tx.netPaidCents, tx.currency)}
+                              </td>
+                              <td
+                                className={`py-3 px-3 text-[13px] font-semibold capitalize whitespace-nowrap ${
+                                  isPaid
+                                    ? 'text-[#3F9359] dark:text-[#7BD898]'
+                                    : 'text-[#C64545] dark:text-[#F87171]'
+                                }`}
+                              >
+                                {tx.status}
+                              </td>
+                              <td className="py-3 px-3 text-[13px] font-mono-num text-[#4B505C] dark:text-[#C2C7D2] whitespace-nowrap">
+                                {new Date(tx.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              </td>
+                              <td className="py-3 pl-3 text-right">
+                                <Star className="h-4 w-4 inline-block text-[#C5C9D3] dark:text-[#555B68]" />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {data.purchases.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="py-8 text-[13px] text-[#8B909C]">
+                              No completed transactions recorded yet.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
                   </div>
+                </div>
+
+                <div className="xl:col-span-5 min-w-0">
+                  <ConsolePromoCard
+                    headingPrefix="Monitor"
+                    tiltTag="live"
+                    headingSuffix="activity in real time!"
+                    description={`${loginLogs.length} logins · ${visitLogs.length} visits · ${writerSharePct}% writer split across active accounts.`}
+                    ctaLabel="Open Logs"
+                    onCtaClick={() => navigate('/admin/system')}
+                  />
                 </div>
               </div>
 
