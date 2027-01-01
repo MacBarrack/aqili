@@ -589,6 +589,7 @@ export interface PublicUser {
   email: string;
   name: string;
   initials: string;
+  avatarUrl?: string;
   roles: UserRole[];
   status: 'active' | 'suspended' | 'revoked';
   revokedReason?: string;

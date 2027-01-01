@@ -1567,8 +1567,82 @@ api.patch('/auth/profile', requireAuth, (req: AuthedRequest, res) => {
       payoutMask: safeMask,
     };
   }
+  if (req.body?.avatarUrl === null || req.body?.avatarUrl === '') {
+    user.avatarUrl = undefined;
+    if (user.authorId) {
+      const linkedAuthor = getDb().authors.find((a) => a.id === user.authorId);
+      if (linkedAuthor) linkedAuthor.portraitUrl = undefined;
+    }
+  } else if (typeof req.body?.avatarUrl === 'string') {
+    const candidate = req.body.avatarUrl.trim();
+    const safe =
+      (candidate.startsWith('/uploads/portraits/') && !candidate.includes('..')) ||
+      /^https:\/\/.+/i.test(candidate) ||
+      (/^data:image\/(webp|jpeg|png);base64,/i.test(candidate) && candidate.length <= 500_000);
+    if (safe) {
+      user.avatarUrl = candidate;
+      if (user.authorId) {
+        const linkedAuthor = getDb().authors.find((a) => a.id === user.authorId);
+        if (linkedAuthor) linkedAuthor.portraitUrl = candidate;
+      }
+    }
+  }
   saveDb();
   res.json({ user: toPublicUser(user) });
+});
+
+api.post('/auth/uploads/avatar', requireAuth, rateLimit('auth-avatar-upload', 20, 300), (req: AuthedRequest, res) => {
+  const db = getDb();
+  const user = req.user!;
+  const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl.trim() : '';
+  const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    res.status(400).json({ error: 'Please upload a valid JPG, PNG, or WebP profile photo.' });
+    return;
+  }
+  const ext = match[1] === 'jpeg' || match[1] === 'jpg' ? 'jpg' : match[1];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length === 0 || buffer.length > 2 * 1024 * 1024) {
+    res.status(400).json({ error: 'Profile image must be under 2 MB.' });
+    return;
+  }
+  const applyAvatar = (url: string) => {
+    user.avatarUrl = url;
+    if (user.authorId) {
+      const linkedAuthor = db.authors.find((a) => a.id === user.authorId);
+      if (linkedAuthor) linkedAuthor.portraitUrl = url;
+    }
+    recordUserActivityDate(user);
+    saveDb();
+    void invalidateCatalogCache();
+  };
+  if (process.env.VERCEL && !process.env.AQILI_STORAGE_DIR?.trim()) {
+    if (dataUrl.length > 500_000) {
+      res.status(400).json({ error: 'Please choose a smaller image (compressed under 360 KB).' });
+      return;
+    }
+    applyAvatar(dataUrl);
+    res.status(201).json({ avatarUrl: dataUrl, user: toPublicUser(user) });
+    return;
+  }
+  try {
+    fs.mkdirSync(PORTRAITS_DIR, { recursive: true });
+    const safeUserId = user.id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const fileName = `u-${safeUserId}-${Date.now()}.${ext}`;
+    const resolvedBase = path.resolve(PORTRAITS_DIR);
+    const destPath = path.resolve(PORTRAITS_DIR, fileName);
+    if (!destPath.startsWith(resolvedBase + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload destination.' });
+      return;
+    }
+    fs.writeFileSync(destPath, buffer);
+    const avatarUrl = `/uploads/portraits/${fileName}`;
+    applyAvatar(avatarUrl);
+    res.status(201).json({ avatarUrl, user: toPublicUser(user) });
+  } catch (err) {
+    console.error('[avatar] Upload failed:', err);
+    res.status(500).json({ error: 'Failed to store profile image.' });
+  }
 });
 
 api.post('/auth/password', requireAuth, rateLimit('auth-password', 10, 60), (req: AuthedRequest, res) => {
@@ -2571,15 +2645,17 @@ api.patch('/writer/profile', requireAuth, (req: AuthedRequest, res) => {
   if (typeof req.body?.website === 'string') author.website = req.body.website.trim().slice(0, 180);
   if (req.body?.portraitUrl === null || req.body?.portraitUrl === '') {
     author.portraitUrl = undefined;
+    user.avatarUrl = undefined;
   } else if (typeof req.body?.portraitUrl === 'string') {
     const candidate = req.body.portraitUrl.trim();
     if (candidate.startsWith('/uploads/portraits/') || /^https:\/\/.+/i.test(candidate)) {
       author.portraitUrl = candidate.slice(0, 300);
+      user.avatarUrl = author.portraitUrl;
     }
   }
   saveDb();
   void invalidateCatalogCache();
-  res.json({ author });
+  res.json({ author, user: toPublicUser(user) });
 });
 
 api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
@@ -2624,10 +2700,11 @@ api.post('/writer/portrait', requireAuth, (req: AuthedRequest, res) => {
     }
     fs.writeFileSync(destPath, buffer);
     author.portraitUrl = `/uploads/portraits/${fileName}`;
+    user.avatarUrl = author.portraitUrl;
     addAuditLog(user, 'author.portrait_updated', 'author', author.id, `${author.name} uploaded a new portrait photo.`);
     saveDb();
     void invalidateCatalogCache();
-    res.json({ portraitUrl: author.portraitUrl, author });
+    res.json({ portraitUrl: author.portraitUrl, author, user: toPublicUser(user) });
   } catch (err) {
     console.error('[portrait] Upload failed:', err);
     res.status(500).json({ error: 'Failed to store portrait image.' });

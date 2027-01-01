@@ -457,7 +457,7 @@ function BecomeWriterToggleCard({
 }
 
 export function WriterPortalPage({ subPath }: { subPath: string }) {
-  const { user, isWriter, activateWriter, packages, settings, currency, theme, navigate, refreshBootstrap, toast } = useAqili();
+  const { user, updateUser, isWriter, activateWriter, packages, settings, currency, theme, navigate, refreshBootstrap, toast } = useAqili();
   const [data, setData] = useState<WriterDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -1003,10 +1003,11 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
         reader.onerror = () => reject(new Error('Could not read file'));
         reader.readAsDataURL(file);
       });
-      await apiFetch('/writer/portrait', {
+      const res = await apiFetch<{ portraitUrl?: string; user?: typeof user }>('/writer/portrait', {
         method: 'POST',
         body: JSON.stringify({ dataUrl }),
       });
+      if (res.user) updateUser(res.user);
       await Promise.all([loadDashboard(), refreshBootstrap()]);
       toast('Portrait photo updated', 'success');
     } catch (err) {
@@ -1019,10 +1020,11 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
   const handleRemovePortrait = async () => {
     setUploadingPortrait(true);
     try {
-      await apiFetch('/writer/profile', {
+      const res = await apiFetch<{ user?: typeof user }>('/writer/profile', {
         method: 'PATCH',
         body: JSON.stringify({ portraitUrl: null }),
       });
+      if (res.user) updateUser(res.user);
       await Promise.all([loadDashboard(), refreshBootstrap()]);
       toast('Portrait photo removed', 'success');
     } catch (err) {

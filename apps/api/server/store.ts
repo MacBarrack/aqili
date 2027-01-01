@@ -101,6 +101,12 @@ export { hashPassword, makeInitials, newUuid, verifyPassword };
 
 export function toPublicUser(u: StoredUser): PublicUser {
   const { passwordHash: _ignored, ...rest } = u;
+  if (!rest.avatarUrl && u.authorId && dbCache) {
+    const linkedAuthor = dbCache.authors.find((a) => a.id === u.authorId);
+    if (linkedAuthor?.portraitUrl) {
+      rest.avatarUrl = linkedAuthor.portraitUrl;
+    }
+  }
   return rest;
 }
 

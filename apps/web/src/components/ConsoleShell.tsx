@@ -588,11 +588,11 @@ export function ConsoleShell({
   );
 
   return (
-    <div className="console-shell console-canvas min-h-screen text-[#18181A] dark:text-white p-0 sm:p-3 lg:p-5 flex justify-center">
+    <div className="console-shell console-canvas min-h-screen w-full text-[#18181A] dark:text-white flex flex-col">
       <ScrollDotsRail count={5} />
 
-      <div className="console-frame w-full max-w-[1520px] min-h-screen sm:min-h-[calc(100vh-40px)] sm:rounded-[32px] flex flex-col px-3.5 sm:px-6 lg:px-7 py-3.5 sm:py-5 gap-4 sm:gap-5">
-        {/* Top Bar matching reference image */}
+      <div className="w-full max-w-[1600px] mx-auto flex-1 flex flex-col px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-5 gap-4 sm:gap-5">
+        {/* Top Bar */}
         <header className="flex flex-col gap-3 shrink-0">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -732,11 +732,19 @@ export function ConsoleShell({
                 <button
                   type="button"
                   onClick={() => setAccountDrawerOpen(true)}
-                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30"
+                  className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-serif-read font-semibold text-[14px] sm:text-[15px] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity ring-2 ring-transparent hover:ring-black/15 dark:hover:ring-white/30 overflow-hidden"
                   title="Open account & console switcher"
                   aria-label="Open account drawer"
                 >
-                  {user.initials}
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    user.initials
+                  )}
                 </button>
               )}
             </div>
@@ -813,7 +821,9 @@ export function ConsoleShell({
                 aria-label={item.label}
                 title={item.label}
                 className={`h-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                  active ? 'console-rail-active' : 'text-white/75 hover:text-white hover:bg-white/10'
+                  active
+                    ? 'console-rail-active'
+                    : 'text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-[17px] w-[17px] shrink-0" />
@@ -826,7 +836,7 @@ export function ConsoleShell({
             onClick={() => setMobileOpen(true)}
             aria-label="All menu sections"
             title="Menu"
-            className="h-10 w-10 rounded-full inline-flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+            className="h-10 w-10 rounded-full inline-flex items-center justify-center text-[#55534E] hover:text-[#111111] hover:bg-black/[0.06] dark:text-white/75 dark:hover:text-white dark:hover:bg-white/10 shrink-0 cursor-pointer"
           >
             <Menu className="h-[17px] w-[17px]" />
           </button>
@@ -843,6 +853,20 @@ export function ConsoleShell({
       >
         {user && (
           <div className="space-y-6">
+            <div className="flex items-center gap-3.5 pb-4 border-b border-[#E6E4DF] dark:border-white/12">
+              <div className="h-12 w-12 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-black font-bold text-[15px] flex items-center justify-center overflow-hidden shrink-0">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+                ) : (
+                  user.initials
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[14px] font-bold truncate">{user.name}</div>
+                <div className="text-[12px] text-[#737373] dark:text-[#A3A3A3] truncate">{user.email}</div>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-1.5">
               {user.roles.map((r) => (
                 <span

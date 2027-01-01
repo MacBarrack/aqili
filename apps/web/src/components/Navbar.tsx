@@ -151,8 +151,12 @@ export function Navbar() {
               title={user.name}
               className="h-9 pl-1.5 pr-3 rounded-full bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#111111] dark:text-white inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors cursor-pointer"
             >
-              <span className="h-6 w-6 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[10px] font-bold">
-                {user.initials}
+              <span className="h-6 w-6 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+                ) : (
+                  user.initials
+                )}
               </span>
               <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
             </button>

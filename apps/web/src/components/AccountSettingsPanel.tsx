@@ -1,18 +1,21 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  Camera,
   CheckCircle2,
   CreditCard,
   ExternalLink,
   KeyRound,
+  Loader2,
   LogOut,
   Receipt,
   ShieldCheck,
   Smartphone,
   Store,
+  Trash2,
   User as UserIcon,
   Wallet,
 } from 'lucide-react';
@@ -25,7 +28,7 @@ import {
   type PublicUser,
 } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, compressCoverImage } from '../lib/api.ts';
 import { PasswordInput } from './PasswordInput.tsx';
 import { AqiliSelect } from './StyledPickers.tsx';
 import { ConsoleModal } from './ConsoleShell.tsx';
@@ -90,6 +93,8 @@ export function AccountSettingsPanel({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [savingBilling, setSavingBilling] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
@@ -156,6 +161,44 @@ export function AccountSettingsPanel({
       toast(err instanceof Error ? err.message : 'Could not update profile.', 'error');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleAvatarUpload = async (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast('Please choose a JPG, PNG, or WebP photo.', 'error');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const optimized = await compressCoverImage(file, 400, 0.85);
+      const res = await apiFetch<{ avatarUrl: string; user: PublicUser }>('/auth/uploads/avatar', {
+        method: 'POST',
+        body: JSON.stringify({ dataUrl: optimized }),
+      });
+      if (res.user) updateUser(res.user);
+      toast('Profile picture updated.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not upload profile photo.', 'error');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setUploadingAvatar(true);
+    try {
+      const res = await apiFetch<{ user: PublicUser }>('/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ avatarUrl: null }),
+      });
+      if (res.user) updateUser(res.user);
+      toast('Profile picture removed.', 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not remove photo.', 'error');
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -256,15 +299,67 @@ export function AccountSettingsPanel({
     <div className="space-y-6">
       <div className="rounded-3xl bg-[#FFFFFF] dark:bg-[#141416] border border-[#E6E8EF] dark:border-[#262629] p-6 card-depth-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 rounded-2xl bg-[#C65D3B] text-white dark:bg-[#C65D3B] dark:text-white flex items-center justify-center text-[18px] font-extrabold shrink-0">
-            {user.initials}
+          <div className="relative group shrink-0">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                e.target.value = '';
+                void handleAvatarUpload(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingAvatar}
+              onClick={() => avatarInputRef.current?.click()}
+              title="Upload profile picture"
+              aria-label="Upload profile picture"
+              className="relative w-16 h-16 rounded-full bg-[#C65D3B] text-white flex items-center justify-center text-[18px] font-extrabold overflow-hidden ring-2 ring-[#E6E4DF] dark:ring-white/15 hover:ring-[#C65D3B] transition-all cursor-pointer"
+            >
+              {user.avatarUrl ? (
+                <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+              ) : (
+                user.initials
+              )}
+              <span className="absolute inset-0 bg-black/45 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                {uploadingAvatar ? (
+                  <Loader2 className="w-5 h-5 text-white animate-spin" />
+                ) : (
+                  <Camera className="w-5 h-5 text-white" />
+                )}
+              </span>
+            </button>
           </div>
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#C65D3B] dark:text-[#C65D3B]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#C65D3B]">
               {portalLabel} Account
             </div>
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em] truncate">{user.name}</h2>
             <div className="text-[13px] text-[#6E6E74] dark:text-[#A1A1AA] truncate">{user.email}</div>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <button
+                type="button"
+                disabled={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#C65D3B] hover:underline cursor-pointer disabled:opacity-60"
+              >
+                <Camera className="w-3 h-3" />
+                {uploadingAvatar ? 'Uploading…' : user.avatarUrl ? 'Change photo' : 'Upload photo'}
+              </button>
+              {user.avatarUrl && (
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => void handleRemoveAvatar()}
+                  className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#B91C1C] dark:text-[#F87171] hover:underline cursor-pointer disabled:opacity-60"
+                >
+                  <Trash2 className="w-3 h-3" /> Remove
+                </button>
+              )}
+            </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {user.roles.map((r) => (
                 <span
