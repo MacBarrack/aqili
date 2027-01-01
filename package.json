@@ -23,5 +23,20 @@
     "db:migrate": "npm run db:migrate --workspace=apps/api",
     "db:migrate:baseline": "npm run db:migrate:baseline --workspace=apps/api",
     "db:bootstrap-admin": "npm run db:bootstrap-admin --workspace=apps/api"
+  },
+  "dependencies": {
+    "@tiptap/extension-color": "3.35.4",
+    "@tiptap/extension-font-family": "3.35.4",
+    "@tiptap/extension-highlight": "3.35.4",
+    "@tiptap/extension-text-align": "3.35.4",
+    "@tiptap/extension-text-style": "3.35.4",
+    "@tiptap/extensions": "3.35.4",
+    "@tiptap/pm": "3.35.4",
+    "@tiptap/react": "3.35.4",
+    "@tiptap/starter-kit": "3.35.4",
+    "dompurify": "^3.5.3"
+  },
+  "devDependencies": {
+    "@types/dompurify": "^3.0.5"
   }
 }

@@ -13,6 +13,7 @@ import {
 import type { Chapter } from '@shared/types';
 import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch } from '../lib/api.ts';
+import { sanitizeChapterHtml, stripHtmlToText } from '../lib/richText.ts';
 
 interface ContentChapter extends Chapter {
   locked?: boolean;
@@ -99,7 +100,7 @@ export function EbookReader() {
         body: JSON.stringify({
           publicationId: activeReaderPub.id,
           chapterIndex: chapterIdx,
-          excerpt: ch?.content.slice(0, 120) || '',
+          excerpt: stripHtmlToText(ch?.content || '').slice(0, 120),
           note: noteText,
           color: 'peach',
         }),
@@ -268,7 +269,7 @@ export function EbookReader() {
             </div>
           ) : (
             <div
-              className="space-y-6"
+              className="aqili-prose"
               style={{
                 fontSize: `${fontSize}px`,
                 lineHeight: 1.78,
@@ -278,11 +279,10 @@ export function EbookReader() {
                     ? undefined
                     : ch?.styleMeta?.textColor || activeReaderPub.bookTypography?.textColor || undefined,
               }}
-            >
-              {(ch?.content || '').split('\n\n').map((para, idx) => (
-                <p key={idx}>{para}</p>
-              ))}
-            </div>
+              dangerouslySetInnerHTML={{
+                __html: sanitizeChapterHtml(ch?.content || ''),
+              }}
+            />
           )}
         </article>
       </div>

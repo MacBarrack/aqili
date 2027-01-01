@@ -878,6 +878,111 @@ input[type="range"].aqili-range:hover::-webkit-slider-thumb {
     0 12px 28px -18px rgba(0, 0, 0, 0.85);
 }
 
+/* ==========================================================================
+   AQILI Rich Manuscript Prose (Tiptap Studio + Ebook Reader)
+   ========================================================================== */
+.aqili-prose {
+  line-height: 1.78;
+  word-break: break-word;
+}
+
+.aqili-prose > * + * {
+  margin-top: 1.05em;
+}
+
+.aqili-prose h1 {
+  font-size: 1.8em;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 1.4em;
+  margin-bottom: 0.45em;
+}
+
+.aqili-prose h2 {
+  font-size: 1.4em;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-top: 1.35em;
+  margin-bottom: 0.4em;
+}
+
+.aqili-prose h3 {
+  font-size: 1.15em;
+  line-height: 1.35;
+  font-weight: 600;
+  margin-top: 1.2em;
+  margin-bottom: 0.35em;
+}
+
+.aqili-prose p {
+  margin: 0;
+}
+
+.aqili-prose p + p {
+  margin-top: 1.05em;
+}
+
+.aqili-prose blockquote {
+  border-left: 3px solid #c7dff6;
+  background-color: rgba(232, 243, 252, 0.48);
+  padding: 0.9em 1.25em;
+  border-radius: 0 14px 14px 0;
+  font-style: italic;
+  margin: 1.4em 0;
+}
+
+.dark .aqili-prose blockquote {
+  border-left-color: #3d6b99;
+  background-color: rgba(199, 223, 246, 0.08);
+}
+
+.aqili-prose ul {
+  list-style-type: disc;
+  padding-left: 1.5em;
+}
+
+.aqili-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.5em;
+}
+
+.aqili-prose li + li {
+  margin-top: 0.35em;
+}
+
+.aqili-prose hr {
+  border: none;
+  text-align: center;
+  margin: 2em auto;
+  height: 1.4em;
+  line-height: 1.4em;
+  opacity: 0.55;
+}
+
+.aqili-prose hr::before {
+  content: "✦  ✦  ✦";
+  letter-spacing: 0.65em;
+  font-size: 0.72em;
+}
+
+.aqili-prose mark {
+  border-radius: 0.35em;
+  padding: 0.08em 0.28em;
+  color: #141416;
+}
+
+.aqili-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: currentColor;
+  opacity: 0.34;
+  pointer-events: none;
+  height: 0;
+}
+
+
 
 
 
