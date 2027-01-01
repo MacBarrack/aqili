@@ -15,7 +15,10 @@ import {
   BarChart3,
   BookOpen,
   Camera,
+  Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CreditCard,
   Crown,
@@ -68,6 +71,7 @@ import { useAqili } from '../context/AqiliContext.tsx';
 import { apiFetch, compressCoverImage, getStoredToken, isSafeCheckoutUrl } from '../lib/api.ts';
 import { AqiliLogo } from '../components/AqiliLogo.tsx';
 import { AuthorAvatar } from '../components/AuthorAvatar.tsx';
+import { BookCover } from '../components/BookCover.tsx';
 import { WriterMonetizationPanel } from '../components/WriterMonetizationPanel.tsx';
 import {
   ChartContainer,
@@ -517,6 +521,7 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
   });
   const [salesFromDate, setSalesFromDate] = useState('');
   const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [scheduleWeekOffset, setScheduleWeekOffset] = useState(0);
 
   // Review reply drafts
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -1154,181 +1159,511 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
         <div className="py-16 text-center text-[14px] text-[#6C707A]">Loading writer studio...</div>
       ) : data ? (
         <>
-          {section === 'overview' && (
-            <div className="space-y-8">
-              {/* Top Bento Row: Sky Earnings Area Chart | 3 Vertical Pastel Asset Cards */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-                <div className="xl:col-span-6 min-w-0">
-                  <ConsolePortfolioCard
-                    heading="Earnings"
-                    value={formatMoney(data.metrics.netEarnedUsdCents, 'USD')}
-                    subtitle={`Conversion ${conversionRate}% · ${data.metrics.totalPurchases} paid sales`}
-                    highlightBadge={formatMoney(data.metrics.availableUsdCents, 'USD')}
-                    data={
-                      purchaseTrend.length >= 2
-                        ? purchaseTrend.map((pt) => ({ label: pt.label, value: pt.purchases }))
-                        : writerPillData
-                    }
-                    valueSuffix=" orders"
-                    onMenuClick={() => navigate('/writer/earnings')}
-                    menuLabel="Open earnings"
-                  />
-                </div>
+          {section === 'overview' && (() => {
+            const spotlightPub = topTitles[0] || data.publications[0] || null;
+            const shelfPubs = (topTitles.length > 0 ? topTitles : data.publications).slice(0, 4);
+            const activePurchaseDays = new Set(
+              (data.purchases || []).map((tx) => tx.createdAt.slice(0, 10))
+            );
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const weekStart = new Date();
+            weekStart.setHours(0, 0, 0, 0);
+            weekStart.setDate(weekStart.getDate() - weekStart.getDay() + scheduleWeekOffset * 7);
+            const weekDays = Array.from({ length: 7 }, (_, i) => {
+              const d = new Date(weekStart);
+              d.setDate(weekStart.getDate() + i);
+              const iso = d.toISOString().slice(0, 10);
+              return {
+                iso,
+                label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+                dayNum: d.getDate(),
+                isToday: iso === todayIso,
+                isSun: i === 0,
+                hasActivity: activePurchaseDays.has(iso),
+              };
+            });
 
-                <div className="xl:col-span-6 flex flex-col gap-3 min-w-0">
-                  <ConsoleSectionHeader
-                    title="Your Catalog"
-                    onAction={() => navigate('/writer/books')}
-                    actionLabel="Manage publications"
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
-                    <ConsoleAssetCard
-                      variant="lavender"
-                      value={`${data.metrics.publishedCount}`}
-                      subtitle="Published titles"
-                      delta={`${writerPublishedPct}% live`}
-                      icon={<BookOpen className="h-5 w-5" />}
-                      onClick={() => navigate('/writer/books')}
-                    />
-                    <ConsoleAssetCard
-                      variant="mint"
-                      value={data.metrics.totalViews.toLocaleString()}
-                      subtitle="Reader views"
-                      delta={`${data.metrics.avgRating.toFixed(1)} ★`}
-                      icon={<Users className="h-5 w-5" />}
-                      onClick={() => navigate('/writer/analytics')}
-                    />
-                    <ConsoleAssetCard
-                      variant="cream"
-                      value={formatMoney(data.metrics.availableUsdCents, 'USD')}
-                      subtitle="Available payout"
-                      delta={`${netSharePct}% net`}
-                      icon={<Wallet className="h-5 w-5" />}
-                      onClick={() => navigate('/writer/earnings')}
-                    />
-                  </div>
-                </div>
-              </div>
+            const formatRelative = (iso?: string) => {
+              if (!iso) return '';
+              const diffMs = Date.now() - new Date(iso).getTime();
+              const mins = Math.max(1, Math.floor(diffMs / 60000));
+              if (mins < 60) return `${mins}m ago`;
+              const hrs = Math.floor(mins / 60);
+              if (hrs < 24) return `${hrs}h ago`;
+              const days = Math.floor(hrs / 24);
+              if (days < 30) return `${days}d ago`;
+              return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            };
 
-              {/* Bottom Bento Row: Clean Borderless Top Titles Table | Dark Obsidian Studio Promo Card */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                <div className="xl:col-span-7 min-w-0 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] text-[#111317] dark:text-white">
-                      Top Performing Titles ({topTitles.length})
-                    </h2>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setWrappedOpen(true)}
-                        className="h-8 px-3 rounded-full border border-[#E4E6EC] dark:border-white/14 text-[12px] font-medium text-[#2F333D] dark:text-[#E5E7EB] hover:bg-[#F3F5F8] dark:hover:bg-white/10 inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Sparkles className="h-3 w-3" /> Wrapped
-                      </button>
+            const activityFeed = (() => {
+              const items: {
+                id: string;
+                name: string;
+                initials: string;
+                quote: string;
+                tag: string;
+                time: string;
+                tone: 'green' | 'sky';
+              }[] = [];
+
+              for (const rev of (data.reviews || []).slice(0, 2)) {
+                items.push({
+                  id: `rev-${rev.id}`,
+                  name: rev.userName,
+                  initials: rev.userInitials || rev.userName.slice(0, 2).toUpperCase(),
+                  quote: rev.body || rev.title || `Left a ${rev.rating}-star review.`,
+                  tag: `${rev.targetTitle} · ${rev.rating}★`,
+                  time: formatRelative(rev.createdAt),
+                  tone: 'green',
+                });
+              }
+
+              if (items.length < 2) {
+                for (const tx of (data.purchases || []).slice(0, 3 - items.length)) {
+                  items.push({
+                    id: `tx-${tx.id}`,
+                    name: tx.userName,
+                    initials: tx.userName.slice(0, 2).toUpperCase(),
+                    quote: `Picked up a copy for ${formatMoney(tx.netPaidCents, tx.currency)}.`,
+                    tag: tx.publicationTitle,
+                    time: formatRelative(tx.createdAt),
+                    tone: 'sky',
+                  });
+                }
+              }
+
+              if (items.length < 2) {
+                for (const fol of (data.followers || []).slice(0, 2 - items.length)) {
+                  items.push({
+                    id: `fol-${fol.userId}`,
+                    name: fol.name,
+                    initials: fol.initials || fol.name.slice(0, 2).toUpperCase(),
+                    quote: `Started following your studio (${fol.booksOwned} owned).`,
+                    tag: 'New follower',
+                    time: formatRelative(fol.followedAt),
+                    tone: 'sky',
+                  });
+                }
+              }
+
+              return items;
+            })();
+
+            return (
+              <div className="space-y-6">
+                {/* Editorial Two-Column Split matching reference layout with console palette */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 lg:gap-8 items-start">
+                  {/* Left Editorial Column */}
+                  <div className="xl:col-span-7 min-w-0 space-y-8">
+                    {/* Greeting Hero */}
+                    <div className="pt-1 space-y-4">
+                      <h2 className="font-serif-read text-[36px] sm:text-[46px] font-normal tracking-[-0.025em] leading-[1.06] text-[#111317] dark:text-white">
+                        Happy writing,
+                        <br />
+                        {writerFirstName}
+                      </h2>
+                      <p className="text-[13.5px] leading-relaxed text-[#525660] dark:text-[#A4AAB7] max-w-[420px]">
+                        {data.metrics.publishedCount > 0
+                          ? `You have ${data.metrics.publishedCount} live ${data.metrics.publishedCount === 1 ? 'release' : 'releases'} reaching ${data.metrics.totalViews.toLocaleString()} readers with ${formatMoney(data.metrics.netEarnedUsdCents, 'USD')} earned.`
+                          : 'Draft, style, and publish your ebooks and audiobooks directly from Studio to reach readers worldwide.'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/writer/publish')}
+                          className="h-10 px-5 rounded-full bg-[#141416] text-white dark:bg-[#C7DFF6] dark:text-[#111317] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer"
+                        >
+                          <span>Start writing</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWrappedOpen(true)}
+                          className="h-10 px-4 rounded-full border border-[#E4E6EC] dark:border-white/14 text-[12.5px] font-medium text-[#2F333D] dark:text-[#E5E7EB] hover:bg-[#F3F5F8] dark:hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>My Wrapped</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Compact Pastel KPI Strip (exact colors from other consoles) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
                         type="button"
                         onClick={() => navigate('/writer/books')}
-                        className="h-8 px-3 rounded-full border border-[#E4E6EC] dark:border-white/14 text-[12px] font-medium text-[#2F333D] dark:text-[#E5E7EB] hover:bg-[#F3F5F8] dark:hover:bg-white/10 cursor-pointer"
+                        className="console-pastel-lavender rounded-[18px] px-4 py-3.5 text-left flex items-center justify-between gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
                       >
-                        Manage all
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium text-[#525660] dark:text-[#B4B8C4]">Published</div>
+                          <div className="text-[19px] font-bold font-mono-num text-[#111317] dark:text-white leading-tight mt-0.5">
+                            {data.metrics.publishedCount}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#8C74B8] dark:text-[#C5B3EE] mt-0.5">
+                            {writerPublishedPct}% live
+                          </div>
+                        </div>
+                        <span className="h-9 w-9 rounded-xl bg-white dark:bg-black/35 flex items-center justify-center shrink-0 text-[#1E192B] dark:text-[#E9E3F5] shadow-sm">
+                          <BookOpen className="h-4 w-4" />
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate('/writer/analytics')}
+                        className="console-pastel-mint rounded-[18px] px-4 py-3.5 text-left flex items-center justify-between gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium text-[#525660] dark:text-[#B4B8C4]">Reader views</div>
+                          <div className="text-[19px] font-bold font-mono-num text-[#111317] dark:text-white leading-tight mt-0.5">
+                            {data.metrics.totalViews.toLocaleString()}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#3F9359] dark:text-[#7BD898] mt-0.5">
+                            {data.metrics.avgRating.toFixed(1)} ★ rating
+                          </div>
+                        </div>
+                        <span className="h-9 w-9 rounded-xl bg-white dark:bg-black/35 flex items-center justify-center shrink-0 text-[#122619] dark:text-[#D7F3E0] shadow-sm">
+                          <Users className="h-4 w-4" />
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate('/writer/earnings')}
+                        className="console-pastel-cream rounded-[18px] px-4 py-3.5 text-left flex items-center justify-between gap-2 hover:-translate-y-0.5 transition-transform cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-medium text-[#525660] dark:text-[#B4B8C4]">Available</div>
+                          <div className="text-[19px] font-bold font-mono-num text-[#111317] dark:text-white leading-tight mt-0.5 truncate">
+                            {formatMoney(data.metrics.availableUsdCents, 'USD')}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#C1982B] dark:text-[#F0CC6B] mt-0.5">
+                            {netSharePct}% net
+                          </div>
+                        </div>
+                        <span className="h-9 w-9 rounded-xl bg-white dark:bg-black/35 flex items-center justify-center shrink-0 text-[#2B230C] dark:text-[#FAF1D2] shadow-sm">
+                          <Wallet className="h-4 w-4" />
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Popular Now / Upright Book Cover Shelf */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-serif-read text-[20px] font-normal tracking-[-0.015em] text-[#111317] dark:text-white">
+                          Your Publications
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/writer/books')}
+                          className="text-[12px] font-semibold text-[#6E7482] hover:text-[#111317] dark:text-[#9CA3AF] dark:hover:text-white cursor-pointer tracking-widest"
+                          aria-label="Manage all publications"
+                          title="Manage all publications"
+                        >
+                          ••
+                        </button>
+                      </div>
+
+                      {shelfPubs.length === 0 ? (
+                        <div className="rounded-[20px] border border-dashed border-[#D8DCE5] dark:border-white/15 p-8 text-center space-y-3">
+                          <p className="text-[13.5px] text-[#6E7482] dark:text-[#9CA3AF]">
+                            No publications yet. Upload a cover and start writing your first release.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => navigate('/writer/publish')}
+                            className="h-9 px-4 rounded-full bg-[#141416] text-white dark:bg-[#C7DFF6] dark:text-[#111317] text-[12px] font-semibold cursor-pointer"
+                          >
+                            Create first title
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5">
+                          {shelfPubs.map((pub) => (
+                            <button
+                              key={pub.id}
+                              type="button"
+                              onClick={() => navigate('/writer/books')}
+                              className="group text-left flex flex-col gap-2.5 cursor-pointer"
+                            >
+                              <div className="rounded-[6px] overflow-hidden shadow-[0_14px_24px_-10px_rgba(17,19,23,0.28)] dark:shadow-[0_14px_24px_-10px_rgba(0,0,0,0.75)] ring-1 ring-black/5 dark:ring-white/10 transition-transform duration-300 group-hover:-translate-y-1">
+                                <BookCover pub={pub} aspect="portrait" />
+                              </div>
+                              <div className="min-w-0 px-0.5">
+                                <div className="text-[13px] font-semibold text-[#111317] dark:text-white leading-snug line-clamp-2">
+                                  {pub.title}
+                                </div>
+                                <div className="text-[11.5px] italic text-[#7B808C] dark:text-[#949AA8] mt-0.5 truncate">
+                                  {pub.format === 'audiobook' ? 'Audiobook' : pub.format === 'bundle' ? 'Bundle' : 'Ebook'}
+                                  {' · '}
+                                  {pub.isFree ? 'Free' : `${pub.purchasesCount} sales`}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* New Series Collection / Latest Release Row */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-serif-read text-[20px] font-normal tracking-[-0.015em] text-[#111317] dark:text-white">
+                          Studio Collection
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/writer/analytics')}
+                          className="text-[12px] font-semibold text-[#6E7482] hover:text-[#111317] dark:text-[#9CA3AF] dark:hover:text-white cursor-pointer tracking-widest"
+                          aria-label="Open analytics"
+                          title="Open analytics"
+                        >
+                          ••
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate('/writer/books')}
+                        className="w-full rounded-[18px] bg-[#F7F9FC] dark:bg-white/[0.04] border border-[#EAEDF2] dark:border-white/[0.08] p-3.5 sm:p-4 flex items-center justify-between gap-4 hover:bg-[#EFF4FA] dark:hover:bg-white/[0.06] transition text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="flex items-center -space-x-3 shrink-0">
+                            {(shelfPubs.length > 0 ? shelfPubs.slice(0, 2) : []).map((p, idx) => (
+                              <div
+                                key={p.id}
+                                className={`w-10 rounded-[4px] overflow-hidden shadow-md ring-1 ring-white dark:ring-[#15161B] ${
+                                  idx === 0 ? 'relative z-10 -rotate-3' : 'rotate-3 opacity-90'
+                                }`}
+                              >
+                                <BookCover pub={p} aspect="portrait" />
+                              </div>
+                            ))}
+                            {shelfPubs.length === 0 && (
+                              <span className="h-12 w-10 rounded-md bg-[#E8F3FC] dark:bg-[#0F1C28] text-[#285D8E] dark:text-[#9ECBFA] flex items-center justify-center">
+                                <BookOpen className="h-5 w-5" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-semibold text-[#111317] dark:text-white truncate">
+                              {data.author?.name || writerFirstName}&apos;s Complete Catalog
+                            </div>
+                            <div className="text-[12px] italic text-[#7B808C] dark:text-[#949AA8] truncate mt-0.5">
+                              {writerEbookCount} ebooks · {writerAudioCount} audio · {data.metrics.totalListeningHours}h listened
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[12.5px] font-bold font-mono-num text-[#111317] dark:text-white whitespace-nowrap shrink-0">
+                          {data.metrics.totalPublications} {data.metrics.totalPublications === 1 ? 'vol' : 'vols'}
+                        </span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[460px]">
-                      <thead>
-                        <tr className="text-[11.5px] font-medium text-[#8B909C] dark:text-[#8E939E]">
-                          <th className="py-2.5 pr-3 font-medium">Title</th>
-                          <th className="py-2.5 px-3 font-medium">Price</th>
-                          <th className="py-2.5 px-3 font-medium">Sales</th>
-                          <th className="py-2.5 px-3 font-medium">Views</th>
-                          <th className="py-2.5 pl-3 font-medium text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topTitles.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="py-8 text-[13px] text-[#8B909C]">
-                              Publish your first title to see performance rows here.
-                            </td>
-                          </tr>
-                        ) : (
-                          topTitles.slice(0, 4).map((p) => {
-                            const isLive = p.status === 'published';
-                            return (
-                              <tr
-                                key={p.id}
-                                onClick={() => navigate('/writer/books')}
-                                className="group hover:bg-[#F7F8FA] dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
-                              >
-                                <td className="py-3 pr-3">
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <span className="h-10 w-10 rounded-xl bg-[#181A1F] dark:bg-white/12 text-white overflow-hidden flex items-center justify-center font-bold text-[12px] shrink-0">
-                                      {p.coverUrl ? (
-                                        <img src={p.coverUrl} alt={p.title} className="h-full w-full object-cover" />
-                                      ) : (
-                                        p.title.slice(0, 2).toUpperCase()
-                                      )}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <div className="text-[13.5px] font-semibold text-[#111317] dark:text-white truncate max-w-[180px]">
-                                        {p.title}
-                                      </div>
-                                      <div className="text-[11px] uppercase tracking-wide text-[#8B909C] dark:text-[#8E939E]">
-                                        {p.format}
-                                      </div>
-                                    </div>
+                  {/* Right Spotlight Column (subtle cool surface matching the split panel in reference) */}
+                  <aside className="xl:col-span-5 min-w-0 rounded-[24px] bg-[#F7F9FC] dark:bg-white/[0.03] border border-[#EAEDF2] dark:border-white/[0.08] p-5 sm:p-6 space-y-7">
+                    {/* Open-Book Featured Spotlight on Ice Sky Card */}
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(spotlightPub ? '/writer/books' : '/writer/publish')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          navigate(spotlightPub ? '/writer/books' : '/writer/publish');
+                        }
+                      }}
+                      className="console-sky-card rounded-[20px] p-4 sm:p-5 cursor-pointer transition-transform hover:-translate-y-0.5"
+                    >
+                      {spotlightPub ? (
+                        <div className="grid grid-cols-12 gap-4 items-center">
+                          {/* Open-book paired spread visual */}
+                          <div className="col-span-6 flex items-stretch justify-center">
+                            <div className="relative flex w-full max-w-[180px] shadow-[0_18px_28px_-14px_rgba(17,19,23,0.35)] rounded-[4px] overflow-hidden ring-1 ring-black/10">
+                              <div className="w-1/2 bg-white dark:bg-[#1E2027] p-2.5 flex flex-col justify-between border-r border-[#E2E6ED] dark:border-white/10">
+                                <div className="space-y-1.5">
+                                  <div className="text-[7px] uppercase tracking-[0.14em] text-[#7B808C] font-semibold">
+                                    Ch. 1
                                   </div>
-                                </td>
-                                <td className="py-3 px-3 text-[13.5px] font-semibold font-mono-num text-[#111317] dark:text-white whitespace-nowrap">
-                                  {p.isFree ? 'Free' : formatMoney(p.priceUsdCents, 'USD')}
-                                </td>
-                                <td className="py-3 px-3 text-[13px] font-semibold font-mono-num text-[#3F9359] dark:text-[#7BD898] whitespace-nowrap">
-                                  +{p.purchasesCount}
-                                </td>
-                                <td className="py-3 px-3 text-[13px] font-mono-num text-[#4B505C] dark:text-[#C2C7D2] whitespace-nowrap">
-                                  {p.viewsCount.toLocaleString()}
-                                </td>
-                                <td className="py-3 pl-3 text-right whitespace-nowrap">
+                                  <div className="h-1 w-full rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                  <div className="h-1 w-5/6 rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                  <div className="h-1 w-full rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                  <div className="h-1 w-4/5 rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                  <div className="h-1 w-full rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                  <div className="h-1 w-3/4 rounded bg-[#E4E8EE] dark:bg-white/15" />
+                                </div>
+                                <div className="text-[6.5px] font-mono-num text-[#9AA2AF] text-center">
+                                  {spotlightPub.pages ? `1 / ${spotlightPub.pages}` : 'Aqili'}
+                                </div>
+                              </div>
+                              <div className="w-1/2 relative">
+                                <BookCover pub={spotlightPub} aspect="portrait" className="h-full" />
+                                <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/25 to-transparent" />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Featured Book Details */}
+                          <div className="col-span-6 space-y-2 min-w-0">
+                            <h3 className="font-serif-read text-[20px] sm:text-[22px] leading-[1.15] text-[#111317] dark:text-white line-clamp-2">
+                              {spotlightPub.title}
+                            </h3>
+                            <div className="text-[12.5px] font-mono-num text-[#4F6175] dark:text-[#98B4CE]">
+                              <span className="font-bold text-[#285D8E] dark:text-[#9ECBFA]">
+                                {spotlightPub.purchasesCount}
+                              </span>{' '}
+                              / {spotlightPub.viewsCount.toLocaleString()} views
+                            </div>
+                            <p className="text-[11.5px] leading-relaxed text-[#4F6175] dark:text-[#B4C6D8] line-clamp-3">
+                              {spotlightPub.description || spotlightPub.subtitle || 'Active release inside your Aqili catalog.'}
+                            </p>
+                            <div className="text-[11px] italic text-[#52657A] dark:text-[#98B4CE] text-right pt-0.5 truncate">
+                              – {spotlightPub.authorName}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="py-4 space-y-2 text-center">
+                          <h3 className="font-serif-read text-[22px] text-[#111317] dark:text-white">
+                            Your Next Release
+                          </h3>
+                          <p className="text-[12.5px] text-[#4F6175] dark:text-[#98B4CE]">
+                            Open Studio to design a cover and publish your first book or audiobook.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Schedule Writing — Interactive Sun–Sat Week Strip */}
+                    <div className="space-y-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-serif-read text-[19px] font-normal text-[#111317] dark:text-white">
+                          Schedule Writing
+                        </h3>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setScheduleWeekOffset((w) => w - 1)}
+                            aria-label="Previous week"
+                            className="h-7 w-7 rounded-full flex items-center justify-center text-[#525660] hover:bg-black/5 dark:text-[#9CA3AF] dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setScheduleWeekOffset((w) => w + 1)}
+                            aria-label="Next week"
+                            className="h-7 w-7 rounded-full flex items-center justify-center text-[#525660] hover:bg-black/5 dark:text-[#9CA3AF] dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center">
+                        {weekDays.map((day) => (
+                          <button
+                            key={day.iso}
+                            type="button"
+                            onClick={() => navigate('/writer/streaks')}
+                            className={`py-2.5 px-1 rounded-full flex flex-col items-center gap-1.5 transition cursor-pointer ${
+                              day.isToday
+                                ? 'bg-[#E8F3FC] text-[#111317] dark:bg-[#C7DFF6] dark:text-[#111317] shadow-sm'
+                                : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-[#111317] dark:text-white'
+                            }`}
+                          >
+                            <span
+                              className={`text-[10.5px] font-medium ${
+                                day.isToday
+                                  ? 'text-[#285D8E]'
+                                  : day.isSun
+                                    ? 'text-[#C64545] dark:text-[#F87171]'
+                                    : 'text-[#7B808C] dark:text-[#949AA8]'
+                              }`}
+                            >
+                              {day.label}
+                            </span>
+                            <span className="text-[12.5px] font-bold font-mono-num leading-none">
+                              {day.dayNum}
+                            </span>
+                            <span
+                              className={`h-1 w-1 rounded-full ${
+                                day.hasActivity ? 'bg-[#3F9359] dark:bg-[#246C3F]' : 'bg-transparent'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Reader Activity Timeline ("Reader Friends" style) */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-serif-read text-[19px] font-normal text-[#111317] dark:text-white">
+                          Reader Activity
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/writer/reviews')}
+                          className="text-[12px] font-semibold text-[#6E7482] hover:text-[#111317] dark:text-[#9CA3AF] dark:hover:text-white cursor-pointer tracking-widest"
+                          aria-label="Open reviews"
+                          title="Open reviews"
+                        >
+                          ••
+                        </button>
+                      </div>
+
+                      {activityFeed.length === 0 ? (
+                        <div className="rounded-[16px] bg-white dark:bg-[#15161B] border border-[#EAEDF2] dark:border-white/[0.08] p-4 text-[12.5px] text-[#7B808C] dark:text-[#949AA8]">
+                          Reader reviews, purchases, and new followers will appear here in real time.
+                        </div>
+                      ) : (
+                        <div className="relative pl-0.5 space-y-5">
+                          <div className="pointer-events-none absolute left-[19px] top-8 bottom-4 border-l border-dashed border-[#D3D9E3] dark:border-white/14" />
+                          {activityFeed.map((item) => (
+                            <div key={item.id} className="relative flex items-start gap-3.5">
+                              <span className="h-9 w-9 rounded-full bg-[#141416] text-white dark:bg-[#E9E3F5] dark:text-[#141416] text-[11px] font-bold flex items-center justify-center shrink-0 ring-4 ring-[#F7F9FC] dark:ring-[#15161B] z-10">
+                                {item.initials}
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="text-[13.5px] font-semibold text-[#111317] dark:text-white truncate">
+                                  {item.name}
+                                </div>
+                                <p className="text-[12px] italic leading-relaxed text-[#5D6370] dark:text-[#A6ACB8] line-clamp-2">
+                                  {item.quote}
+                                </p>
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
                                   <span
-                                    className={`text-[11.5px] font-semibold capitalize ${
-                                      isLive
+                                    className={`inline-flex items-center gap-1 text-[11px] font-semibold truncate ${
+                                      item.tone === 'green'
                                         ? 'text-[#3F9359] dark:text-[#7BD898]'
-                                        : 'text-[#C1982B] dark:text-[#F0CC6B]'
+                                        : 'text-[#285D8E] dark:text-[#9ECBFA]'
                                     }`}
                                   >
-                                    {p.status.replace('_', ' ')}
+                                    <Check className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">{item.tag}</span>
                                   </span>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                                  <span className="text-[10.5px] font-mono-num text-[#8B909C] whitespace-nowrap shrink-0">
+                                    {item.time}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </aside>
                 </div>
 
-                <div className="xl:col-span-5 min-w-0">
-                  <ConsolePromoCard
-                    headingPrefix="Publish"
-                    tiltTag="new"
-                    headingSuffix="titles in Writer Studio!"
-                    description={`${data.metrics.totalListeningHours}h audio listened · ${data.metrics.activeOffers} active offers running on your catalog.`}
-                    ctaLabel="Open Studio"
-                    onCtaClick={() => navigate('/writer/publish')}
-                  />
-                </div>
-              </div>
+                {/* Compact Streak Progress Bar & Collapsible 7-Day Sales Chart */}
+                <StreakMiniWidget track="writer" onOpenFull={() => navigate('/writer/streaks')} />
 
-              <StreakMiniWidget track="writer" onOpenFull={() => navigate('/writer/streaks')} />
-
-              <ConsoleCollapsibleSection
-                title="7-Day Completed Purchases"
-                subtitle="Transactions recorded for your publications"
-                defaultOpen={false}
-              >
+                <ConsoleCollapsibleSection
+                  title="7-Day Completed Purchases"
+                  subtitle="Transactions recorded for your publications"
+                  defaultOpen={false}
+                >
                 <ChartContainer config={PURCHASE_CHART_CONFIG} className="h-[220px] w-full">
                   <AreaChart data={purchaseTrend} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                     <defs>
@@ -1345,8 +1680,9 @@ export function WriterPortalPage({ subPath }: { subPath: string }) {
                   </AreaChart>
                 </ChartContainer>
               </ConsoleCollapsibleSection>
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {section === 'analytics' && (
             <div className="space-y-8">
